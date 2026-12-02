@@ -1,0 +1,52 @@
+# wondr by BNI Demo
+
+Prototipe React Native dengan Expo SDK 58 untuk pembelajaran internal. Tampilan mengacu pada tiga screenshot WONDR yang diberikan. Dashboard memakai nama dan nomor rekening contoh.
+
+## Menjalankan proyek
+
+Gunakan Node.js 22.13 atau yang lebih baru di seri 22, atau Node.js 24.3 atau yang lebih baru di seri 24. Jalankan dari folder proyek.
+
+```sh
+npm ci
+npm start
+```
+
+Pindai kode QR dengan Expo Go yang mendukung SDK 58. Untuk emulator Android yang sudah berjalan, tekan `a` atau gunakan `npm run android`. Untuk preview browser, gunakan `npm run web`.
+
+## Alur demo
+
+1. Splash tampil sekitar 1,3 detik setelah font siap, lalu otomatis beralih ke halaman login.
+2. **Login** membuka dashboard tanpa kredensial.
+3. Tombol fitur memberi efek tekan. Dashboard dapat digulir untuk melihat promo dan top-up. Tombol QRIS tetap terlihat di bawah layar saat dashboard digulir.
+4. Tombol kembali Android dari dashboard membuka halaman login.
+
+## Struktur proyek
+
+Struktur diadaptasi dari [ReactNative-ProjectStructure](https://github.com/sury4karmakar/ReactNative-ProjectStructure).
+
+```text
+src/
+├── assets/
+│   ├── fonts/               # Font antarmuka
+│   └── images/              # Logo, ornamen, dan gambar promo
+├── components/
+│   ├── common/              # Tombol pakai ulang
+│   └── presentation/        # Logo, ikon, indikator, dan grid pintasan
+├── constants/               # Palet, font, gambar, dan nama layar
+├── hooks/                   # Skala layout berdasarkan lebar layar
+├── navigation/              # Perpindahan splash, login, dan dashboard
+├── screens/                 # Folder komponen dan styles untuk setiap layar
+└── styles/                  # Gaya yang dipakai lintas layar
+```
+
+## Sumber aset
+
+- Logo WONDR, font TT Interphases Pro, dan gambar kartu yang memuat logo TapCash dari [situs WONDR](https://wondr.bni.co.id/).
+- Ilustrasi akhir tahun dan logo BNI dari [BNI Experience](https://bniexperience.bni.co.id/promo/detail/rayakan-akhir-tahun-lebih-seru-selalu-ada-caranya-bersama-bni-flebhv).
+- Logo Danantara dari [media kit Danantara](https://www.danantaraindonesia.co.id/media-center/asset).
+- Logo QRIS dan LinkAja dari Wikimedia Commons. [QRIS](https://commons.wikimedia.org/wiki/File:Logo_QRIS.svg) · [LinkAja](https://commons.wikimedia.org/wiki/File:LinkAja.svg)
+- Foto kota pada kartu [promo ST017](https://bni.co.id/en-us/home/promotionevents/promoperbankan/articleid/28970) memakai aset pengganti [st017-city.png](src/assets/images/st017-city.png) dari ImageGen bawaan.
+
+Prompt pembuatan foto kota
+
+> Generate only a small editorial photo asset for the right half of a banking promo card. Use case: ads-marketing. Portrait 4:5 crop. Bright, slightly dreamy aerial architectural photography of a modern Indonesian coastal city masterplan, as seen from an elevated viewpoint. Pale clear blue sky with white clouds takes the top 50%; below it a bay with distant hazy blue hills and a white cable-stayed bridge on the left; a compact group of glass towers including two narrow blue high-rises in the center-right, several tan mid-rise buildings, landscaped urban blocks and curving roads, green parks and red-roof low-rise housing in the lower half. Morning daylight, natural photographic detail, soft blue and warm beige, realistic corporate real-estate photography. No lettering, logos, overlays, or watermark.

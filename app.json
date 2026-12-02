@@ -1,0 +1,15 @@
+{
+  "expo": {
+    "name": "wondr by BNI Demo",
+    "slug": "wondr-training",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "android": {
+      "package": "com.bni.wondrtraining"
+    },
+    "ios": {
+      "bundleIdentifier": "com.bni.wondrtraining"
+    }
+  }
+}

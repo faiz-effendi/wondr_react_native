@@ -1,0 +1,17 @@
+export const colors = {
+  ink: '#111111',
+  muted: '#797979',
+  grey: '#F6F6F6',
+  white: '#FFFFFF',
+  line: '#D8D8D8',
+  orange: '#FF8A36',
+  lightOrange: '#FFA666',
+  peach: '#FFD9C0',
+  turquoise: '#74D6D0',
+  lightTurquoise: '#99E4DF',
+  lighterTurquoise: '#BFEDEA',
+  lime: '#DEF163',
+  yellow: '#FFC638',
+  blue: '#9AB3F8',
+  violet: '#BAA6E1',
+};

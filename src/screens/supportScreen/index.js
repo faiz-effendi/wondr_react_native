@@ -1,0 +1,102 @@
+import { useState } from 'react';
+import { Linking, ScrollView, Text, TextInput, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import Button from '../../components/common/Button';
+import WondrIcon from '../../components/presentation/WondrIcon';
+import { colors } from '../../constants/Colors';
+import useScreenStyles from '../../hooks/useScreenStyles';
+import { globalStyles } from '../../styles/GlobalStyle';
+import { createStyles } from './styles';
+
+const noop = () => {};
+
+const popularComplaints = [
+  { label: 'Blokir kartu di wondr', icon: 'credit-card-lock-outline', color: colors.turquoise },
+  { label: 'Lupa / reset PIN', icon: 'lock-reset', color: colors.violet },
+  { label: 'Transfer gagal, saldo terpotong', icon: 'bank-transfer', color: colors.orange },
+];
+
+export default function SupportScreen({ onBack, onCall }) {
+  const { unit, styles } = useScreenStyles(createStyles);
+  const insets = useSafeAreaInsets();
+  const [error, setError] = useState('');
+  const [openingWhatsApp, setOpeningWhatsApp] = useState(false);
+  const [query, setQuery] = useState('');
+
+  async function openWhatsApp() {
+    setError('');
+    setOpeningWhatsApp(true);
+    try {
+      await Linking.openURL('https://wa.me/628115881946');
+    } catch {
+      setError('WhatsApp belum bisa dibuka. Coba lagi atau hubungi 08115881946.');
+    } finally {
+      setOpeningWhatsApp(false);
+    }
+  }
+
+  return (
+    <View style={globalStyles.screen}>
+      <ScrollView contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 24 * unit }]} keyboardShouldPersistTaps="handled">
+        <View style={[styles.header, { paddingTop: insets.top + 12 * unit }]}>
+          <Button label="Kembali ke login" onPress={onBack} style={styles.back}>
+            <WondrIcon name="arrow-left" size={24 * unit} />
+          </Button>
+          <Text style={styles.title}>Hai, ada yang bisa kami bantu?</Text>
+          <View style={styles.search}>
+            <WondrIcon name="magnify" size={24 * unit} />
+            <TextInput
+              accessibilityLabel="Cari pertanyaan"
+              value={query}
+              onChangeText={setQuery}
+              placeholder="Ketik pertanyaanmu"
+              placeholderTextColor={colors.muted}
+              style={styles.searchInput}
+            />
+          </View>
+        </View>
+
+        <View style={styles.body}>
+          <View style={styles.sectionHeader}>
+            <Text style={styles.sectionTitle}>Keluhan populer</Text>
+            <Button label="Lihat semua keluhan populer" onPress={noop}>
+              <Text style={styles.seeAll}>Lihat semua</Text>
+            </Button>
+          </View>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.shortcuts}>
+            {popularComplaints.map(({ label, icon, color }) => (
+              <Button key={label} label={label} onPress={noop} style={styles.shortcut}>
+                <View style={[styles.shortcutIcon, { backgroundColor: color }]}>
+                  <WondrIcon name={icon} size={30 * unit} />
+                </View>
+                <Text style={styles.shortcutLabel}>{label}</Text>
+              </Button>
+            ))}
+          </ScrollView>
+
+          <Text style={[styles.sectionTitle, styles.helpTitle]}>Butuh bantuan lain?</Text>
+          <View style={styles.options}>
+            <Button label="Telepon bebas pulsa" onPress={onCall} style={styles.option}>
+              <View style={[styles.optionIcon, styles.phoneIcon]}><WondrIcon name="phone-outline" size={26 * unit} /></View>
+              <View style={styles.optionCopy}>
+                <Text style={styles.optionTitle}>Telepon bebas pulsa</Text>
+                <Text style={styles.optionDescription}>Hubungi CS lewat internet</Text>
+              </View>
+              <WondrIcon name="chevron-right" size={24 * unit} />
+            </Button>
+            <View style={styles.divider} />
+            <Button label="WhatsApp BNI" onPress={openingWhatsApp ? undefined : openWhatsApp} style={styles.option}>
+              <View style={[styles.optionIcon, styles.whatsappIcon]}><WondrIcon name="whatsapp" size={28 * unit} /></View>
+              <View style={styles.optionCopy}>
+                <Text style={styles.optionTitle}>CS WhatsApp Bot</Text>
+                <Text style={styles.optionDescription}>{openingWhatsApp ? 'Membuka WhatsApp…' : 'Chat dengan WhatsApp BNI'}</Text>
+              </View>
+              <WondrIcon name="chevron-right" size={24 * unit} />
+            </Button>
+          </View>
+          {!!error && <Text accessibilityRole="alert" style={styles.error}>{error}</Text>}
+        </View>
+      </ScrollView>
+    </View>
+  );
+}
