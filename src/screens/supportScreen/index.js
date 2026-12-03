@@ -41,7 +41,7 @@ export default function SupportScreen({ onBack, onCall }) {
         <View style={[styles.header, { paddingTop: insets.top + 12 * unit }]}>
           <Button label="Kembali ke login" onPress={onBack} style={styles.back}>
             <WondrIcon name="arrow-left" size={24 * unit} />
-          </Button>
+          </Button> 
           <Text style={styles.title}>Hai, ada yang bisa kami bantu?</Text>
           <View style={styles.search}>
             <WondrIcon name="magnify" size={24 * unit} />
@@ -59,9 +59,6 @@ export default function SupportScreen({ onBack, onCall }) {
         <View style={styles.body}>
           <View style={styles.sectionHeader}>
             <Text style={styles.sectionTitle}>Keluhan populer</Text>
-            <Button label="Lihat semua keluhan populer" onPress={noop}>
-              <Text style={styles.seeAll}>Lihat semua</Text>
-            </Button>
           </View>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.shortcuts}>
             {popularComplaints.map(({ label, icon, color }) => (
