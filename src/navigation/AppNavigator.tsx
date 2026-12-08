@@ -82,7 +82,7 @@ export default function AppNavigator() {
       {screen === screens.home && <HomeScreen />}
       {screen === screens.support && <SupportScreen onBack={() => setScreen(screens.login)} onCallStarted={() => setScreen(screens.callWaiting)} onOpenCardSettings={intent => { setCardIntent(intent); setScreen(screens.cardSettings); }} />}
       {screen === screens.callWaiting && <CallWaitingScreen onExit={() => setScreen(screens.support)} />}
-      {screen === screens.call && <CallScreen onEndCall={() => { reset(); setScreen(screens.support); }} />}
+      {screen === screens.call && <CallScreen onExit={() => { reset(); setScreen(screens.support); }} />}
       {screen === screens.cardSettings && (
         <CardSettingsScreen
           intent={cardIntent}
