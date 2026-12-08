@@ -1,8 +1,17 @@
+import type { ReactNode } from 'react';
+import type { StyleProp, ViewStyle } from 'react-native';
 import { Pressable, StyleSheet } from 'react-native';
 
 const noop = () => {};
 
-export default function Button({ children, onPress = noop, label, style }) {
+interface ButtonProps {
+  children?: ReactNode;
+  onPress?: () => void;
+  label?: string;
+  style?: StyleProp<ViewStyle>;
+}
+
+export default function Button({ children, onPress = noop, label, style }: ButtonProps) {
   return (
     <Pressable
       accessibilityRole="button"

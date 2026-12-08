@@ -1,3 +1,4 @@
+import type { ComponentRef, ReactNode } from 'react';
 import { useEffect, useRef, useState } from 'react';
 import { Animated, Dimensions, Easing, Keyboard, Modal, Platform, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -6,9 +7,9 @@ import useScreenStyles from '../../hooks/useScreenStyles';
 
 const isIos = Platform.OS === 'ios';
 
-const createStyles = u => StyleSheet.create({
+const createStyles = (u: number) => StyleSheet.create({
   root: { flex: 1, justifyContent: 'flex-end' },
-  backdrop: { ...StyleSheet.absoluteFillObject, backgroundColor: 'rgba(17,17,17,0.5)' },
+  backdrop: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(17,17,17,0.5)' },
   sheet: {
     width: '100%', maxWidth: 480, alignSelf: 'center', backgroundColor: colors.white,
     borderTopLeftRadius: 28 * u, borderTopRightRadius: 28 * u, paddingHorizontal: 24 * u, paddingTop: 12 * u,
@@ -16,13 +17,20 @@ const createStyles = u => StyleSheet.create({
   handle: { alignSelf: 'center', width: 40 * u, height: 4 * u, borderRadius: 2 * u, backgroundColor: colors.line, marginBottom: 20 * u },
 });
 
-export default function BottomSheetModal({ visible, onClose, dismissable = true, children }) {
+interface BottomSheetModalProps {
+  visible: boolean;
+  onClose: () => void;
+  dismissable?: boolean;
+  children?: ReactNode;
+}
+
+export default function BottomSheetModal({ visible, onClose, dismissable = true, children }: BottomSheetModalProps) {
   const { styles, unit } = useScreenStyles(createStyles);
   const insets = useSafeAreaInsets();
   const [mounted, setMounted] = useState(visible);
   const [keyboardOverlap, setKeyboardOverlap] = useState(0);
   const progress = useRef(new Animated.Value(0)).current;
-  const rootRef = useRef(null);
+  const rootRef = useRef<ComponentRef<typeof View>>(null);
   const close = dismissable ? onClose : undefined;
 
   useEffect(() => {
@@ -38,7 +46,7 @@ export default function BottomSheetModal({ visible, onClose, dismissable = true,
 
   useEffect(() => {
     if (!mounted) return undefined;
-    let timer;
+    let timer: ReturnType<typeof setTimeout> | undefined;
     const showEvent = isIos ? 'keyboardWillShow' : 'keyboardDidShow';
     const hideEvent = isIos ? 'keyboardWillHide' : 'keyboardDidHide';
     const show = Keyboard.addListener(showEvent, event => {

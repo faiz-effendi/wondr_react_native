@@ -1,7 +1,12 @@
 import { Image } from 'react-native';
 import { images } from '../../constants/Images';
 
-export default function Brand({ light = false, width }) {
+interface BrandProps {
+  light?: boolean;
+  width: number;
+}
+
+export default function Brand({ light = false, width }: BrandProps) {
   return (
     <Image
       accessible

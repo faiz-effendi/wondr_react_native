@@ -1,3 +1,4 @@
+import type { CardStatus } from '../../types';
 import { useState } from 'react';
 import { Image, StyleSheet, Text, View } from 'react-native';
 import Button from '../common/Button';
@@ -8,7 +9,7 @@ import { font } from '../../constants/Fonts';
 import { images } from '../../constants/Images';
 import useScreenStyles from '../../hooks/useScreenStyles';
 
-const createStyles = u => StyleSheet.create({
+const createStyles = (u: number) => StyleSheet.create({
   card: { aspectRatio: 1.586, borderRadius: 20 * u, backgroundColor: colors.ink, overflow: 'hidden', padding: 20 * u, justifyContent: 'space-between' },
   circle: { position: 'absolute', borderRadius: 999, opacity: 0.35 },
   topRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
@@ -24,15 +25,19 @@ const createStyles = u => StyleSheet.create({
   label: { fontFamily: font.regular, fontSize: 9 * u, color: colors.line, marginBottom: 2 * u },
   value: { fontFamily: font.demi, fontSize: 12 * u, color: colors.white },
   type: { fontFamily: font.bold, fontSize: 13 * u, color: colors.white },
-  overlay: { ...StyleSheet.absoluteFillObject, backgroundColor: 'rgba(17,17,17,0.55)', alignItems: 'center', justifyContent: 'center' },
+  overlay: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(17,17,17,0.55)', alignItems: 'center', justifyContent: 'center' },
 });
 
-export default function DigitalCard({ status }) {
+interface DigitalCardProps {
+  status: CardStatus;
+}
+
+export default function DigitalCard({ status }: DigitalCardProps) {
   const { unit, styles } = useScreenStyles(createStyles);
   const [revealed, setRevealed] = useState(false);
   const blocked = status === 'blocked';
   const showFull = revealed && !blocked;
-  const tint = (color) => (blocked ? colors.muted : color);
+  const tint = (color: string) => (blocked ? colors.muted : color);
 
   return (
     <View style={styles.card}>

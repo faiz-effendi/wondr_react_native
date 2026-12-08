@@ -2,15 +2,30 @@ import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { Image, View } from 'react-native';
 import { colors } from '../../constants/Colors';
 import { images } from '../../constants/Images';
+import type { ArtworkIconName, IconName } from '../../types';
 
-function Qris({ size, color }) {
+interface QrisProps {
+  size: number;
+  color: string;
+}
+
+interface WondrIconProps {
+  name: IconName;
+  size: number;
+  color?: string;
+}
+
+function Qris({ size, color }: QrisProps) {
   return <Image resizeMode="contain" source={images.qris} style={{ width: size, height: size * 0.4, tintColor: color }} />;
 }
 
-export default function WondrIcon({ name, size, color = colors.ink }) {
-  const artwork = images.icons[name];
-  if (artwork) {
-    return <Image resizeMode="contain" source={artwork} style={{ width: size, height: size }} />;
+function isArtworkIcon(name: IconName): name is ArtworkIconName {
+  return name in images.icons;
+}
+
+export default function WondrIcon({ name, size, color = colors.ink }: WondrIconProps) {
+  if (isArtworkIcon(name)) {
+    return <Image resizeMode="contain" source={images.icons[name]} style={{ width: size, height: size }} />;
   }
 
   if (name === 'tapcash') {

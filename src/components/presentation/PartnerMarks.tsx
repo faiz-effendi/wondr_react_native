@@ -1,7 +1,12 @@
 import { Image, View } from 'react-native';
 import { images } from '../../constants/Images';
 
-export default function PartnerMarks({ unit, light = false }) {
+interface PartnerMarksProps {
+  unit: number;
+  light?: boolean;
+}
+
+export default function PartnerMarks({ unit, light = false }: PartnerMarksProps) {
   return (
     <View accessible accessibilityLabel="Danantara Indonesia dan BNI"
       style={{ flexDirection: 'row', alignItems: 'center', gap: 7 * unit }}>

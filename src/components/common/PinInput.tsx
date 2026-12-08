@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, type ComponentRef } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { colors } from '../../constants/Colors';
 import { font } from '../../constants/Fonts';
@@ -6,7 +6,7 @@ import useScreenStyles from '../../hooks/useScreenStyles';
 
 const LENGTH = 6;
 
-const createStyles = u => StyleSheet.create({
+const createStyles = (u: number) => StyleSheet.create({
   wrap: { alignItems: 'center' },
   row: { flexDirection: 'row', gap: 10 * u },
   box: {
@@ -20,9 +20,17 @@ const createStyles = u => StyleSheet.create({
   error: { fontFamily: font.regular, fontSize: 12 * u, lineHeight: 18 * u, color: colors.dangerText, marginTop: 12 * u, textAlign: 'center' },
 });
 
-export default function PinInput({ value, onChange, error, autoFocus = true, label = 'PIN' }) {
+interface PinInputProps {
+  value: string;
+  onChange: (value: string) => void;
+  error?: string;
+  autoFocus?: boolean;
+  label?: string;
+}
+
+export default function PinInput({ value, onChange, error, autoFocus = true, label = 'PIN' }: PinInputProps) {
   const { styles } = useScreenStyles(createStyles);
-  const inputRef = useRef(null);
+  const inputRef = useRef<ComponentRef<typeof TextInput>>(null);
 
   useEffect(() => {
     if (!autoFocus) return;

@@ -1,3 +1,4 @@
+import type { Shortcut } from '../../types';
 import { StyleSheet, Text, View } from 'react-native';
 import { colors } from '../../constants/Colors';
 import { font } from '../../constants/Fonts';
@@ -5,7 +6,11 @@ import useScreenStyles from '../../hooks/useScreenStyles';
 import Button from '../common/Button';
 import WondrIcon from './WondrIcon';
 
-export default function ShortcutGrid({ items }) {
+interface ShortcutGridProps {
+  items: Shortcut[];
+}
+
+export default function ShortcutGrid({ items }: ShortcutGridProps) {
   const { unit, styles } = useScreenStyles(createStyles);
 
   return (
@@ -22,7 +27,7 @@ export default function ShortcutGrid({ items }) {
   );
 }
 
-const createStyles = u => StyleSheet.create({
+const createStyles = (u: number) => StyleSheet.create({
   grid: { flexDirection: 'row', flexWrap: 'wrap', rowGap: 16 * u, marginHorizontal: -4 * u },
   item: { width: '25%', alignItems: 'center', gap: 5 * u },
   icon: { width: 56 * u, height: 56 * u, borderRadius: 16 * u, alignItems: 'center', justifyContent: 'center' },

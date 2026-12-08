@@ -1,7 +1,14 @@
 import { View } from 'react-native';
 import { colors } from '../../constants/Colors';
 
-export default function CarouselDots({ count, unit, active = 0, small = false }) {
+interface CarouselDotsProps {
+  count: number;
+  unit: number;
+  active?: number;
+  small?: boolean;
+}
+
+export default function CarouselDots({ count, unit, active = 0, small = false }: CarouselDotsProps) {
   const size = (small ? 6 : 8) * unit;
 
   return (

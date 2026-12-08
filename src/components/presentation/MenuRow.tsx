@@ -1,3 +1,4 @@
+import type { IconName } from '../../types';
 import { useEffect, useRef } from 'react';
 import { Animated, Easing, StyleSheet, Text, View } from 'react-native';
 import Button from '../common/Button';
@@ -6,13 +7,13 @@ import { colors } from '../../constants/Colors';
 import { font } from '../../constants/Fonts';
 import useScreenStyles from '../../hooks/useScreenStyles';
 
-const createStyles = u => StyleSheet.create({
+const createStyles = (u: number) => StyleSheet.create({
   row: {
     flexDirection: 'row', alignItems: 'center', gap: 12 * u, paddingVertical: 19 * u, minHeight: 88 * u,
     paddingHorizontal: 16 * u, borderRadius: 22 * u,
   },
   glow: {
-    ...StyleSheet.absoluteFillObject, borderRadius: 22 * u, borderWidth: 1.5 * u, borderColor: colors.lime,
+    ...StyleSheet.absoluteFill, borderRadius: 22 * u, borderWidth: 1.5 * u, borderColor: colors.lime,
     backgroundColor: 'rgba(222,241,99,0.22)', shadowColor: colors.lime, shadowOpacity: 0.9, shadowRadius: 12 * u, shadowOffset: { width: 0, height: 0 },
   },
   disabled: { opacity: 0.45 },
@@ -22,7 +23,17 @@ const createStyles = u => StyleSheet.create({
   description: { fontFamily: font.regular, fontSize: 12 * u, color: colors.textSecondary },
 });
 
-export default function MenuRow({ icon, iconColor, title, description, onPress, disabled = false, highlighted = false }) {
+interface MenuRowProps {
+  icon: IconName;
+  iconColor: string;
+  title: string;
+  description: string;
+  onPress: () => void;
+  disabled?: boolean;
+  highlighted?: boolean;
+}
+
+export default function MenuRow({ icon, iconColor, title, description, onPress, disabled = false, highlighted = false }: MenuRowProps) {
   const { unit, styles } = useScreenStyles(createStyles);
   const glow = useRef(new Animated.Value(0)).current;
   const glowDone = useRef(false);
