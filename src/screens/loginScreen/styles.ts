@@ -4,7 +4,7 @@ import { font } from '../../constants/Fonts';
 
 const mono = Platform.select({ ios: 'Courier', default: 'monospace' });
 
-export const createStyles = u => StyleSheet.create({
+export const createStyles = (u: number) => StyleSheet.create({
   scroll: { flexGrow: 1 },
   content: { flexGrow: 1, width: '100%', position: 'relative', backgroundColor: colors.white },
   banner: { position: 'absolute', top: 0, left: 0, right: 0, height: 257.3 * u },
@@ -59,3 +59,5 @@ export const createStyles = u => StyleSheet.create({
     color: colors.muted, fontFamily: font.regular, fontSize: 14 * u,
   },
 });
+
+export type Styles = ReturnType<typeof createStyles>;

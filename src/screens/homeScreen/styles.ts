@@ -2,7 +2,7 @@ import { StyleSheet } from 'react-native';
 import { colors } from '../../constants/Colors';
 import { font } from '../../constants/Fonts';
 
-export const createStyles = u => StyleSheet.create({
+export const createStyles = (u: number) => StyleSheet.create({
   scroll: { flex: 1 },
   header: { backgroundColor: colors.grey, paddingHorizontal: 24 * u, paddingBottom: 16 * u },
   headerRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
@@ -89,3 +89,5 @@ export const createStyles = u => StyleSheet.create({
     alignItems: 'center', justifyContent: 'center', backgroundColor: colors.ink,
   },
 });
+
+export type Styles = ReturnType<typeof createStyles>;

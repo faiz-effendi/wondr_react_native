@@ -1,7 +1,7 @@
 import { StyleSheet } from 'react-native';
 import { colors } from '../../constants/Colors';
 import { font } from '../../constants/Fonts';
-export const createStyles = u => StyleSheet.create({
+export const createStyles = (u: number) => StyleSheet.create({
   content: { flexGrow: 1, backgroundColor: colors.white },
   header: { backgroundColor: colors.grey, paddingHorizontal: 24 * u, paddingBottom: 12 * u },
   back: { width: 48 * u, height: 18 * u, justifyContent: 'center', marginLeft: -6 * u },
@@ -33,3 +33,5 @@ export const createStyles = u => StyleSheet.create({
   processing: { alignItems: 'center', paddingVertical: 24 * u, gap: 16 * u },
   processingText: { fontFamily: font.demi, fontSize: 15 * u, color: colors.ink },
 });
+
+export type Styles = ReturnType<typeof createStyles>;

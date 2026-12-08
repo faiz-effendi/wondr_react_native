@@ -2,7 +2,7 @@ import { StyleSheet } from 'react-native';
 import { colors } from '../../constants/Colors';
 import { font } from '../../constants/Fonts';
 
-export const createStyles = u => StyleSheet.create({
+export const createStyles = (u: number) => StyleSheet.create({
   screen: { backgroundColor: '#EAF8F5' },
   content: { flexGrow: 1, alignItems: 'center', paddingHorizontal: 24 * u },
   identity: { flexGrow: 1, alignItems: 'center', justifyContent: 'center', paddingVertical: 16 * u, width: '100%' },
@@ -25,3 +25,5 @@ export const createStyles = u => StyleSheet.create({
   endButton: { width: 72 * u, height: 72 * u, borderRadius: 36 * u, backgroundColor: colors.danger, alignItems: 'center', justifyContent: 'center' },
   endLabel: { fontFamily: font.demi, fontSize: 12 * u, color: colors.ink, marginTop: 12 * u },
 });
+
+export type Styles = ReturnType<typeof createStyles>;

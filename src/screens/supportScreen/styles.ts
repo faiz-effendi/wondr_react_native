@@ -2,7 +2,7 @@ import { StyleSheet } from "react-native";
 import { colors } from "../../constants/Colors";
 import { font } from "../../constants/Fonts";
 
-export const createStyles = (u) =>
+export const createStyles = (u: number) =>
   StyleSheet.create({
     content: { flexGrow: 1, backgroundColor: colors.white },
     header: {
@@ -120,3 +120,5 @@ export const createStyles = (u) =>
       marginHorizontal: 24 * u,
     },
   });
+
+export type Styles = ReturnType<typeof createStyles>;
