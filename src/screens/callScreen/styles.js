@@ -22,6 +22,6 @@ export const createStyles = u => StyleSheet.create({
   activeButton: { backgroundColor: colors.turquoise, borderColor: colors.turquoise },
   pressed: { opacity: 0.65 },
   controlLabel: { fontFamily: font.demi, fontSize: 11 * u, color: colors.ink, marginTop: 10 * u, textAlign: 'center' },
-  endButton: { width: 72 * u, height: 72 * u, borderRadius: 36 * u, backgroundColor: '#DC4254', alignItems: 'center', justifyContent: 'center' },
+  endButton: { width: 72 * u, height: 72 * u, borderRadius: 36 * u, backgroundColor: colors.danger, alignItems: 'center', justifyContent: 'center' },
   endLabel: { fontFamily: font.demi, fontSize: 12 * u, color: colors.ink, marginTop: 12 * u },
 });

@@ -9,9 +9,12 @@ import LoginScreen from '../screens/loginScreen';
 import SplashScreen from '../screens/splashScreen';
 import SupportScreen from '../screens/supportScreen';
 import CallScreen from '../screens/callScreen';
+import CardSettingsScreen from '../screens/cardSettingsScreen';
 
 export default function AppNavigator() {
   const [screen, setScreen] = useState(screens.splash);
+  const [cardStatus, setCardStatus] = useState('active');
+  const [cardIntent, setCardIntent] = useState(null);
   const [fontsLoaded, fontError] = useFonts(fontAssets);
 
   useEffect(() => {
@@ -22,7 +25,7 @@ export default function AppNavigator() {
   }, [fontsLoaded, fontError]);
 
   useEffect(() => {
-    if (Platform.OS !== 'android' || ![screens.home, screens.support, screens.call].includes(screen)) return;
+    if (Platform.OS !== 'android' || ![screens.home, screens.support, screens.call, screens.cardSettings].includes(screen)) return;
 
     const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
       if (screen === screens.call) {
@@ -30,6 +33,8 @@ export default function AppNavigator() {
           { text: 'Lanjutkan', style: 'cancel' },
           { text: 'Tutup panggilan', style: 'destructive', onPress: () => setScreen(screens.support) },
         ]);
+      } else if (screen === screens.cardSettings) {
+        setScreen(screens.home);
       } else {
         setScreen(screens.login);
       }
@@ -44,8 +49,17 @@ export default function AppNavigator() {
       {screen === screens.splash && <SplashScreen />}
       {screen === screens.login && <LoginScreen onLogin={() => setScreen(screens.home)} onHelp={() => setScreen(screens.support)} />}
       {screen === screens.home && <HomeScreen />}
-      {screen === screens.support && <SupportScreen onBack={() => setScreen(screens.login)} onCall={() => setScreen(screens.call)} />}
+      {screen === screens.support && <SupportScreen onBack={() => setScreen(screens.login)} onCall={() => setScreen(screens.call)} onOpenCardSettings={intent => { setCardIntent(intent); setScreen(screens.cardSettings); }} />}
       {screen === screens.call && <CallScreen onEndCall={() => setScreen(screens.support)} />}
+      {screen === screens.cardSettings && (
+        <CardSettingsScreen
+          intent={cardIntent}
+          cardStatus={cardStatus}
+          onBlocked={() => setCardStatus('blocked')}
+          onUnblocked={() => setCardStatus('active')}
+          onBack={() => setScreen(screens.home)}
+        />
+      )}
     </>
   );
 }

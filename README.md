@@ -16,9 +16,10 @@ Pindai kode QR dengan Expo Go yang mendukung SDK 58. Untuk emulator Android yang
 ## Alur demo
 
 1. Splash tampil sekitar 1,3 detik setelah font siap, lalu otomatis beralih ke halaman login.
-2. **Login** membuka dashboard tanpa kredensial.
+2. **Login** meminta verifikasi sidik jari lalu membuka dashboard. Di web atau perangkat tanpa sensor saat mode dev, verifikasi diganti dialog simulasi.
 3. Tombol fitur memberi efek tekan. Dashboard dapat digulir untuk melihat promo dan top-up. Tombol QRIS tetap terlihat di bawah layar saat dashboard digulir.
 4. Tombol kembali Android dari dashboard membuka halaman login.
+5. Dari halaman login, ikon bantuan membuka **Bantuan**. Pilih **Blokir kartu di wondr** atau **Lupa / reset PIN**, verifikasi sidik jari, lalu **Pengaturan Kartu** terbuka dengan kartu digital, menu Ganti PIN, dan menu Blokir. Setiap aksi melewati popup verifikasi dan popup selesai.
 
 ## Struktur proyek
 

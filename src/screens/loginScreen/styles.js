@@ -49,6 +49,10 @@ export const createStyles = u => StyleSheet.create({
     minHeight: 48 * u, gap: 6 * u, borderRadius: 28 * u, backgroundColor: colors.turquoise,
     alignItems: 'center', justifyContent: 'center', flexDirection: 'row',
   },
+  error: {
+    position: 'absolute', top: '77.6%', left: 20 * u, right: 20 * u, textAlign: 'center',
+    fontFamily: font.regular, fontSize: 12 * u, lineHeight: 18 * u, color: colors.dangerText,
+  },
   loginText: { color: colors.ink, fontFamily: font.demi, fontSize: 14 * u },
   version: {
     position: 'absolute', top: '91.0%', left: 0, right: 0, textAlign: 'center',

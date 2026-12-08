@@ -8,6 +8,7 @@ import ShortcutGrid from '../../components/presentation/ShortcutGrid';
 import WondrIcon from '../../components/presentation/WondrIcon';
 import { colors } from '../../constants/Colors';
 import { images } from '../../constants/Images';
+import useBiometricAuth from '../../hooks/useBiometricAuth';
 import useScreenStyles from '../../hooks/useScreenStyles';
 import { globalStyles } from '../../styles/GlobalStyle';
 import { createStyles } from './styles';
@@ -48,6 +49,13 @@ function Promo({ unit, styles }) {
 export default function LoginScreen({ onLogin, onHelp }) {
   const { unit, styles } = useScreenStyles(createStyles);
   const insets = useSafeAreaInsets();
+  const { authenticate, authenticating, error } = useBiometricAuth();
+
+  async function handleLogin() {
+    if (authenticating) return;
+    const ok = await authenticate({ promptMessage: 'Verifikasi sidik jari untuk login' });
+    if (ok) onLogin();
+  }
 
   return (
     <View style={globalStyles.screen}>
@@ -59,9 +67,10 @@ export default function LoginScreen({ onLogin, onHelp }) {
           <Button label="Bantuan" onPress={onHelp} style={styles.help}><WondrIcon name="headset" size={23 * unit} /></Button>
           <View style={styles.brand}><Brand width={176 * unit} /></View>
           <View style={styles.shortcuts}><ShortcutGrid items={shortcuts} /></View>
-          <Button label="Login" onPress={onLogin} style={styles.login}>
+          {!!error && <Text accessibilityRole="alert" style={styles.error}>{error}</Text>}
+          <Button label="Login" onPress={authenticating ? undefined : handleLogin} style={styles.login}>
             <WondrIcon name="fingerprint" size={21 * unit} />
-            <Text style={styles.loginText}>Login</Text>
+            <Text style={styles.loginText}>{authenticating ? 'Memverifikasi…' : 'Login'}</Text>
           </Button>
           <Text style={styles.version}>1.6.2</Text>
         </View>

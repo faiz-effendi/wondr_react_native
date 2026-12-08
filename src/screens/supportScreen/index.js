@@ -4,6 +4,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Button from '../../components/common/Button';
 import WondrIcon from '../../components/presentation/WondrIcon';
 import { colors } from '../../constants/Colors';
+import useBiometricAuth from '../../hooks/useBiometricAuth';
 import useScreenStyles from '../../hooks/useScreenStyles';
 import { globalStyles } from '../../styles/GlobalStyle';
 import { createStyles } from './styles';
@@ -11,17 +12,25 @@ import { createStyles } from './styles';
 const noop = () => {};
 
 const popularComplaints = [
-  { label: 'Blokir kartu di wondr', icon: 'credit-card-lock-outline', color: colors.turquoise },
-  { label: 'Lupa / reset PIN', icon: 'lock-reset', color: colors.violet },
-  { label: 'Transfer gagal, saldo terpotong', icon: 'bank-transfer', color: colors.orange },
+  { label: 'Blokir kartu di wondr', icon: 'credit-card-lock-outline', color: colors.turquoise, intent: 'block' },
+  { label: 'Lupa / reset PIN', icon: 'lock-reset', color: colors.violet, intent: 'changePin' },
+  { label: 'Transfer gagal', icon: 'bank-transfer', color: colors.orange },
 ];
 
-export default function SupportScreen({ onBack, onCall }) {
+export default function SupportScreen({ onBack, onCall, onOpenCardSettings }) {
   const { unit, styles } = useScreenStyles(createStyles);
   const insets = useSafeAreaInsets();
   const [error, setError] = useState('');
   const [openingWhatsApp, setOpeningWhatsApp] = useState(false);
   const [query, setQuery] = useState('');
+  const { authenticate, authenticating, error: authError } = useBiometricAuth();
+
+  async function handleCardService(intent) {
+    if (authenticating) return;
+    setError('');
+    const ok = await authenticate({ promptMessage: 'Verifikasi sidik jari untuk mengelola kartu' });
+    if (ok) onOpenCardSettings(intent);
+  }
 
   async function openWhatsApp() {
     setError('');
@@ -61,8 +70,8 @@ export default function SupportScreen({ onBack, onCall }) {
             <Text style={styles.sectionTitle}>Keluhan populer</Text>
           </View>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.shortcuts}>
-            {popularComplaints.map(({ label, icon, color }) => (
-              <Button key={label} label={label} onPress={noop} style={styles.shortcut}>
+            {popularComplaints.map(({ label, icon, color, intent }) => (
+              <Button key={label} label={label} onPress={intent ? () => handleCardService(intent) : noop} style={styles.shortcut}>
                 <View style={[styles.shortcutIcon, { backgroundColor: color }]}>
                   <WondrIcon name={icon} size={30 * unit} />
                 </View>
@@ -91,7 +100,7 @@ export default function SupportScreen({ onBack, onCall }) {
               <WondrIcon name="chevron-right" size={24 * unit} />
             </Button>
           </View>
-          {!!error && <Text accessibilityRole="alert" style={styles.error}>{error}</Text>}
+          {!!(error || authError) && <Text accessibilityRole="alert" style={styles.error}>{error || authError}</Text>}
         </View>
       </ScrollView>
     </View>

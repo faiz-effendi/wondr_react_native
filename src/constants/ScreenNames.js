@@ -4,4 +4,5 @@ export const screens = {
   home: 'home',
   support: 'support',
   call: 'call',
+  cardSettings: 'cardSettings',
 };
