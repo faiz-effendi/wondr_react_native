@@ -1,0 +1,35 @@
+import type { CallerCall, CallReason, CandidateType } from '../api/types';
+
+export interface QueuePositionEvent { position: number | null }
+export interface ConsentPromptEvent { textVersion: string; textBody: string; textHash: string; nonce: string }
+export interface ConsentRecordedEvent { decision: ConsentDecision }
+export interface ProducerReadyEvent { role: 'CALLER' | 'AGENT' }
+export interface PeerConnectionEvent { role: 'CALLER' | 'AGENT'; signaling: 'CONNECTED' | 'DISCONNECTED'; media: 'UNKNOWN' | 'CONNECTED' | 'DISCONNECTED' }
+export interface CardBlockedEvent { maskedNumber: string; blockRef: string; blockedAt: string }
+export interface TicketCreatedEvent { ticketNumber: string; subject: string }
+export type ConsentDecision = 'GIVEN' | 'DECLINED';
+export type AckResult<T> = { ok: true; data: T } | { ok: false; error: { code: string; message: string } };
+
+export type CallPhase = 'idle' | 'starting' | 'active' | 'ended';
+export type MediaState = 'idle' | 'connecting' | 'connected' | 'reconnecting' | 'failed';
+
+export interface GuestCallForm { guestName: string; guestPhone: string | null; callReason: CallReason }
+
+export interface CallState {
+  phase: CallPhase;
+  call: CallerCall | null;            // last server projection (REST or call_state)
+  queuePosition: number | null;
+  mediaState: MediaState;
+  candidateType: CandidateType | null;
+  agentConnection: PeerConnectionEvent | null;
+  muted: boolean;
+  speakerOn: boolean;
+  ending: boolean;                    // hang-up/cancel request in flight
+  endedByMe: boolean;                 // this device's hang-up succeeded (CallerCall has no endedBy)
+  answeredLocalAt: number | null;     // Date.now() when status first became ONGOING (timer base; avoids device clock skew)
+  endedLocalAt: number | null;
+  consentPrompt: ConsentPromptEvent | null;
+  cardBlocked: CardBlockedEvent | null;
+  ticket: TicketCreatedEvent | null;
+  errorMessage: string | null;        // Indonesian, already user-safe
+}
