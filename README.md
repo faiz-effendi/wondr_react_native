@@ -15,6 +15,18 @@ Pindai kode QR dengan Expo Go yang mendukung SDK 58. Untuk emulator Android yang
 
 Proyek memakai TypeScript dengan mode `strict`. File berisi JSX memakai ekstensi `.tsx`, file logika (konstanta, hook, `styles`) memakai `.ts`. Jalankan `npm run typecheck` untuk memeriksa tipe sebelum commit.
 
+## Development build (VoIP)
+
+Fitur telepon CS (VoIP) memakai modul native `react-native-webrtc`, jadi **tidak bisa dijalankan di Expo Go**. Gunakan development build. Butuh Android SDK, JDK 17, dan HP Android yang terhubung lewat USB dengan USB debugging aktif.
+
+```sh
+npx expo prebuild --platform android --clean
+npm run android:dev      # build + install dev client ke HP
+npm run start:dev        # jalankan Metro untuk dev client (setelah build pertama)
+```
+
+Folder `android/` dan `ios/` dibuat oleh `prebuild` dan tidak di-commit. Backend VoIP: `https://wondr-api.azzban.my.id` (lihat `src/config/env.ts`). Fitur telepon tidak didukung di target web.
+
 ## Alur demo
 
 1. Splash tampil sekitar 1,3 detik setelah font siap, lalu otomatis beralih ke halaman login.

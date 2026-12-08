@@ -6,10 +6,28 @@
     "orientation": "portrait",
     "userInterfaceStyle": "light",
     "android": {
-      "package": "com.bni.wondrtraining"
+      "package": "com.bni.wondrtraining",
+      "permissions": [
+        "android.permission.RECORD_AUDIO",
+        "android.permission.MODIFY_AUDIO_SETTINGS",
+        "android.permission.ACCESS_NETWORK_STATE",
+        "android.permission.INTERNET",
+        "android.permission.BLUETOOTH_CONNECT"
+      ]
     },
     "ios": {
-      "bundleIdentifier": "com.bni.wondrtraining"
-    }
+      "bundleIdentifier": "com.bni.wondrtraining",
+      "infoPlist": {
+        "NSMicrophoneUsageDescription": "Izinkan wondr mengakses mikrofon untuk menelepon Customer Service.",
+        "UIBackgroundModes": ["audio"]
+      }
+    },
+    "plugins": [
+      [
+        "@config-plugins/react-native-webrtc",
+        { "microphonePermission": "Izinkan wondr mengakses mikrofon untuk menelepon Customer Service." }
+      ],
+      "expo-secure-store"
+    ]
   }
 }
