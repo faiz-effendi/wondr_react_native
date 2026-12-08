@@ -20,6 +20,7 @@ function describe(state: CallState): WaitingCopy {
     if (!call) return { title: 'Panggilan gagal dimulai', subtitle: errorMessage, finished: true };
     if (call.status === 'MISSED') return { title: 'CS sedang sibuk', subtitle: 'Belum ada CS yang tersedia. Silakan coba lagi nanti.', finished: true };
     if (call.status === 'CANCELLED') return { title: 'Panggilan dibatalkan', subtitle: null, finished: true };
+    if (call.status === 'ENDED') return { title: 'Panggilan berakhir', subtitle: null, finished: true };
     return { title: 'Panggilan gagal', subtitle: 'Koneksi terputus. Silakan coba lagi.', finished: true };
   }
   if (phase === 'starting' || !call) return { title: 'Menunggu…', subtitle: 'Memulai panggilan…', finished: false };
