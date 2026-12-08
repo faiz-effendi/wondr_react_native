@@ -3,6 +3,7 @@ export const screens = {
   login: 'login',
   home: 'home',
   support: 'support',
+  callWaiting: 'callWaiting',
   call: 'call',
   cardSettings: 'cardSettings',
 } as const;

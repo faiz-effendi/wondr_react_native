@@ -1,10 +1,13 @@
 import type { CardIntent, Shortcut } from '../../types';
+import type { GuestCallForm } from '../../services/call/types';
 import { useState } from 'react';
 import { Linking, ScrollView, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import GuestCallSheet from '../../components/call/GuestCallSheet';
 import Button from '../../components/common/Button';
 import WondrIcon from '../../components/presentation/WondrIcon';
 import { colors } from '../../constants/Colors';
+import { useCall } from '../../context/CallContext';
 import useBiometricAuth from '../../hooks/useBiometricAuth';
 import useScreenStyles from '../../hooks/useScreenStyles';
 import { globalStyles } from '../../styles/GlobalStyle';
@@ -20,17 +23,25 @@ const popularComplaints: Shortcut[] = [
 
 interface SupportScreenProps {
   onBack: () => void;
-  onCall: () => void;
+  onCallStarted: () => void;
   onOpenCardSettings: (intent: CardIntent) => void;
 }
 
-export default function SupportScreen({ onBack, onCall, onOpenCardSettings }: SupportScreenProps) {
+export default function SupportScreen({ onBack, onCallStarted, onOpenCardSettings }: SupportScreenProps) {
   const { unit, styles } = useScreenStyles(createStyles);
   const insets = useSafeAreaInsets();
   const [error, setError] = useState('');
   const [openingWhatsApp, setOpeningWhatsApp] = useState(false);
   const [query, setQuery] = useState('');
+  const [callSheetOpen, setCallSheetOpen] = useState(false);
   const { authenticate, authenticating, error: authError } = useBiometricAuth();
+  const { startGuestCall } = useCall();
+
+  function handleStartCall(form: GuestCallForm) {
+    setCallSheetOpen(false);
+    void startGuestCall(form);
+    onCallStarted();
+  }
 
   async function handleCardService(intent: CardIntent) {
     if (authenticating) return;
@@ -89,7 +100,7 @@ export default function SupportScreen({ onBack, onCall, onOpenCardSettings }: Su
 
           <Text style={[styles.sectionTitle, styles.helpTitle]}>Butuh bantuan lain?</Text>
           <View style={styles.options}>
-            <Button label="Telepon bebas pulsa" onPress={onCall} style={styles.option}>
+            <Button label="Telepon bebas pulsa" onPress={() => setCallSheetOpen(true)} style={styles.option}>
               <View style={[styles.optionIcon, styles.phoneIcon]}><WondrIcon name="phone-outline" size={26 * unit} /></View>
               <View style={styles.optionCopy}>
                 <Text style={styles.optionTitle}>Telepon bebas pulsa</Text>
@@ -110,6 +121,7 @@ export default function SupportScreen({ onBack, onCall, onOpenCardSettings }: Su
           {!!(error || authError) && <Text accessibilityRole="alert" style={styles.error}>{error || authError}</Text>}
         </View>
       </ScrollView>
+      <GuestCallSheet visible={callSheetOpen} onClose={() => setCallSheetOpen(false)} onSubmit={handleStartCall} />
     </View>
   );
 }

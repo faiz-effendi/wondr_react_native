@@ -4,21 +4,26 @@ import { useFonts } from 'expo-font';
 import { StatusBar } from 'expo-status-bar';
 import { fontAssets } from '../constants/Fonts';
 import { screens } from '../constants/ScreenNames';
+import { useCall } from '../context/CallContext';
 import HomeScreen from '../screens/homeScreen';
 import LoginScreen from '../screens/loginScreen';
 import SplashScreen from '../screens/splashScreen';
 import SupportScreen from '../screens/supportScreen';
+import CallWaitingScreen from '../screens/callWaitingScreen';
 import CallScreen from '../screens/callScreen';
 import CardSettingsScreen from '../screens/cardSettingsScreen';
 import type { CardIntent, CardStatus, ScreenName } from '../types';
 
-const backHandledScreens: ScreenName[] = [screens.home, screens.support, screens.call, screens.cardSettings];
+const backHandledScreens: ScreenName[] = [screens.home, screens.support, screens.callWaiting, screens.call, screens.cardSettings];
 
 export default function AppNavigator() {
   const [screen, setScreen] = useState<ScreenName>(screens.splash);
   const [cardStatus, setCardStatus] = useState<CardStatus>('active');
   const [cardIntent, setCardIntent] = useState<CardIntent | null>(null);
   const [fontsLoaded, fontError] = useFonts(fontAssets);
+  const { state: callState, cancel, hangUp, reset } = useCall();
+  const callStatus = callState.call?.status;
+  const callFinished = callState.phase === 'ended' || callState.phase === 'idle';
 
   useEffect(() => {
     if (!fontsLoaded && !fontError) return;
@@ -27,15 +32,38 @@ export default function AppNavigator() {
     return () => clearTimeout(timer);
   }, [fontsLoaded, fontError]);
 
+  // The agent answered: leave the waiting screen for the live call screen.
+  useEffect(() => {
+    if (screen === screens.callWaiting && callStatus === 'ONGOING') setScreen(screens.call);
+  }, [screen, callStatus]);
+
   useEffect(() => {
     if (Platform.OS !== 'android' || !backHandledScreens.includes(screen)) return;
 
+    const leaveCall = () => {
+      reset();
+      setScreen(screens.support);
+    };
+
     const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
-      if (screen === screens.call) {
-        Alert.alert('Tutup panggilan?', 'Panggilan akan diakhiri.', [
-          { text: 'Lanjutkan', style: 'cancel' },
-          { text: 'Tutup panggilan', style: 'destructive', onPress: () => setScreen(screens.support) },
-        ]);
+      if (screen === screens.callWaiting) {
+        if (callFinished) {
+          leaveCall();
+        } else {
+          Alert.alert('Batalkan panggilan?', 'Kamu akan keluar dari antrian Customer Service.', [
+            { text: 'Lanjut menunggu', style: 'cancel' },
+            { text: 'Batalkan', style: 'destructive', onPress: () => void cancel() },
+          ]);
+        }
+      } else if (screen === screens.call) {
+        if (!callFinished && callStatus === 'ONGOING') {
+          Alert.alert('Tutup panggilan?', 'Panggilan akan diakhiri.', [
+            { text: 'Lanjutkan', style: 'cancel' },
+            { text: 'Tutup panggilan', style: 'destructive', onPress: () => void hangUp() },
+          ]);
+        } else {
+          leaveCall();
+        }
       } else if (screen === screens.cardSettings) {
         setScreen(screens.home);
       } else {
@@ -44,7 +72,7 @@ export default function AppNavigator() {
       return true;
     });
     return () => subscription.remove();
-  }, [screen]);
+  }, [screen, callFinished, callStatus, cancel, hangUp, reset]);
 
   return (
     <>
@@ -52,8 +80,9 @@ export default function AppNavigator() {
       {screen === screens.splash && <SplashScreen />}
       {screen === screens.login && <LoginScreen onLogin={() => setScreen(screens.home)} onHelp={() => setScreen(screens.support)} />}
       {screen === screens.home && <HomeScreen />}
-      {screen === screens.support && <SupportScreen onBack={() => setScreen(screens.login)} onCall={() => setScreen(screens.call)} onOpenCardSettings={intent => { setCardIntent(intent); setScreen(screens.cardSettings); }} />}
-      {screen === screens.call && <CallScreen onEndCall={() => setScreen(screens.support)} />}
+      {screen === screens.support && <SupportScreen onBack={() => setScreen(screens.login)} onCallStarted={() => setScreen(screens.callWaiting)} onOpenCardSettings={intent => { setCardIntent(intent); setScreen(screens.cardSettings); }} />}
+      {screen === screens.callWaiting && <CallWaitingScreen onExit={() => setScreen(screens.support)} />}
+      {screen === screens.call && <CallScreen onEndCall={() => { reset(); setScreen(screens.support); }} />}
       {screen === screens.cardSettings && (
         <CardSettingsScreen
           intent={cardIntent}
