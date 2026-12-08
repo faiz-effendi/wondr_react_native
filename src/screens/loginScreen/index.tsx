@@ -1,3 +1,5 @@
+import type { Shortcut } from '../../types';
+import type { Styles } from './styles';
 import { Image, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Button from '../../components/common/Button';
@@ -13,14 +15,16 @@ import useScreenStyles from '../../hooks/useScreenStyles';
 import { globalStyles } from '../../styles/GlobalStyle';
 import { createStyles } from './styles';
 
-const shortcuts = [
+const shortcuts: Shortcut[] = [
   { label: 'E-Wallet', icon: 'wallet-plus-outline', color: colors.turquoise },
   { label: 'QRIS', icon: 'qris-scan', color: colors.yellow },
   { label: 'TapCash', icon: 'tapcash', color: colors.orange },
   { label: 'Mobile Tunai', icon: 'cellphone-arrow-down-variant', color: colors.turquoise },
 ];
 
-function Promo({ unit, styles }) {
+interface PromoProps { unit: number; styles: Styles }
+
+function Promo({ unit, styles }: PromoProps) {
   return (
     <Button label="Selalu Ada Cara Baru Rayain Akhir Tahunmu" style={styles.banner}>
       <Image source={images.loginBanner} resizeMode="stretch" style={styles.artwork} />
@@ -46,7 +50,12 @@ function Promo({ unit, styles }) {
   );
 }
 
-export default function LoginScreen({ onLogin, onHelp }) {
+interface LoginScreenProps {
+  onLogin: () => void;
+  onHelp: () => void;
+}
+
+export default function LoginScreen({ onLogin, onHelp }: LoginScreenProps) {
   const { unit, styles } = useScreenStyles(createStyles);
   const insets = useSafeAreaInsets();
   const { authenticate, authenticating, error } = useBiometricAuth();

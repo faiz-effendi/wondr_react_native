@@ -1,3 +1,5 @@
+import type { CardFlow, CardIntent, CardStatus, PinStage, SheetStep } from '../../types';
+import type { Styles } from './styles';
 import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -16,14 +18,24 @@ import { createStyles } from './styles';
 const PROCESSING_MS = 1200;
 const lastDigits = cardInfo.number.slice(-4);
 
-function validatePin(pin) {
+function validatePin(pin: string): string {
   if (pin.length !== 6) return 'PIN harus 6 digit.';
   if (/^(\d)\1+$/.test(pin)) return 'PIN tidak boleh angka yang sama semua.';
   if ('0123456789'.includes(pin) || '9876543210'.includes(pin)) return 'PIN tidak boleh berurutan.';
   return '';
 }
 
-function SheetButton({ label, onPress, variant = 'primary', disabled, styles }) {
+type SheetButtonVariant = 'primary' | 'secondary' | 'danger';
+
+interface SheetButtonProps {
+  label: string;
+  onPress: () => void;
+  variant?: SheetButtonVariant;
+  disabled?: boolean;
+  styles: Styles;
+}
+
+function SheetButton({ label, onPress, variant = 'primary', disabled, styles }: SheetButtonProps) {
   return (
     <Button label={label} onPress={disabled ? undefined : onPress} style={[styles.action, styles[variant], disabled && styles.disabledAction]}>
       <Text style={[styles.actionText, variant === 'danger' && styles.dangerText]}>{label}</Text>
@@ -31,16 +43,24 @@ function SheetButton({ label, onPress, variant = 'primary', disabled, styles }) 
   );
 }
 
-export default function CardSettingsScreen({ intent, cardStatus, onBlocked, onUnblocked, onBack }) {
+interface CardSettingsScreenProps {
+  intent: CardIntent | null;
+  cardStatus: CardStatus;
+  onBlocked: () => void;
+  onUnblocked: () => void;
+  onBack: () => void;
+}
+
+export default function CardSettingsScreen({ intent, cardStatus, onBlocked, onUnblocked, onBack }: CardSettingsScreenProps) {
   const { unit, styles } = useScreenStyles(createStyles);
   const insets = useSafeAreaInsets();
   const blocked = cardStatus === 'blocked';
 
-  const [highlight, setHighlight] = useState(intent);
-  const [flow, setFlow] = useState(null); // null | 'changePin' | 'block' | 'unblock'
+  const [highlight, setHighlight] = useState<CardIntent | null>(intent);
+  const [flow, setFlow] = useState<CardFlow | null>(null);
   const [sheetVisible, setSheetVisible] = useState(false);
-  const [step, setStep] = useState('form'); // 'form' | 'verify' | 'processing' | 'success'
-  const [pinStage, setPinStage] = useState('new'); // 'new' | 'confirm'
+  const [step, setStep] = useState<SheetStep>('form');
+  const [pinStage, setPinStage] = useState<PinStage>('new');
   const [pin, setPin] = useState('');
   const [confirmPin, setConfirmPin] = useState('');
   const [pinError, setPinError] = useState('');
@@ -58,7 +78,7 @@ export default function CardSettingsScreen({ intent, cardStatus, onBlocked, onUn
     return () => clearTimeout(timer);
   }, [step, flow]);
 
-  function openFlow(next) {
+  function openFlow(next: CardFlow) {
     setHighlight(null);
     setPin('');
     setConfirmPin('');

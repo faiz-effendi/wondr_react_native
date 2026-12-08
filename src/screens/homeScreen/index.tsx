@@ -1,3 +1,5 @@
+import type { Shortcut } from '../../types';
+import type { Styles } from './styles';
 import { Image, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Button from '../../components/common/Button';
@@ -12,7 +14,7 @@ import useScreenStyles from '../../hooks/useScreenStyles';
 import { globalStyles } from '../../styles/GlobalStyle';
 import { createStyles } from './styles';
 
-const shortcuts = [
+const shortcuts: Shortcut[] = [
   { label: 'Transfer', icon: 'send-outline', color: colors.turquoise },
   { label: 'TapCash', icon: 'tapcash', color: colors.orange },
   { label: 'Pay & Buy', icon: 'pay-and-buy', color: colors.blue },
@@ -25,7 +27,9 @@ const shortcuts = [
 
 const dimensions = ['Insights', 'Transactions', 'Growth'];
 
-function DashboardHeader({ top, unit, styles }) {
+interface DashboardHeaderProps { top: number; unit: number; styles: Styles }
+
+function DashboardHeader({ top, unit, styles }: DashboardHeaderProps) {
   return (
     <View style={[styles.header, { paddingTop: top }]}>
       <View style={styles.headerRow}>
@@ -74,7 +78,9 @@ function DashboardHeader({ top, unit, styles }) {
   );
 }
 
-function SectionHeading({ title, action, styles }) {
+interface SectionHeadingProps { title: string; action?: string; styles: Styles }
+
+function SectionHeading({ title, action, styles }: SectionHeadingProps) {
   return (
     <View style={styles.sectionHeading}>
       <Text accessibilityRole="header" style={styles.heading}>{title}</Text>
@@ -87,7 +93,9 @@ function SectionHeading({ title, action, styles }) {
   );
 }
 
-function AccountSection({ unit, styles }) {
+interface UnitStylesProps { unit: number; styles: Styles }
+
+function AccountSection({ unit, styles }: UnitStylesProps) {
   return (
     <View style={styles.accounts}>
       <SectionHeading title="Your transaction accounts" action="See All" styles={styles} />
@@ -115,7 +123,9 @@ function AccountSection({ unit, styles }) {
   );
 }
 
-function PromoSection({ unit, styles }) {
+interface UnitStylesProps { unit: number; styles: Styles }
+
+function PromoSection({ unit, styles }: UnitStylesProps) {
   return (
     <View style={styles.promoSection}>
       <SectionHeading title="Promos for you" action="See All" styles={styles} />
@@ -139,7 +149,9 @@ function PromoSection({ unit, styles }) {
   );
 }
 
-function TopUps({ unit, styles }) {
+interface UnitStylesProps { unit: number; styles: Styles }
+
+function TopUps({ unit, styles }: UnitStylesProps) {
   return (
     <View style={styles.topUps}>
       <SectionHeading title="Your top-ups" styles={styles} />

@@ -1,3 +1,4 @@
+import type { CardIntent, Shortcut } from '../../types';
 import { useState } from 'react';
 import { Linking, ScrollView, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -11,13 +12,19 @@ import { createStyles } from './styles';
 
 const noop = () => {};
 
-const popularComplaints = [
+const popularComplaints: Shortcut[] = [
   { label: 'Blokir kartu di wondr', icon: 'credit-card-lock-outline', color: colors.turquoise, intent: 'block' },
   { label: 'Lupa / reset PIN', icon: 'lock-reset', color: colors.violet, intent: 'changePin' },
   { label: 'Transfer gagal', icon: 'bank-transfer', color: colors.orange },
 ];
 
-export default function SupportScreen({ onBack, onCall, onOpenCardSettings }) {
+interface SupportScreenProps {
+  onBack: () => void;
+  onCall: () => void;
+  onOpenCardSettings: (intent: CardIntent) => void;
+}
+
+export default function SupportScreen({ onBack, onCall, onOpenCardSettings }: SupportScreenProps) {
   const { unit, styles } = useScreenStyles(createStyles);
   const insets = useSafeAreaInsets();
   const [error, setError] = useState('');
@@ -25,7 +32,7 @@ export default function SupportScreen({ onBack, onCall, onOpenCardSettings }) {
   const [query, setQuery] = useState('');
   const { authenticate, authenticating, error: authError } = useBiometricAuth();
 
-  async function handleCardService(intent) {
+  async function handleCardService(intent: CardIntent) {
     if (authenticating) return;
     setError('');
     const ok = await authenticate({ promptMessage: 'Verifikasi sidik jari untuk mengelola kartu' });

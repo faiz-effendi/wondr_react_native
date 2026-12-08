@@ -9,7 +9,11 @@ import useScreenStyles from '../../hooks/useScreenStyles';
 import { globalStyles } from '../../styles/GlobalStyle';
 import { createStyles } from './styles';
 
-export default function CallScreen({ onEndCall }) {
+interface CallScreenProps {
+  onEndCall: () => void;
+}
+
+export default function CallScreen({ onEndCall }: CallScreenProps) {
   const { unit, styles } = useScreenStyles(createStyles);
   const insets = useSafeAreaInsets();
   const [muted, setMuted] = useState(false);
