@@ -8,7 +8,7 @@ export const cardInfo = {
   dailyLimit: 'Rp10.000.000',
 };
 
-export function formatCardNumber(number, masked = true) {
+export function formatCardNumber(number: string, masked = true): string {
   const groups = number.match(/.{1,4}/g) ?? [];
   if (!masked) return groups.join(' ');
   return groups.map((group, index) => (index === 1 || index === 2 ? '••••' : group)).join(' ');

@@ -1,0 +1,32 @@
+import type { ImageSourcePropType } from 'react-native';
+
+export const images = {
+  logo: require('../assets/images/wondr-logo.png') as ImageSourcePropType,
+  logoWhite: require('../assets/images/wondr-logo-white.png') as ImageSourcePropType,
+  splash: require('../assets/images/splash-background.png') as ImageSourcePropType,
+  loginBanner: require('../assets/images/login-banner.png') as ImageSourcePropType,
+  loginBottom: require('../assets/images/login-bottom.png') as ImageSourcePropType,
+  accountCurve: require('../assets/images/account-curve.png') as ImageSourcePropType,
+  portfolioCurve: require('../assets/images/portfolio-curve.png') as ImageSourcePropType,
+  city: require('../assets/images/st017-city.png') as ImageSourcePropType,
+  qris: require('../assets/images/qris.png') as ImageSourcePropType,
+  tapcash: require('../assets/images/tapcash.png') as ImageSourcePropType,
+  bni: require('../assets/images/bni.png') as ImageSourcePropType,
+  bniWhite: require('../assets/images/bni-white.png') as ImageSourcePropType,
+  danantara: require('../assets/images/danantara.png') as ImageSourcePropType,
+  danantaraWhite: require('../assets/images/danantara-white.png') as ImageSourcePropType,
+  linkAja: require('../assets/images/linkaja.png') as ImageSourcePropType,
+  pointsOutline: require('../assets/images/points-outline.png') as ImageSourcePropType,
+  icons: {
+    'wallet-plus-outline': require('../assets/images/icon-wallet.png') as ImageSourcePropType,
+    'cellphone-arrow-down-variant': require('../assets/images/icon-mobile.png') as ImageSourcePropType,
+    'send-outline': require('../assets/images/icon-transfer.png') as ImageSourcePropType,
+    'pay-and-buy': require('../assets/images/icon-pay.png') as ImageSourcePropType,
+    'card-plus-outline': require('../assets/images/icon-va.png') as ImageSourcePropType,
+    'earth-arrow-right': require('../assets/images/icon-overseas.png') as ImageSourcePropType,
+    'shopping-outline': require('../assets/images/icon-lifestyle.png') as ImageSourcePropType,
+    'view-grid-outline': require('../assets/images/icon-grid.png') as ImageSourcePropType,
+    'receipt-text-outline': require('../assets/images/icon-receipt.png') as ImageSourcePropType,
+    wallet: require('../assets/images/icon-gopay.png') as ImageSourcePropType,
+  },
+};

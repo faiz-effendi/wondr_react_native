@@ -5,4 +5,4 @@ export const screens = {
   support: 'support',
   call: 'call',
   cardSettings: 'cardSettings',
-};
+} as const;
