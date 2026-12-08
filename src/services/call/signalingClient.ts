@@ -97,6 +97,11 @@ export class SignalingClient {
     };
   }
 
+  /** Socket.IO does not auto-retry after a server-side handshake rejection (e.g. UNAUTHORIZED); call this after fixing the cause. */
+  reconnect(): void {
+    if (this.socket && !this.socket.connected) this.socket.connect();
+  }
+
   disconnect(): void {
     if (!this.socket) return;
     this.socket.removeAllListeners();

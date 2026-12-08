@@ -132,6 +132,11 @@ export class MediaEngine {
     }
   }
 
+  /** Renewed TURN credentials; used by the next (relay) transport rebuild. */
+  setIceServers(iceServers: IceServer[]): void {
+    this.iceServers = iceServers;
+  }
+
   setMuted(muted: boolean): void {
     this.muted = muted;
     if (!this.producer) return;
