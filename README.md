@@ -13,6 +13,8 @@ npm start
 
 Pindai kode QR dengan Expo Go yang mendukung SDK 58. Untuk emulator Android yang sudah berjalan, tekan `a` atau gunakan `npm run android`. Untuk preview browser, gunakan `npm run web`.
 
+Proyek memakai TypeScript dengan mode `strict`. File berisi JSX memakai ekstensi `.tsx`, file logika (konstanta, hook, `styles`) memakai `.ts`. Jalankan `npm run typecheck` untuk memeriksa tipe sebelum commit.
+
 ## Alur demo
 
 1. Splash tampil sekitar 1,3 detik setelah font siap, lalu otomatis beralih ke halaman login.
@@ -35,6 +37,7 @@ src/
 │   └── presentation/        # Logo, ikon, indikator, dan grid pintasan
 ├── constants/               # Palet, font, gambar, dan nama layar
 ├── hooks/                   # Skala layout berdasarkan lebar layar
+├── types/                   # Tipe bersama (CardStatus, IconName, Shortcut, dll.)
 ├── navigation/              # Perpindahan splash, login, dan dashboard
 ├── screens/                 # Folder komponen dan styles untuk setiap layar
 └── styles/                  # Gaya yang dipakai lintas layar
