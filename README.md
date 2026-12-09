@@ -25,7 +25,7 @@ npm run android:dev      # build + install dev client ke HP
 npm run start:dev        # jalankan Metro untuk dev client (setelah build pertama)
 ```
 
-Folder `android/` dan `ios/` dibuat oleh `prebuild` dan tidak di-commit. Backend VoIP: `https://wondr-api.azzban.my.id` (lihat `src/config/env.ts`). Fitur telepon tidak didukung di target web.
+Folder `android/` dan `ios/` dibuat oleh `prebuild` dan tidak di-commit. Backend VoIP: `https://wondr-api.azzban.my.id` (lihat `src/lib/config/env.ts`). Fitur telepon tidak didukung di target web.
 
 ## Alur demo
 
@@ -37,23 +37,37 @@ Folder `android/` dan `ios/` dibuat oleh `prebuild` dan tidak di-commit. Backend
 
 ## Struktur proyek
 
-Struktur diadaptasi dari [ReactNative-ProjectStructure](https://github.com/sury4karmakar/ReactNative-ProjectStructure).
+Struktur dikelompokkan per fitur. Rencana lengkapnya ada di [folder_restructure_execution_plan.md](execution_plans/refactor/folder_restructure_execution_plan.md).
 
 ```text
 src/
-├── assets/
-│   ├── fonts/               # Font antarmuka
-│   └── images/              # Logo, ornamen, dan gambar promo
-├── components/
-│   ├── common/              # Tombol pakai ulang
-│   └── presentation/        # Logo, ikon, indikator, dan grid pintasan
-├── constants/               # Palet, font, gambar, dan nama layar
-├── hooks/                   # Skala layout berdasarkan lebar layar
-├── types/                   # Tipe bersama (CardStatus, IconName, Shortcut, dll.)
-├── navigation/              # Perpindahan splash, login, dan dashboard
-├── screens/                 # Folder komponen dan styles untuk setiap layar
-└── styles/                  # Gaya yang dipakai lintas layar
+├── app/                     # Perakitan aplikasi
+│   ├── App.tsx              # SafeAreaProvider + CallProvider
+│   └── navigation/          # AppNavigator dan nama layar (screens.ts)
+├── features/                # Satu folder per fitur, masing-masing punya index.ts
+│   ├── call/                # Telepon ke CS: layar, form tamu, API, signaling, media
+│   ├── card/                # Pengaturan kartu: blokir dan ganti PIN
+│   ├── auth/                # Layar login dan biometrik
+│   ├── home/                # Dashboard
+│   ├── support/             # Layar Bantuan
+│   └── splash/              # Layar pembuka
+├── shared/                  # Dipakai lebih dari satu fitur, tidak tahu soal fitur apa pun
+│   ├── components/          # Button, BottomSheetModal, WondrIcon, dan komponen umum lain
+│   ├── hooks/               # useScreenStyles, useBiometricAuth
+│   ├── theme/               # Warna, font, gambar, dan gaya global
+│   └── types/               # Tipe bersama (IconName, Shortcut, CardStatus, dll.)
+├── lib/                     # Infrastruktur: konfigurasi, klien HTTP, ID perangkat
+└── assets/
+    ├── fonts/               # Font antarmuka
+    └── images/              # Logo, ornamen, dan gambar promo
 ```
+
+Aturan singkat:
+
+- Arah import: `app` → `features` → `shared` / `lib`. `shared` dan `lib` tidak boleh mengimpor `features`.
+- Antar-folder tingkat atas pakai alias `@/` (contoh `@/shared/components/Button`). Di dalam folder yang sama pakai path relatif.
+- Fitur lain hanya boleh diimpor lewat `index.ts` miliknya (contoh `@/features/call`). Di dalam fitur sendiri, jangan impor `index.ts`.
+- Kode masuk ke `shared/` hanya kalau dipakai oleh dua fitur atau lebih. Fitur baru dibuat sebagai folder baru di `features/`.
 
 ## Sumber aset
 

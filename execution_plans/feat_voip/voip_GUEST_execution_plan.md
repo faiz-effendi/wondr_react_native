@@ -138,6 +138,8 @@ Every client→server event uses an ack: `{ ok: true, data } | { ok: false, erro
 
 ## 3. Target architecture
 
+> **Paths changed on 2026-12-09** by `execution_plans/refactor/folder_restructure_execution_plan.md`. Map old paths with its section 4.1 table (e.g. `src/services/call/callController.ts` → `src/features/call/services/callController.ts`). Part B must use the new paths.
+
 ### 3.1 Folder and file tree
 
 Legend: `[N]` = new file, `[M]` = modified file, `P1`–`P7` = the phase that creates or changes it. Entries with no marker already exist and are only shown for orientation.
