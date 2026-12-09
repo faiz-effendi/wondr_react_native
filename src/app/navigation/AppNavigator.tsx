@@ -3,7 +3,7 @@ import { Alert, BackHandler, Platform } from 'react-native';
 import { useFonts } from 'expo-font';
 import { StatusBar } from 'expo-status-bar';
 import { fontAssets } from '@/shared/theme/fonts';
-import { screens } from '../constants/ScreenNames';
+import { screens } from './screens';
 import { CallScreen, CallWaitingScreen, useCall } from '@/features/call';
 import { HomeScreen } from '@/features/home';
 import { LoginScreen } from '@/features/auth';
@@ -11,7 +11,7 @@ import { SplashScreen } from '@/features/splash';
 import { SupportScreen } from '@/features/support';
 import { CardSettingsScreen } from '@/features/card';
 import type { CardIntent, CardStatus } from '@/shared/types';
-import type { ScreenName } from '../constants/ScreenNames';
+import type { ScreenName } from './screens';
 
 const backHandledScreens: ScreenName[] = [screens.home, screens.support, screens.callWaiting, screens.call, screens.cardSettings];
 
