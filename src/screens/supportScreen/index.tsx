@@ -1,16 +1,16 @@
-import type { CardIntent, Shortcut } from '../../types';
+import type { CardIntent, Shortcut } from '@/shared/types';
 import type { GuestCallForm } from '../../services/call/types';
 import { useState } from 'react';
 import { Linking, ScrollView, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import GuestCallSheet from '../../components/call/GuestCallSheet';
-import Button from '../../components/common/Button';
-import WondrIcon from '../../components/presentation/WondrIcon';
-import { colors } from '../../constants/Colors';
+import Button from '@/shared/components/Button';
+import WondrIcon from '@/shared/components/WondrIcon';
+import { colors } from '@/shared/theme/colors';
 import { useCall } from '../../context/CallContext';
-import useBiometricAuth from '../../hooks/useBiometricAuth';
-import useScreenStyles from '../../hooks/useScreenStyles';
-import { globalStyles } from '../../styles/GlobalStyle';
+import useBiometricAuth from '@/shared/hooks/useBiometricAuth';
+import useScreenStyles from '@/shared/hooks/useScreenStyles';
+import { globalStyles } from '@/shared/theme/globalStyles';
 import { createStyles } from './styles';
 
 const noop = () => {};

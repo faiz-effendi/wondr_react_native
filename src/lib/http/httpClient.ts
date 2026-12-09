@@ -1,4 +1,4 @@
-import { API_BASE_URL } from '../../config/env';
+import { API_BASE_URL } from '../config/env';
 import type { ApiErrorBody } from './types';
 
 export class ApiError extends Error {

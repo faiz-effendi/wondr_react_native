@@ -1,16 +1,16 @@
 import { useEffect, useRef, useState } from 'react';
 import { Animated, AppState, Easing, Pressable, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import BottomSheetModal from '../../components/common/BottomSheetModal';
-import Button from '../../components/common/Button';
-import Brand from '../../components/presentation/Brand';
-import WondrIcon from '../../components/presentation/WondrIcon';
+import BottomSheetModal from '@/shared/components/BottomSheetModal';
+import Button from '@/shared/components/Button';
+import Brand from '@/shared/components/Brand';
+import WondrIcon from '@/shared/components/WondrIcon';
 import { callReasonLabel } from '../../constants/CallReasons';
-import { colors } from '../../constants/Colors';
+import { colors } from '@/shared/theme/colors';
 import { useCall } from '../../context/CallContext';
-import useScreenStyles from '../../hooks/useScreenStyles';
+import useScreenStyles from '@/shared/hooks/useScreenStyles';
 import type { CallState } from '../../services/call/types';
-import { globalStyles } from '../../styles/GlobalStyle';
+import { globalStyles } from '@/shared/theme/globalStyles';
 import type { Styles } from './styles';
 import { createStyles } from './styles';
 

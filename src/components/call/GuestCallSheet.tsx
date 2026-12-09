@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react';
 import { StyleSheet, Text, TextInput, View } from 'react-native';
-import BottomSheetModal from '../common/BottomSheetModal';
-import Button from '../common/Button';
+import BottomSheetModal from '@/shared/components/BottomSheetModal';
+import Button from '@/shared/components/Button';
 import { callReasonOptions } from '../../constants/CallReasons';
-import { colors } from '../../constants/Colors';
-import { font } from '../../constants/Fonts';
-import useScreenStyles from '../../hooks/useScreenStyles';
+import { colors } from '@/shared/theme/colors';
+import { font } from '@/shared/theme/fonts';
+import useScreenStyles from '@/shared/hooks/useScreenStyles';
 import type { CallReason } from '../../services/api/types';
 import type { GuestCallForm } from '../../services/call/types';
 

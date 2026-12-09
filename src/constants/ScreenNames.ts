@@ -7,3 +7,6 @@ export const screens = {
   call: 'call',
   cardSettings: 'cardSettings',
 } as const;
+
+/** Every value of the `screens` constant: 'splash' | 'login' | ... */
+export type ScreenName = (typeof screens)[keyof typeof screens];

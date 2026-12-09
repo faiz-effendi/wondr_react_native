@@ -1,18 +1,10 @@
 import type { ComponentProps } from 'react';
 import type MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
-import type { images } from '../constants/Images';
-import type { screens } from '../constants/ScreenNames';
-
-/** Every value of the `screens` constant: 'splash' | 'login' | ... */
-export type ScreenName = (typeof screens)[keyof typeof screens];
+import type { images } from '../theme/images';
 
 export type CardStatus = 'active' | 'blocked';
 /** Why the user opened Card Settings from the Support screen. */
 export type CardIntent = 'block' | 'changePin';
-/** Flow running inside the Card Settings bottom sheet. */
-export type CardFlow = CardIntent | 'unblock';
-export type SheetStep = 'form' | 'verify' | 'processing' | 'success';
-export type PinStage = 'new' | 'confirm';
 
 /** Glyph names accepted by MaterialCommunityIcons. */
 export type MciGlyphName = ComponentProps<typeof MaterialCommunityIcons>['name'];

@@ -1,5 +1,5 @@
 import { StyleSheet } from 'react-native';
-import { colors } from '../../constants/Colors';
+import { colors } from '@/shared/theme/colors';
 
 export const createStyles = (u: number) => StyleSheet.create({
   screen: { backgroundColor: colors.orange, alignItems: 'center' },

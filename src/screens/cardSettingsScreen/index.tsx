@@ -1,18 +1,19 @@
-import type { CardFlow, CardIntent, CardStatus, PinStage, SheetStep } from '../../types';
+import type { CardFlow, PinStage, SheetStep } from '@/features/card/types';
+import type { CardIntent, CardStatus } from '@/shared/types';
 import type { Styles } from './styles';
 import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import BottomSheetModal from '../../components/common/BottomSheetModal';
-import Button from '../../components/common/Button';
-import PinInput from '../../components/common/PinInput';
+import BottomSheetModal from '@/shared/components/BottomSheetModal';
+import Button from '@/shared/components/Button';
+import PinInput from '@/shared/components/PinInput';
 import DigitalCard from '../../components/presentation/DigitalCard';
 import MenuRow from '../../components/presentation/MenuRow';
-import WondrIcon from '../../components/presentation/WondrIcon';
+import WondrIcon from '@/shared/components/WondrIcon';
 import { cardInfo } from '../../constants/CardInfo';
-import { colors } from '../../constants/Colors';
-import useScreenStyles from '../../hooks/useScreenStyles';
-import { globalStyles } from '../../styles/GlobalStyle';
+import { colors } from '@/shared/theme/colors';
+import useScreenStyles from '@/shared/hooks/useScreenStyles';
+import { globalStyles } from '@/shared/theme/globalStyles';
 import { createStyles } from './styles';
 
 const PROCESSING_MS = 1200;

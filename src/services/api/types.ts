@@ -3,10 +3,6 @@ export type CallReason = 'GENERAL' | 'LOGIN_ISSUE' | 'BLOCK_CARD' | 'FRAUD_REPOR
 export type VerificationStatus = 'LOGGED_IN' | 'UNVERIFIED' | 'VERIFIED' | 'FAILED';
 export type CandidateType = 'DIRECT' | 'RELAY';
 
-export interface ApiSuccess<T> { success: true; data: T; server_time: string }
-export interface ApiErrorBody { code: string; message: string; details?: unknown }
-export interface ApiFailure { success: false; error: ApiErrorBody; server_time: string; server_message?: string }
-
 export interface GuestSessionRequest { deviceId: string; guestName: string; guestPhone?: string | null }
 export interface GuestSessionResponse { token: string; tokenType: 'Bearer'; expiresAt: string; callUuid: string }
 

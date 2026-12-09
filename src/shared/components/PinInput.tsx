@@ -1,8 +1,8 @@
 import { useEffect, useRef, type ComponentRef } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
-import { colors } from '../../constants/Colors';
-import { font } from '../../constants/Fonts';
-import useScreenStyles from '../../hooks/useScreenStyles';
+import { colors } from '../theme/colors';
+import { font } from '../theme/fonts';
+import useScreenStyles from '../hooks/useScreenStyles';
 
 const LENGTH = 6;
 

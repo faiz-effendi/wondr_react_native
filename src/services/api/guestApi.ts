@@ -1,4 +1,4 @@
-import { apiRequest } from './httpClient';
+import { apiRequest } from '@/lib/http/httpClient';
 import type { GuestSessionRequest, GuestSessionResponse } from './types';
 
 export function startGuestSession(req: GuestSessionRequest): Promise<GuestSessionResponse> {

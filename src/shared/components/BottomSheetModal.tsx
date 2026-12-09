@@ -2,8 +2,8 @@ import type { ComponentRef, ReactNode } from 'react';
 import { useEffect, useRef, useState } from 'react';
 import { Animated, Dimensions, Easing, Keyboard, Modal, Platform, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { colors } from '../../constants/Colors';
-import useScreenStyles from '../../hooks/useScreenStyles';
+import { colors } from '../theme/colors';
+import useScreenStyles from '../hooks/useScreenStyles';
 
 const isIos = Platform.OS === 'ios';
 

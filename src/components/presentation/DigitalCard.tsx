@@ -1,13 +1,13 @@
-import type { CardStatus } from '../../types';
+import type { CardStatus } from '@/shared/types';
 import { useState } from 'react';
 import { Image, StyleSheet, Text, View } from 'react-native';
-import Button from '../common/Button';
-import WondrIcon from './WondrIcon';
+import Button from '@/shared/components/Button';
+import WondrIcon from '@/shared/components/WondrIcon';
 import { cardInfo, formatCardNumber } from '../../constants/CardInfo';
-import { colors } from '../../constants/Colors';
-import { font } from '../../constants/Fonts';
-import { images } from '../../constants/Images';
-import useScreenStyles from '../../hooks/useScreenStyles';
+import { colors } from '@/shared/theme/colors';
+import { font } from '@/shared/theme/fonts';
+import { images } from '@/shared/theme/images';
+import useScreenStyles from '@/shared/hooks/useScreenStyles';
 
 const createStyles = (u: number) => StyleSheet.create({
   card: { aspectRatio: 1.586, borderRadius: 20 * u, backgroundColor: colors.ink, overflow: 'hidden', padding: 20 * u, justifyContent: 'space-between' },

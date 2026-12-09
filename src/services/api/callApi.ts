@@ -1,4 +1,4 @@
-import { apiRequest } from './httpClient';
+import { apiRequest } from '@/lib/http/httpClient';
 import type { CallerCall, CallSessionResponse, QueuePosition, StartCallRequest, StartCallResponse } from './types';
 
 const callPath = (uuid: string, action: string) => `/api/calls/${encodeURIComponent(uuid)}/${action}`;

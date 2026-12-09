@@ -1,9 +1,9 @@
-import type { Shortcut } from '../../types';
+import type { Shortcut } from '../types';
 import { StyleSheet, Text, View } from 'react-native';
-import { colors } from '../../constants/Colors';
-import { font } from '../../constants/Fonts';
-import useScreenStyles from '../../hooks/useScreenStyles';
-import Button from '../common/Button';
+import { colors } from '../theme/colors';
+import { font } from '../theme/fonts';
+import useScreenStyles from '../hooks/useScreenStyles';
+import Button from './Button';
 import WondrIcon from './WondrIcon';
 
 interface ShortcutGridProps {

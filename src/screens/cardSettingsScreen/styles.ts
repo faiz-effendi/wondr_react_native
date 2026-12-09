@@ -1,6 +1,6 @@
 import { StyleSheet } from 'react-native';
-import { colors } from '../../constants/Colors';
-import { font } from '../../constants/Fonts';
+import { colors } from '@/shared/theme/colors';
+import { font } from '@/shared/theme/fonts';
 export const createStyles = (u: number) => StyleSheet.create({
   content: { flexGrow: 1, backgroundColor: colors.white },
   header: { backgroundColor: colors.grey, paddingHorizontal: 24 * u, paddingBottom: 12 * u },

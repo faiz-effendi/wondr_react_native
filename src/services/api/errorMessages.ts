@@ -1,4 +1,4 @@
-import { ApiError } from './httpClient';
+import { ApiError } from '@/lib/http/httpClient';
 
 export function toUserMessage(err: unknown): string {
   if (!(err instanceof ApiError)) return 'Terjadi kesalahan. Coba lagi.';

@@ -1,5 +1,5 @@
 import { Image, View } from 'react-native';
-import { images } from '../../constants/Images';
+import { images } from '../theme/images';
 
 interface PartnerMarksProps {
   unit: number;

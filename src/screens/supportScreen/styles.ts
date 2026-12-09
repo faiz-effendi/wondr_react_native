@@ -1,6 +1,6 @@
 import { StyleSheet } from "react-native";
-import { colors } from "../../constants/Colors";
-import { font } from "../../constants/Fonts";
+import { colors } from "@/shared/theme/colors";
+import { font } from "@/shared/theme/fonts";
 
 export const createStyles = (u: number) =>
   StyleSheet.create({

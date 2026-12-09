@@ -1,10 +1,10 @@
 import { Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import Button from '../../components/common/Button';
+import Button from '@/shared/components/Button';
 import { useCall } from '../../context/CallContext';
-import useScreenStyles from '../../hooks/useScreenStyles';
+import useScreenStyles from '@/shared/hooks/useScreenStyles';
 import type { CallState } from '../../services/call/types';
-import { globalStyles } from '../../styles/GlobalStyle';
+import { globalStyles } from '@/shared/theme/globalStyles';
 import { createStyles } from './styles';
 
 interface WaitingCopy {

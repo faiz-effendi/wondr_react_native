@@ -1,18 +1,18 @@
-import type { Shortcut } from '../../types';
+import type { Shortcut } from '@/shared/types';
 import type { Styles } from './styles';
 import { Image, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import Button from '../../components/common/Button';
-import Brand from '../../components/presentation/Brand';
-import CarouselDots from '../../components/presentation/CarouselDots';
-import PartnerMarks from '../../components/presentation/PartnerMarks';
-import ShortcutGrid from '../../components/presentation/ShortcutGrid';
-import WondrIcon from '../../components/presentation/WondrIcon';
-import { colors } from '../../constants/Colors';
-import { images } from '../../constants/Images';
-import useBiometricAuth from '../../hooks/useBiometricAuth';
-import useScreenStyles from '../../hooks/useScreenStyles';
-import { globalStyles } from '../../styles/GlobalStyle';
+import Button from '@/shared/components/Button';
+import Brand from '@/shared/components/Brand';
+import CarouselDots from '@/shared/components/CarouselDots';
+import PartnerMarks from '@/shared/components/PartnerMarks';
+import ShortcutGrid from '@/shared/components/ShortcutGrid';
+import WondrIcon from '@/shared/components/WondrIcon';
+import { colors } from '@/shared/theme/colors';
+import { images } from '@/shared/theme/images';
+import useBiometricAuth from '@/shared/hooks/useBiometricAuth';
+import useScreenStyles from '@/shared/hooks/useScreenStyles';
+import { globalStyles } from '@/shared/theme/globalStyles';
 import { createStyles } from './styles';
 
 const shortcuts: Shortcut[] = [
