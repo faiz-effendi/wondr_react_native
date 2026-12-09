@@ -9,18 +9,10 @@ import { callReasonLabel } from '../../constants/CallReasons';
 import { colors } from '../../constants/Colors';
 import { useCall } from '../../context/CallContext';
 import useScreenStyles from '../../hooks/useScreenStyles';
-import type { VerificationStatus } from '../../services/api/types';
 import type { CallState } from '../../services/call/types';
 import { globalStyles } from '../../styles/GlobalStyle';
 import type { Styles } from './styles';
 import { createStyles } from './styles';
-
-const verificationLabels: Record<VerificationStatus, string> = {
-  UNVERIFIED: 'Belum terverifikasi',
-  VERIFIED: 'Identitas terverifikasi',
-  FAILED: 'Verifikasi gagal',
-  LOGGED_IN: 'Nasabah wondr',
-};
 
 function formatDuration(totalSeconds: number): string {
   return [Math.floor(totalSeconds / 60), totalSeconds % 60].map(value => String(value).padStart(2, '0')).join(':');
@@ -83,9 +75,6 @@ export default function CallScreen({ onExit }: CallScreenProps) {
     pillText = mediaState === 'reconnecting' ? 'Menyambungkan ulang…' : mediaState === 'failed' ? 'Audio bermasalah' : 'Menghubungkan audio…';
   }
 
-  const verification = call?.verificationStatus;
-  const chipStyle = verification === 'VERIFIED' ? styles.chipVerified : verification === 'FAILED' ? styles.chipFailed : null;
-
   return (
     <View style={[globalStyles.screen, styles.screen]}>
       <ScrollView contentContainerStyle={[styles.content, { paddingTop: insets.top + 28 * unit, paddingBottom: insets.bottom + 24 * unit }]}>
@@ -103,11 +92,6 @@ export default function CallScreen({ onExit }: CallScreenProps) {
           </View>
           <Text style={styles.title}>Customer Service BNI</Text>
           <Text style={styles.subtitle}>{call ? callReasonLabel(call.callReason) : 'Telepon bebas pulsa'}</Text>
-          {!!verification && (
-            <View style={[styles.chip, chipStyle]}>
-              <Text style={[styles.chipText, verification === 'FAILED' && styles.chipTextLight]}>{verificationLabels[verification]}</Text>
-            </View>
-          )}
           <View style={styles.durationPill}>
             <View style={[styles.dot, dotStyle]} />
             <Text style={styles.duration}>{pillText}</Text>
