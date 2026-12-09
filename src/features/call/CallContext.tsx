@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { createContext, useContext, useMemo, useState, useSyncExternalStore } from 'react';
-import { CallController } from '../services/call/callController';
-import type { CallState } from '../services/call/types';
+import { CallController } from './services/callController';
+import type { CallState } from './types';
 
 const CallContext = createContext<CallController | null>(null);
 

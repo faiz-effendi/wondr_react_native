@@ -1,7 +1,7 @@
 import { io } from 'socket.io-client';
 import type { Socket } from 'socket.io-client';
 import { API_BASE_URL } from '@/lib/config/env';
-import type { AckResult } from './types';
+import type { AckResult } from '../types';
 
 export class SignalingError extends Error {
   code: string;

@@ -3,7 +3,7 @@ import type { types as msTypes } from 'mediasoup-client';
 import type { CandidateType, IceServer } from '../api/types';
 import { SignalingError } from './signalingClient';
 import type { SignalingClient } from './signalingClient';
-import type { MediaState, ProducerReadyEvent } from './types';
+import type { MediaState, ProducerReadyEvent } from '../types';
 
 type IcePolicy = 'all' | 'relay';
 

@@ -1,4 +1,4 @@
-import type { CallReason } from '../services/api/types';
+import type { CallReason } from './api/types';
 
 export const callReasonOptions: { value: CallReason; label: string }[] = [
   { value: 'GENERAL', label: 'Pertanyaan umum' },

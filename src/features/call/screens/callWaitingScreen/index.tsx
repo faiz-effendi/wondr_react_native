@@ -1,9 +1,9 @@
 import { Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Button from '@/shared/components/Button';
-import { useCall } from '../../context/CallContext';
+import { useCall } from '../../CallContext';
 import useScreenStyles from '@/shared/hooks/useScreenStyles';
-import type { CallState } from '../../services/call/types';
+import type { CallState } from '../../types';
 import { globalStyles } from '@/shared/theme/globalStyles';
 import { createStyles } from './styles';
 

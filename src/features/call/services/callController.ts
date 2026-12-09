@@ -20,7 +20,7 @@ import type {
   PeerConnectionEvent,
   QueuePositionEvent,
   TicketCreatedEvent,
-} from './types';
+} from '../types';
 
 const QUEUE_POLL_MS = 10000;
 const WRAP_UP_SOCKET_MS = 60000;

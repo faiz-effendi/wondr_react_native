@@ -1,4 +1,4 @@
-import type { CallerCall, CallReason, CandidateType } from '../api/types';
+import type { CallerCall, CallReason, CandidateType } from './api/types';
 
 export interface QueuePositionEvent { position: number | null }
 export interface ConsentPromptEvent { textVersion: string; textBody: string; textHash: string; nonce: string }

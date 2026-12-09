@@ -1,13 +1,12 @@
 import type { CardIntent, Shortcut } from '@/shared/types';
-import type { GuestCallForm } from '../../services/call/types';
+import type { GuestCallForm } from '@/features/call';
 import { useState } from 'react';
 import { Linking, ScrollView, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import GuestCallSheet from '../../components/call/GuestCallSheet';
+import { GuestCallSheet, useCall } from '@/features/call';
 import Button from '@/shared/components/Button';
 import WondrIcon from '@/shared/components/WondrIcon';
 import { colors } from '@/shared/theme/colors';
-import { useCall } from '../../context/CallContext';
 import useBiometricAuth from '@/shared/hooks/useBiometricAuth';
 import useScreenStyles from '@/shared/hooks/useScreenStyles';
 import { globalStyles } from '@/shared/theme/globalStyles';

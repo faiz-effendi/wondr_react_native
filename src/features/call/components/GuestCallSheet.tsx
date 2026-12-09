@@ -2,12 +2,12 @@ import { useEffect, useState } from 'react';
 import { StyleSheet, Text, TextInput, View } from 'react-native';
 import BottomSheetModal from '@/shared/components/BottomSheetModal';
 import Button from '@/shared/components/Button';
-import { callReasonOptions } from '../../constants/CallReasons';
+import { callReasonOptions } from '../callReasons';
 import { colors } from '@/shared/theme/colors';
 import { font } from '@/shared/theme/fonts';
 import useScreenStyles from '@/shared/hooks/useScreenStyles';
-import type { CallReason } from '../../services/api/types';
-import type { GuestCallForm } from '../../services/call/types';
+import type { CallReason } from '../api/types';
+import type { GuestCallForm } from '../types';
 
 const PHONE_PATTERN = /^(\+62|62|0)8\d{7,12}$/;
 
