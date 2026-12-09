@@ -9,7 +9,7 @@ import HomeScreen from '../screens/homeScreen';
 import LoginScreen from '../screens/loginScreen';
 import SplashScreen from '../screens/splashScreen';
 import SupportScreen from '../screens/supportScreen';
-import CardSettingsScreen from '../screens/cardSettingsScreen';
+import { CardSettingsScreen } from '@/features/card';
 import type { CardIntent, CardStatus } from '@/shared/types';
 import type { ScreenName } from '../constants/ScreenNames';
 

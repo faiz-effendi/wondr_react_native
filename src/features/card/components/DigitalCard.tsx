@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { Image, StyleSheet, Text, View } from 'react-native';
 import Button from '@/shared/components/Button';
 import WondrIcon from '@/shared/components/WondrIcon';
-import { cardInfo, formatCardNumber } from '../../constants/CardInfo';
+import { cardInfo, formatCardNumber } from '../cardInfo';
 import { colors } from '@/shared/theme/colors';
 import { font } from '@/shared/theme/fonts';
 import { images } from '@/shared/theme/images';
