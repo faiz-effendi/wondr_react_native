@@ -21,10 +21,11 @@ const popularComplaints: Shortcut[] = [
 interface SupportScreenProps {
   onBack: () => void;
   onOpenGuestCall: () => void;
+  onOpenReportLookup: () => void;
   onOpenCardSettings: (intent: CardIntent) => void;
 }
 
-export default function SupportScreen({ onBack, onOpenGuestCall, onOpenCardSettings }: SupportScreenProps) {
+export default function SupportScreen({ onBack, onOpenGuestCall, onOpenReportLookup, onOpenCardSettings }: SupportScreenProps) {
   const { unit, styles } = useScreenStyles(createStyles);
   const insets = useSafeAreaInsets();
   const [error, setError] = useState('');
@@ -103,6 +104,19 @@ export default function SupportScreen({ onBack, onOpenGuestCall, onOpenCardSetti
               <View style={styles.optionCopy}>
                 <Text style={styles.optionTitle}>CS WhatsApp Bot</Text>
                 <Text style={styles.optionDescription}>{openingWhatsApp ? 'Membuka WhatsApp…' : 'Chat dengan WhatsApp BNI'}</Text>
+              </View>
+              <WondrIcon name="chevron-right" size={24 * unit} />
+            </Button>
+          </View>
+          <Text accessibilityRole="header" style={[styles.sectionTitle, styles.reportTitle]}>Laporan ke CS</Text>
+          <View style={styles.options}>
+            <Button label="Cek laporan" onPress={onOpenReportLookup} style={[styles.option, styles.reportOption]}>
+              <View style={[styles.optionIcon, styles.phoneIcon]}>
+                <WondrIcon name="ticket-confirmation-outline" size={24 * unit} />
+              </View>
+              <View style={styles.optionCopy}>
+                <Text style={styles.optionTitle}>Cek laporan</Text>
+                <Text style={styles.optionDescription}>Lihat perkembangan laporan</Text>
               </View>
               <WondrIcon name="chevron-right" size={24 * unit} />
             </Button>

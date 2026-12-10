@@ -72,7 +72,7 @@ export default function CallScreen({ onExit }: CallScreenProps) {
             <InfoRow label="Durasi" value={duration} />
             <InfoRow label="Keperluan" value={reasonLabel} />
             {cardBlocked ? <InfoRow label="Status kartu" value="Diblokir" tone="danger" /> : null}
-            {ticket ? <InfoRow label="Nomor tiket" value={ticket.ticketNumber} /> : null}
+            {ticket ? <InfoRow label="Nomor laporan" value={ticket.ticketNumber} selectable /> : null}
           </InfoCard>
           {state.errorMessage ? <Text style={styles.endedError}>{state.errorMessage}</Text> : null}
         </ScrollView>

@@ -78,6 +78,7 @@ export const createStyles = (u: number) =>
       marginTop: 10 * u,
     },
     helpTitle: { marginTop: 36 * u, paddingHorizontal: 24 * u },
+    reportTitle: { marginTop: 24 * u, paddingHorizontal: 24 * u },
     options: {
       marginHorizontal: 24 * u,
       marginTop: 16 * u,
@@ -101,6 +102,7 @@ export const createStyles = (u: number) =>
       alignItems: "center",
       justifyContent: "center",
     },
+    reportOption: { minHeight: 74 * u, paddingVertical: 13 * u },
     phoneIcon: { backgroundColor: colors.turquoise },
     whatsappIcon: { backgroundColor: colors.turquoise },
     optionCopy: { flex: 1, gap: 5 * u },

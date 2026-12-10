@@ -9,6 +9,7 @@ import { HomeScreen } from '@/features/home';
 import { LoginScreen } from '@/features/auth';
 import { SplashScreen } from '@/features/splash';
 import { SupportScreen } from '@/features/support';
+import { ReportLookupScreen } from '@/features/report';
 import { CardSettingsScreen } from '@/features/card';
 import type { CardIntent, CardStatus } from '@/shared/types';
 import type { ScreenName } from './screens';
@@ -81,7 +82,15 @@ export default function AppNavigator() {
       {screen === screens.splash && <SplashScreen />}
       {screen === screens.login && <LoginScreen onLogin={() => setScreen(screens.home)} onHelp={() => setScreen(screens.support)} />}
       {screen === screens.home && <HomeScreen />}
-      {screen === screens.support && <SupportScreen onBack={() => setScreen(screens.login)} onOpenGuestCall={() => setScreen(screens.callReason)} onOpenCardSettings={intent => { setCardIntent(intent); setScreen(screens.cardSettings); }} />}
+      {screen === screens.support && (
+        <SupportScreen
+          onBack={() => setScreen(screens.login)}
+          onOpenGuestCall={() => setScreen(screens.callReason)}
+          onOpenReportLookup={() => setScreen(screens.reportLookup)}
+          onOpenCardSettings={intent => { setCardIntent(intent); setScreen(screens.cardSettings); }}
+        />
+      )}
+      {screen === screens.reportLookup && <ReportLookupScreen onBack={() => setScreen(screens.support)} />}
       {screen === screens.callReason && <CallReasonScreen onBack={() => setScreen(screens.support)} onStarted={() => setScreen(screens.callWaiting)} />}
       {screen === screens.callWaiting && <CallWaitingScreen onExit={() => setScreen(screens.support)} />}
       {screen === screens.call && <CallScreen onExit={() => { reset(); setScreen(screens.support); }} />}
