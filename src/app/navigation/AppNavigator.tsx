@@ -4,7 +4,7 @@ import { useFonts } from 'expo-font';
 import { StatusBar } from 'expo-status-bar';
 import { fontAssets } from '@/shared/theme/fonts';
 import { screens } from './screens';
-import { CallScreen, CallWaitingScreen, useCall } from '@/features/call';
+import { CallReasonScreen, CallScreen, CallWaitingScreen, useCall } from '@/features/call';
 import { HomeScreen } from '@/features/home';
 import { LoginScreen } from '@/features/auth';
 import { SplashScreen } from '@/features/splash';
@@ -13,7 +13,7 @@ import { CardSettingsScreen } from '@/features/card';
 import type { CardIntent, CardStatus } from '@/shared/types';
 import type { ScreenName } from './screens';
 
-const backHandledScreens: ScreenName[] = [screens.home, screens.support, screens.callWaiting, screens.call, screens.cardSettings];
+const backHandledScreens: ScreenName[] = [screens.home, screens.support, screens.callReason, screens.callWaiting, screens.call, screens.cardSettings];
 
 export default function AppNavigator() {
   const [screen, setScreen] = useState<ScreenName>(screens.splash);
@@ -63,6 +63,8 @@ export default function AppNavigator() {
         } else {
           leaveCall();
         }
+      } else if (screen === screens.callReason) {
+        setScreen(screens.support);
       } else if (screen === screens.cardSettings) {
         setScreen(screens.home);
       } else {
@@ -79,7 +81,8 @@ export default function AppNavigator() {
       {screen === screens.splash && <SplashScreen />}
       {screen === screens.login && <LoginScreen onLogin={() => setScreen(screens.home)} onHelp={() => setScreen(screens.support)} />}
       {screen === screens.home && <HomeScreen />}
-      {screen === screens.support && <SupportScreen onBack={() => setScreen(screens.login)} onCallStarted={() => setScreen(screens.callWaiting)} onOpenCardSettings={intent => { setCardIntent(intent); setScreen(screens.cardSettings); }} />}
+      {screen === screens.support && <SupportScreen onBack={() => setScreen(screens.login)} onOpenGuestCall={() => setScreen(screens.callReason)} onOpenCardSettings={intent => { setCardIntent(intent); setScreen(screens.cardSettings); }} />}
+      {screen === screens.callReason && <CallReasonScreen onBack={() => setScreen(screens.support)} onStarted={() => setScreen(screens.callWaiting)} />}
       {screen === screens.callWaiting && <CallWaitingScreen onExit={() => setScreen(screens.support)} />}
       {screen === screens.call && <CallScreen onExit={() => { reset(); setScreen(screens.support); }} />}
       {screen === screens.cardSettings && (

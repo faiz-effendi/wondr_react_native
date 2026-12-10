@@ -4,7 +4,7 @@ import { toUserMessage } from '../api/errorMessages';
 import { startGuestSession } from '../api/guestApi';
 import { ApiError } from '@/lib/http/httpClient';
 import { TERMINAL_STATUSES } from '../api/types';
-import type { CallerCall, CallSessionResponse, CallStatus, RealtimeSession } from '../api/types';
+import type { CallerCall, CallReason, CallSessionResponse, CallStatus, RealtimeSession } from '../api/types';
 import { getDeviceId } from '@/lib/device/deviceId';
 import { clearActiveCall, loadActiveCall, saveActiveCall } from './activeCallStore';
 import { setSpeaker, startCallAudio, stopCallAudio } from './audioRoute';
@@ -16,7 +16,6 @@ import type {
   CardBlockedEvent,
   ConsentDecision,
   ConsentPromptEvent,
-  GuestCallForm,
   PeerConnectionEvent,
   QueuePositionEvent,
   TicketCreatedEvent,
@@ -29,6 +28,7 @@ const MIN_RENEW_DELAY_MS = 5000;
 
 const initialState: CallState = {
   phase: 'idle',
+  reason: null,
   call: null,
   queuePosition: null,
   mediaState: 'idle',
@@ -97,13 +97,13 @@ export class CallController {
 
   // ---- public actions ------------------------------------------------------
 
-  startGuestCall = async (form: GuestCallForm): Promise<void> => {
+  startGuestCall = async (callReason: CallReason): Promise<void> => {
     if (this.starting || this.state.phase === 'starting' || this.state.phase === 'active') return;
     this.starting = true;
     this.releaseEverything();
     const gen = this.generation;
     this.cancelRequested = false;
-    this.state = { ...initialState, phase: 'starting' };
+    this.state = { ...initialState, phase: 'starting', reason: callReason };
     this.setState({});
 
     try {
@@ -114,12 +114,13 @@ export class CallController {
       if (gen !== this.generation) return;
 
       const deviceId = await getDeviceId();
-      const guest = await startGuestSession({ deviceId, guestName: form.guestName, guestPhone: form.guestPhone });
+      // Backend d6bcac2: a guest is identified by the device only; no name or phone is collected.
+      const guest = await startGuestSession({ deviceId });
       if (gen !== this.generation) return;
 
       let result: CallSessionResponse;
       try {
-        const { session, ...call } = await startCall(guest.token, { callReason: form.callReason });
+        const { session, ...call } = await startCall(guest.token, { callReason });
         result = { call, session };
       } catch (err) {
         const rejoined = await this.tryRejoin(err);

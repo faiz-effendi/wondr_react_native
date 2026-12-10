@@ -6,7 +6,7 @@ Fitur utama:
 
 - Splash, login dengan sidik jari, dan dashboard.
 - Halaman **Bantuan** dengan layanan blokir kartu dan ganti PIN.
-- **Telepon CS (VoIP)** untuk pengguna yang belum login: isi form, tunggu di antrian, lalu bicara dua arah dengan agen CS lewat backend wondr Care.
+- **Telepon CS (VoIP)** untuk pengguna yang belum login: pilih keperluan (tanpa nama atau nomor HP), tunggu di antrian, lalu bicara dua arah dengan agen CS lewat backend wondr Care.
 
 ## Teknologi
 
@@ -76,10 +76,12 @@ Solusi paling andal adalah lewat kabel USB: jalankan `adb reverse tcp:8081 tcp:8
 3. **Dashboard** bisa digulir untuk melihat promo dan top-up. Tombol QRIS tetap terlihat di bawah layar. Tombol kembali Android membawa kembali ke halaman login.
 4. **Bantuan → Blokir kartu di wondr / Lupa / reset PIN**: verifikasi sidik jari, lalu **Pengaturan Kartu** terbuka dengan kartu digital, menu Ganti PIN, dan menu Blokir. Setiap aksi melewati popup verifikasi dan popup selesai.
 5. **Bantuan → Telepon bebas pulsa**:
-   1. Isi nama, nomor HP (opsional), dan alasan panggilan, lalu tekan **Mulai panggilan**.
-   2. Layar **Menunggu…** menampilkan posisi antrian. Tekan **Batalkan** untuk keluar dari antrian.
-   3. Saat agen CS menjawab, layar panggilan terbuka dengan timer, tombol bisu, speaker, dan tutup telepon. Persetujuan rekaman muncul sebagai popup.
-   4. Setelah panggilan selesai, layar menampilkan ringkasan dan nomor tiket jika agen membuatnya.
+   1. Pilih keperluan (Pertanyaan umum, Kendala login, Blokir kartu, atau Laporan penipuan), lalu tekan **Telepon Sekarang**. Tamu tidak mengisi nama atau nomor HP: `POST /api/guest/session` hanya mengirim `deviceId` (backend commit `d6bcac2`).
+   2. Layar **Menghubungkan ke CS…** menampilkan keperluan dan posisi antrian. **Batalkan Panggilan** langsung kembali ke Bantuan. Jika CS sibuk atau panggilan gagal dimulai, tampil layar dengan **Coba Lagi** dan **Kembali**.
+   3. Saat agen CS menjawab, layar panggilan terbuka dengan timer, info panggilan, tombol Speaker, Bisukan, dan **Akhiri Panggilan**. Persetujuan rekaman muncul sebagai dialog; menolak tidak mengakhiri panggilan.
+   4. Setelah panggilan selesai, layar menampilkan durasi, keperluan, status kartu (jika diblokir saat panggilan), dan nomor tiket jika agen membuatnya.
+
+   Desainnya ada di `design/wondr-komponen.figcraft`, halaman **Layar**, frame R00–R10.
 
    Untuk mencoba alur ini, harus ada agen CS yang online di konsol agen wondr Care. Izin mikrofon juga harus diberikan.
 
@@ -93,18 +95,18 @@ src/
 │   ├── App.tsx              # SafeAreaProvider + CallProvider
 │   └── navigation/          # AppNavigator dan daftar nama layar (screens.ts)
 ├── features/                # Satu folder per fitur, masing-masing punya index.ts
-│   ├── call/                # Telepon CS: layar, form tamu, API, signaling, media
+│   ├── call/                # Telepon CS: layar, API, signaling, media
 │   │   ├── api/             # Endpoint REST panggilan dan sesi tamu
 │   │   ├── services/        # callController, signaling (Socket.IO), media (mediasoup), audio
-│   │   ├── components/      # GuestCallSheet
-│   │   └── screens/         # callWaitingScreen, callScreen
+│   │   ├── components/      # StatusCard, InfoCard, ReasonOption, ActionTile, ConsentDialog, CallIllustration
+│   │   └── screens/         # callReasonScreen, callWaitingScreen, callScreen
 │   ├── card/                # Pengaturan kartu: blokir dan ganti PIN
 │   ├── auth/                # Layar login
 │   ├── home/                # Dashboard
 │   ├── support/             # Layar Bantuan
 │   └── splash/              # Layar pembuka
 ├── shared/                  # Dipakai lebih dari satu fitur, tidak tahu soal fitur apa pun
-│   ├── components/          # Button, BottomSheetModal, PinInput, WondrIcon, dll.
+│   ├── components/          # Button, PillButton, ScreenHeader, BottomSheetModal, PinInput, WondrIcon, dll.
 │   ├── hooks/               # useScreenStyles, useBiometricAuth
 │   ├── theme/               # Warna, font, gambar, dan gaya global
 │   └── types/               # Tipe bersama (IconName, Shortcut, CardStatus, dll.)

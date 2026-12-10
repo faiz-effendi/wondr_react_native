@@ -17,6 +17,10 @@ export const images = {
   danantaraWhite: require('../../assets/images/danantara-white.png') as ImageSourcePropType,
   linkAja: require('../../assets/images/linkaja.png') as ImageSourcePropType,
   pointsOutline: require('../../assets/images/points-outline.png') as ImageSourcePropType,
+  callIllustration: require('../../assets/images/call-illustration.png') as ImageSourcePropType,
+  callIllustrationBusy: require('../../assets/images/call-illustration-busy.png') as ImageSourcePropType,
+  callIllustrationFailed: require('../../assets/images/call-illustration-failed.png') as ImageSourcePropType,
+  queueAnimation: require('../../assets/images/queue-animation.gif') as ImageSourcePropType,
   icons: {
     'wallet-plus-outline': require('../../assets/images/icon-wallet.png') as ImageSourcePropType,
     'cellphone-arrow-down-variant': require('../../assets/images/icon-mobile.png') as ImageSourcePropType,

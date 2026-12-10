@@ -3,7 +3,8 @@ export type CallReason = 'GENERAL' | 'LOGIN_ISSUE' | 'BLOCK_CARD' | 'FRAUD_REPOR
 export type VerificationStatus = 'LOGGED_IN' | 'UNVERIFIED' | 'VERIFIED' | 'FAILED';
 export type CandidateType = 'DIRECT' | 'RELAY';
 
-export interface GuestSessionRequest { deviceId: string; guestName: string; guestPhone?: string | null }
+/** Backend d6bcac2: only `deviceId` is required; the app sends no name or phone. */
+export interface GuestSessionRequest { deviceId: string; guestName?: string | null; guestPhone?: string | null }
 export interface GuestSessionResponse { token: string; tokenType: 'Bearer'; expiresAt: string; callUuid: string }
 
 export interface StartCallRequest { callReason: CallReason } // `context` is Part B only

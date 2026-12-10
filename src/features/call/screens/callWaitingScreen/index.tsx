@@ -1,68 +1,105 @@
-import { Text, View } from 'react-native';
+import { useEffect } from 'react';
+import { ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import Button from '@/shared/components/Button';
-import { useCall } from '../../CallContext';
+import PillButton from '@/shared/components/PillButton';
+import ScreenHeader from '@/shared/components/ScreenHeader';
 import useScreenStyles from '@/shared/hooks/useScreenStyles';
-import type { CallState } from '../../types';
 import { globalStyles } from '@/shared/theme/globalStyles';
+import { callReasonLabel } from '../../callReasons';
+import { useCall } from '../../CallContext';
+import CallIllustration from '../../components/CallIllustration';
+import type { CallIllustrationVariant } from '../../components/CallIllustration';
+import { InfoCard, InfoRow } from '../../components/InfoCard';
+import type { CallState } from '../../types';
 import { createStyles } from './styles';
 
-interface WaitingCopy {
-  title: string;
-  subtitle: string | null;
-  finished: boolean;
-}
+type WaitingView =
+  | { kind: 'waiting' }
+  | { kind: 'cancelled' }
+  | { kind: 'failed'; illustration: CallIllustrationVariant; title: string; body: string };
 
-function describe(state: CallState): WaitingCopy {
-  const { phase, call, queuePosition, errorMessage } = state;
+function describe(state: CallState): WaitingView {
+  const { phase, call, errorMessage } = state;
+  if (phase !== 'ended') return { kind: 'waiting' };
+  if (!call) return { kind: 'failed', illustration: 'failed', title: 'Panggilan gagal dimulai', body: errorMessage ?? 'Terjadi kesalahan. Coba lagi.' };
 
-  if (phase === 'ended') {
-    if (!call) return { title: 'Panggilan gagal dimulai', subtitle: errorMessage, finished: true };
-    if (call.status === 'MISSED') return { title: 'CS sedang sibuk', subtitle: 'Belum ada CS yang tersedia. Silakan coba lagi nanti.', finished: true };
-    if (call.status === 'CANCELLED') return { title: 'Panggilan dibatalkan', subtitle: null, finished: true };
-    if (call.status === 'ENDED') return { title: 'Panggilan berakhir', subtitle: null, finished: true };
-    return { title: 'Panggilan gagal', subtitle: 'Koneksi terputus. Silakan coba lagi.', finished: true };
+  switch (call.status) {
+    case 'CANCELLED':
+      return { kind: 'cancelled' };
+    case 'MISSED':
+      return { kind: 'failed', illustration: 'busy', title: 'CS sedang sibuk', body: 'Semua CS sedang melayani nasabah lain. Coba telepon lagi beberapa menit lagi, ya.' };
+    case 'ENDED':
+      return { kind: 'failed', illustration: 'busy', title: 'Panggilan berakhir', body: 'Panggilan berakhir sebelum tersambung ke CS. Coba telepon lagi, ya.' };
+    default:
+      return { kind: 'failed', illustration: 'failed', title: 'Panggilan gagal', body: errorMessage ?? 'Koneksi terputus. Periksa jaringanmu lalu coba lagi.' };
   }
-  if (phase === 'starting' || !call) return { title: 'Menunggu…', subtitle: 'Memulai panggilan…', finished: false };
-  if (call.status === 'RINGING') return { title: 'Menunggu…', subtitle: 'Menghubungkan ke Customer Service…', finished: false };
-  if (queuePosition !== null) return { title: 'Menunggu…', subtitle: `Posisi antrian ke-${queuePosition}`, finished: false };
-  return { title: 'Menunggu…', subtitle: 'Kamu sedang dalam antrian', finished: false };
 }
 
 interface CallWaitingScreenProps {
   onExit: () => void;
 }
 
-/** Deliberately minimal placeholder: white screen with waiting text until an agent answers. */
+/** Waiting for an agent (FigCraft R03) and the outcomes before one answers: busy (R09) and failed (R10). */
 export default function CallWaitingScreen({ onExit }: CallWaitingScreenProps) {
-  const { styles } = useScreenStyles(createStyles);
+  const { unit, styles } = useScreenStyles(createStyles);
   const insets = useSafeAreaInsets();
-  const { state, cancel, reset } = useCall();
-  const { title, subtitle, finished } = describe(state);
-  // While waiting, errorMessage carries transient issues (e.g. a failed cancel request).
-  const transientError = !finished ? state.errorMessage : null;
+  const { state, startGuestCall, cancel, reset } = useCall();
+  const view = describe(state);
+  const reason = state.call?.callReason ?? state.reason;
+
+  // A cancelled call needs no result screen: go straight back to Bantuan, as the design does.
+  useEffect(() => {
+    if (view.kind !== 'cancelled') return;
+    reset();
+    onExit();
+  }, [view.kind, reset, onExit]);
 
   function handleBack() {
     reset();
     onExit();
   }
 
-  return (
-    <View style={[globalStyles.screen, styles.screen, { paddingTop: insets.top, paddingBottom: insets.bottom }]}>
-      <View style={styles.content}>
-        <Text accessibilityRole="header" style={styles.title}>{title}</Text>
-        {!!subtitle && <Text style={styles.subtitle}>{subtitle}</Text>}
-        {!!transientError && <Text accessibilityRole="alert" style={styles.error}>{transientError}</Text>}
+  if (view.kind === 'failed') {
+    return (
+      <View style={[globalStyles.screen, { paddingTop: insets.top + 4 * unit }]}>
+        <ScreenHeader title="Telepon CS" />
+        <ScrollView contentContainerStyle={styles.content}>
+          <View style={styles.illustrationFailed}><CallIllustration variant={view.illustration} /></View>
+          <Text accessibilityRole="header" style={[styles.title, styles.titleFailed]}>{view.title}</Text>
+          <Text accessibilityRole="alert" style={styles.body}>{view.body}</Text>
+        </ScrollView>
+        <View style={[styles.footer, { paddingBottom: insets.bottom + 16 * unit }]}>
+          {reason ? <PillButton label="Coba Lagi" onPress={() => void startGuestCall(reason)} /> : null}
+          <PillButton label="Kembali" variant="secondary" onPress={handleBack} />
+        </View>
+      </View>
+    );
+  }
 
-        {finished ? (
-          <Button label="Kembali" onPress={handleBack} style={styles.back}>
-            <Text style={styles.backText}>Kembali</Text>
-          </Button>
-        ) : (
-          <Button label="Batalkan panggilan" onPress={state.ending ? undefined : () => void cancel()} style={[styles.cancel, state.ending && styles.disabled]}>
-            <Text style={styles.cancelText}>{state.ending ? 'Membatalkan…' : 'Batalkan'}</Text>
-          </Button>
-        )}
+  // While waiting, errorMessage carries transient issues (e.g. a failed cancel request).
+  const transientError = view.kind === 'waiting' ? state.errorMessage : null;
+
+  return (
+    <View style={[globalStyles.screen, { paddingTop: insets.top + 4 * unit }]}>
+      <ScreenHeader title="Telepon CS" />
+      <ScrollView contentContainerStyle={styles.content}>
+        <View style={styles.illustrationWaiting}><CallIllustration variant="queue" /></View>
+        <Text accessibilityRole="header" style={[styles.title, styles.titleWaiting]}>Menghubungkan ke CS…</Text>
+        <Text style={styles.body}>Sebentar ya, kami sedang mencarikan CS terbaik untukmu.</Text>
+        {transientError ? <Text accessibilityRole="alert" style={styles.error}>{transientError}</Text> : null}
+        <InfoCard style={styles.info}>
+          {reason ? <InfoRow label="Keperluan" value={callReasonLabel(reason)} /> : null}
+          <InfoRow label="Biaya" value="Gratis" tone="success" />
+          {state.queuePosition !== null ? <InfoRow label="Antrian ke" value={String(state.queuePosition)} /> : null}
+        </InfoCard>
+      </ScrollView>
+      <View style={[styles.footer, { paddingBottom: insets.bottom + 16 * unit }]}>
+        <PillButton
+          label={state.ending ? 'Membatalkan…' : 'Batalkan Panggilan'}
+          variant="secondary"
+          disabled={state.ending}
+          onPress={() => void cancel()}
+        />
       </View>
     </View>
   );

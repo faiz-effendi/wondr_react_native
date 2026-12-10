@@ -18,4 +18,15 @@ export const colors = {
   yellow: '#FFC638',
   blue: '#9AB3F8',
   violet: '#BAA6E1',
+  // wondr redesign (design/wondr-komponen.figcraft, variables redesain/*)
+  tealIcon: '#3AA7A1',
+  success: '#49AD4D',
+  heroBorder: '#CFDFDE',
+  outline: '#C8C8C8',
+  track: '#F0F0F0',
+  lilac: '#E6DDFB',
+  rose: '#FFDDE1',
+  selected: '#EEFAF9',
+  buttonBorder: '#7A7A7A',
+  scrim: 'rgba(0, 0, 0, 0.7)',
 };

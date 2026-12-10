@@ -13,10 +13,9 @@ export type AckResult<T> = { ok: true; data: T } | { ok: false; error: { code: s
 export type CallPhase = 'idle' | 'starting' | 'active' | 'ended';
 export type MediaState = 'idle' | 'connecting' | 'connected' | 'reconnecting' | 'failed';
 
-export interface GuestCallForm { guestName: string; guestPhone: string | null; callReason: CallReason }
-
 export interface CallState {
   phase: CallPhase;
+  reason: CallReason | null;          // what the guest picked; known before the server call exists (labels, retry)
   call: CallerCall | null;            // last server projection (REST or call_state)
   queuePosition: number | null;
   mediaState: MediaState;
