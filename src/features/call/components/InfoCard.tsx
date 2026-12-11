@@ -29,15 +29,14 @@ interface InfoRowProps {
   label: string;
   value: string;
   tone?: InfoTone;
-  selectable?: boolean;
 }
 
-export function InfoRow({ label, value, tone = 'default', selectable = false }: InfoRowProps) {
+export function InfoRow({ label, value, tone = 'default' }: InfoRowProps) {
   const { styles } = useScreenStyles(createStyles);
   return (
-    <View style={styles.row} accessible={!selectable} accessibilityLabel={selectable ? undefined : `${label}: ${value}`}>
+    <View style={styles.row} accessible accessibilityLabel={`${label}: ${value}`}>
       <Text style={styles.label}>{label}</Text>
-      <Text selectable={selectable} style={[styles.value, { color: toneColors[tone] }]}>{value}</Text>
+      <Text style={[styles.value, { color: toneColors[tone] }]}>{value}</Text>
     </View>
   );
 }

@@ -78,7 +78,7 @@ Sambungkan kembali kabel USB dan tekan **a** di terminal Metro untuk membuka ala
    1. Pilih keperluan (Pertanyaan umum, Kendala login, Blokir kartu, atau Laporan penipuan), lalu tekan **Telepon Sekarang**. Tamu tidak mengisi nama atau nomor HP: `POST /api/guest/session` hanya mengirim `deviceId` (backend commit `d6bcac2`).
    2. Layar **Menghubungkan ke CS…** menampilkan keperluan dan posisi antrian. **Batalkan Panggilan** langsung kembali ke Bantuan. Jika CS sibuk atau panggilan gagal dimulai, tampil layar dengan **Coba Lagi** dan **Kembali**.
    3. Saat agen CS menjawab, layar panggilan terbuka dengan timer, info panggilan, tombol Speaker, Bisukan, dan **Akhiri Panggilan**. Persetujuan rekaman muncul sebagai dialog; menolak tidak mengakhiri panggilan.
-   4. Setelah panggilan selesai, layar menampilkan durasi, keperluan, status kartu (jika diblokir saat panggilan), dan nomor tiket jika agen membuatnya.
+   4. Setelah panggilan selesai, layar menampilkan durasi, keperluan, dan status kartu (jika diblokir saat panggilan). Jika agen CS membuat laporan, **Nomor laporan** tampil di kartu hijau di atasnya, dengan tombol **Salin nomor laporan**. Nomor ini dipakai di **Bantuan → Cek laporan**. Tombol salin memakai `expo-clipboard`, sebuah native module, jadi setelah menarik perubahan ini dev client perlu di-build ulang sekali dengan `npm run android:dev`.
 
    Desainnya ada di `design/wondr-komponen.figcraft`, halaman **Layar**, frame R00–R10.
 
@@ -141,6 +141,7 @@ Folder [execution_plans/](execution_plans/) berisi rencana kerja yang dipakai sa
 |---|---|
 | [feat_voip/voip_GUEST_execution_plan.md](execution_plans/feat_voip/voip_GUEST_execution_plan.md) | Rencana fitur telepon CS untuk tamu (Part A) dan pengguna login (Part B, belum dikerjakan) |
 | [feat_voip/voip_mobile_api_contract.md](execution_plans/feat_voip/voip_mobile_api_contract.md) | Kontrak API backend wondr Care untuk aplikasi mobile |
+| [feat_voip/ticket_number_copy_execution_plan.md](execution_plans/feat_voip/ticket_number_copy_execution_plan.md) | Rencana kartu nomor laporan yang bisa disalin di layar panggilan selesai |
 | [refactor/folder_restructure_execution_plan.md](execution_plans/refactor/folder_restructure_execution_plan.md) | Rencana restrukturisasi folder ke model per fitur |
 | [js_ke_ts/execution_plan.md](execution_plans/js_ke_ts/execution_plan.md) | Rencana migrasi JavaScript ke TypeScript |
 

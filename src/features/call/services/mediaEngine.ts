@@ -32,6 +32,11 @@ function readBoolean(obj: unknown, key: string): boolean {
   return Reflect.get(obj, key) === true;
 }
 
+/** The socket is down (request buffered past its timeout) or the SFU was briefly slow: retry after the rejoin, do not fail the call. */
+function isTransient(err: unknown): boolean {
+  return err instanceof SignalingError && ['TIMEOUT', 'NOT_CONNECTED', 'SERVICE_UNAVAILABLE'].includes(err.code);
+}
+
 function readNumber(report: unknown, key: string): number | undefined {
   if (typeof report !== 'object' || report === null) return undefined;
   const value: unknown = Reflect.get(report, key);
@@ -55,6 +60,12 @@ export class MediaEngine {
   private localStream: MediaStream | null = null;
   private unsubscribers: (() => void)[] = [];
   private consuming = false;
+  /** A consume was asked for while one was in flight; run it once that one settles (never drop producer_ready). */
+  private consumeQueued = false;
+  private replaceQueued = false;
+  /** media_disconnected was sent (or media_connected could not be sent): the server's 45 s media timer runs until media_connected. */
+  private mediaReportPending = false;
+  private candidateType: CandidateType = 'DIRECT';
   private muted = false;
   private iceServers: IceServer[] = [];
   private policy: IcePolicy = 'all';
@@ -131,9 +142,10 @@ export class MediaEngine {
       if (__DEV__) this.sampleOutgoingAudio(producer, sendTransport, 10);
 
       this.unsubscribers.push(this.signaling.on<ProducerReadyEvent>('producer_ready', ({ role }) => {
-        if (role === 'AGENT' && gen === this.generation) void this.tryConsume(gen);
+        // The agent produced (again, e.g. after its reconnect): the server-side consumer we had is gone.
+        if (role === 'AGENT' && gen === this.generation) void this.consumeAgent(gen, true);
       }));
-      await this.tryConsume(gen);
+      await this.consumeAgent(gen, false);
     } catch (err) {
       if (gen !== this.generation) return;
       this.handleMediaError(err);
@@ -150,6 +162,39 @@ export class MediaEngine {
     if (!this.producer) return;
     if (muted) this.producer.pause();
     else this.producer.resume();
+  }
+
+  /**
+   * After the call socket rejoins. The SFU keeps transports and producers per role across socket reconnects, so healthy
+   * transports are reused; it never replays producer_ready, so the agent's audio is consumed again once.
+   */
+  async resync(iceServers: IceServer[]): Promise<void> {
+    this.iceServers = iceServers;
+    const gen = this.generation;
+    const send = this.sendTransport;
+    const recv = this.recvTransport;
+    const broken = (t: msTypes.Transport | null) => !t || t.closed || t.connectionState === 'failed';
+    if (!this.producer || this.producer.closed || broken(send) || broken(recv) || !send || !recv) {
+      await this.start(iceServers, this.policy);
+      return;
+    }
+    if (send.connectionState === 'disconnected' || recv.connectionState === 'disconnected') {
+      try {
+        await this.restartIce();
+      } catch (err) {
+        if (gen === this.generation && !isTransient(err)) this.handleMediaError(err);
+        return;
+      }
+    } else if (send.connectionState === 'connected') {
+      this.onState('connected', this.candidateType);
+      if (this.mediaReportPending) await this.reportConnected(gen);
+    }
+    if (gen === this.generation) await this.consumeAgent(gen, true);
+  }
+
+  /** The agent's side came back: it may have rebuilt its media, so consume its current producer. */
+  refreshAgentAudio(): void {
+    if (this.recvTransport) void this.consumeAgent(this.generation, true);
   }
 
   async restartIce(): Promise<void> {
@@ -181,6 +226,8 @@ export class MediaEngine {
     this.localStream = null;
     this.device = null;
     this.consuming = false;
+    this.consumeQueued = false;
+    this.replaceQueued = false;
   }
 
   private wireTransport(transport: msTypes.Transport, gen: number): void {
@@ -192,18 +239,48 @@ export class MediaEngine {
     });
   }
 
-  private async tryConsume(gen: number): Promise<void> {
+  /**
+   * Consumes the agent's audio, one request at a time. The server keeps one consumer per side and closes the previous one
+   * on every consume, so a second concurrent request would leave us resuming a dead consumer; and a producer_ready that
+   * lands while a request is in flight must not be dropped (that request may already have returned null).
+   */
+  private async consumeAgent(gen: number, replace: boolean): Promise<void> {
+    if (this.consuming) {
+      this.consumeQueued = true;
+      this.replaceQueued = this.replaceQueued || replace;
+      return;
+    }
+    this.consuming = true;
+    try {
+      let nextReplace = replace;
+      for (;;) {
+        this.consumeQueued = false;
+        this.replaceQueued = false;
+        await this.consumeOnce(gen, nextReplace);
+        if (gen !== this.generation || !this.consumeQueued) break;
+        nextReplace = this.replaceQueued;
+      }
+    } finally {
+      if (gen === this.generation) this.consuming = false;
+    }
+  }
+
+  private async consumeOnce(gen: number, replace: boolean): Promise<void> {
     const recvTransport = this.recvTransport;
     const device = this.device;
-    if (this.consuming || this.consumer || !recvTransport || !device) return;
-    this.consuming = true;
+    if (!recvTransport || recvTransport.closed || !device) return;
+    if (this.consumer && !this.consumer.closed && !replace) return;
     try {
       const { consumer: info } = await this.signaling.request<{ consumer: ConsumerInfo | null }>('consume', {
         transportId: recvTransport.id,
         rtpCapabilities: device.rtpCapabilities,
       });
-      // null: the agent is not producing yet; producer_ready will trigger a retry.
-      if (!info || gen !== this.generation) return;
+      if (gen !== this.generation) return;
+      // null: the agent has no producer (yet, or any more); its producer_ready brings us back here.
+      if (!info) return;
+      // The server closed our previous consumer when it made this one.
+      this.consumer?.close();
+      this.consumer = null;
       const consumer = await recvTransport.consume({ id: info.id, producerId: info.producerId, kind: 'audio', rtpParameters: info.rtpParameters });
       if (gen !== this.generation) {
         consumer.close();
@@ -213,9 +290,20 @@ export class MediaEngine {
       // react-native-webrtc plays remote audio tracks automatically.
       await this.signaling.request('resume_consumer', { consumerId: consumer.id });
     } catch (err) {
-      if (gen === this.generation) this.handleMediaError(err);
-    } finally {
-      if (gen === this.generation) this.consuming = false;
+      if (gen !== this.generation) return;
+      // Socket down: resync() consumes again after the rejoin.
+      if (isTransient(err)) return;
+      this.handleMediaError(err);
+    }
+  }
+
+  private async reportConnected(gen: number): Promise<void> {
+    try {
+      await this.signaling.request('media_connected', { candidateType: this.candidateType });
+      if (gen === this.generation) this.mediaReportPending = false;
+    } catch {
+      // Sent again by resync() after the socket rejoins; until then the server's media timer keeps running.
+      if (gen === this.generation) this.mediaReportPending = true;
     }
   }
 
@@ -223,18 +311,25 @@ export class MediaEngine {
     try {
       if (state === 'connected') {
         this.notFoundRestarted = false;
-        const candidateType = await this.detectCandidateType();
+        this.candidateType = await this.detectCandidateType();
         if (gen !== this.generation) return;
-        await this.signaling.request('media_connected', { candidateType });
-        this.onState('connected', candidateType);
+        this.onState('connected', this.candidateType);
+        await this.reportConnected(gen);
       } else if (state === 'disconnected') {
         this.onState('reconnecting');
+        this.mediaReportPending = true;
         await this.signaling.request('media_disconnected', {}).catch(() => undefined);
-        await this.restartIce();
+        try {
+          await this.restartIce();
+        } catch (err) {
+          // Socket down too: resync() restarts ICE after the rejoin.
+          if (!isTransient(err)) throw err;
+        }
       } else if (state === 'failed') {
         if (this.policy !== 'relay' && !this.relayRetried) {
           this.relayRetried = true;
           this.onState('reconnecting');
+          this.mediaReportPending = true;
           await this.signaling.request('media_disconnected', {}).catch(() => undefined);
           await this.start(this.iceServers, 'relay');
         } else {

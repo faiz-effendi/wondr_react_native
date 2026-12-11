@@ -29,4 +29,9 @@ export const colors = {
   selected: '#EEFAF9',
   buttonBorder: '#7A7A7A',
   scrim: 'rgba(0, 0, 0, 0.7)',
+  // Report-number highlight (green family of `success`). successDark on successSurface ≈ 4.6:1, white on successDark ≈ 5.1:1.
+  successSurface: '#EDF7EE',
+  successBorder: '#A9D8AC',
+  successTint: '#D3ECD4',
+  successDark: '#2E7D32',
 };

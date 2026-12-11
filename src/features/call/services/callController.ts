@@ -74,10 +74,13 @@ export class CallController {
   private socketUnsubscribers: (() => void)[] = [];
   private audioStarted = false;
   private authRetryUsed = false;
+  /** The call socket dropped while the call was active; the next connect is a rejoin. */
+  private signalingLost = false;
 
   private renewTimer: ReturnType<typeof setTimeout> | null = null;
   private pollTimer: ReturnType<typeof setInterval> | null = null;
   private wrapUpTimer: ReturnType<typeof setTimeout> | null = null;
+  private manualReconnectTimer: ReturnType<typeof setTimeout> | null = null;
 
   // ---- external store ------------------------------------------------------
 
@@ -268,30 +271,67 @@ export class CallController {
       s.on<QueuePositionEvent>('queue_position', ({ position }) => this.setState({ queuePosition: position })),
       s.on<ConsentPromptEvent>('consent_prompt', prompt => this.setState({ consentPrompt: prompt })),
       s.on('consent_recorded', () => this.setState({ consentPrompt: null })),
-      s.on<PeerConnectionEvent>('peer_connection', event => {
-        if (event.role === 'AGENT') this.setState({ agentConnection: event });
-      }),
+      s.on<PeerConnectionEvent>('peer_connection', event => this.handlePeerConnection(event)),
       s.on<CardBlockedEvent>('card_blocked', event => this.setState({ cardBlocked: event })),
       s.on<TicketCreatedEvent>('ticket_created', event => this.setState({ ticket: event })),
       s.on('server_shutdown', () => {
         if (this.state.call?.status === 'ONGOING') this.setState({ mediaState: 'reconnecting' });
       }),
-      s.onConnectionChange(connected => this.handleConnectionChange(connected)),
+      s.onConnectionChange((connected, reason) => this.handleConnectionChange(connected, reason)),
       s.onConnectError((code, retryAfterSec) => void this.handleConnectError(code, retryAfterSec)),
     ];
   }
 
-  private handleConnectionChange(connected: boolean): void {
+  /**
+   * Our side reconnecting. The server keeps the call for a 45 s grace and keeps our SFU transports, replays call_state on
+   * join, but never replays producer_ready; MediaEngine.resync() reuses healthy transports, restarts ICE or rebuilds, and
+   * consumes the agent again.
+   */
+  private handleConnectionChange(connected: boolean, reason?: string): void {
     if (connected) {
       this.stopPolling();
+      this.clearManualReconnect();
       this.authRetryUsed = false;
-      // After an outage the server replays call_state; rebuild media if it had failed.
-      if (this.state.call?.status === 'ONGOING' && this.state.mediaState === 'failed' && this.session) {
-        void this.media?.start(this.session.iceServers);
+      const rejoined = this.signalingLost;
+      this.signalingLost = false;
+      if ((rejoined || this.state.mediaState === 'failed') && this.state.call?.status === 'ONGOING' && this.session) {
+        void this.media?.resync(this.session.iceServers);
       }
       return;
     }
-    if (this.state.phase === 'active' && isWaiting(this.state.call?.status)) this.startPolling();
+    if (this.state.phase !== 'active') return;
+    this.signalingLost = true;
+    if (isWaiting(this.state.call?.status)) this.startPolling();
+    if (reason === 'io server disconnect') this.scheduleManualReconnect();
+  }
+
+  /** Socket.IO does not retry a disconnect the server made (e.g. a planned restart); retry while the grace lasts. */
+  private scheduleManualReconnect(): void {
+    this.clearManualReconnect();
+    const delay = this.session?.reconnect.retryDelaysMs[0] ?? 2000;
+    this.manualReconnectTimer = setTimeout(() => {
+      this.manualReconnectTimer = null;
+      if (this.state.phase === 'active' && !this.signaling.isConnected) this.signaling.reconnect();
+    }, delay);
+  }
+
+  private clearManualReconnect(): void {
+    if (this.manualReconnectTimer) clearTimeout(this.manualReconnectTimer);
+    this.manualReconnectTimer = null;
+  }
+
+  /**
+   * The agent's side reconnecting. While it is away the screen shows the agentConnection note. When it is back with
+   * media, it may have rebuilt its transports and producer (the server then silently closed our consumer), so consume
+   * its current producer; producer_ready covers this too, but only if our socket was up when it was sent.
+   */
+  private handlePeerConnection(event: PeerConnectionEvent): void {
+    if (event.role !== 'AGENT') return;
+    const previous = this.state.agentConnection;
+    this.setState({ agentConnection: event });
+    const wasDown = previous !== null && (previous.signaling === 'DISCONNECTED' || previous.media === 'DISCONNECTED');
+    const isBack = event.signaling === 'CONNECTED' && event.media === 'CONNECTED';
+    if (wasDown && isBack && this.state.call?.status === 'ONGOING') this.media?.refreshAgentAudio();
   }
 
   private async handleConnectError(code: string, retryAfterSec?: number): Promise<void> {
@@ -317,6 +357,8 @@ export class CallController {
   private disconnectSignaling(): void {
     if (this.wrapUpTimer) clearTimeout(this.wrapUpTimer);
     this.wrapUpTimer = null;
+    this.clearManualReconnect();
+    this.signalingLost = false;
     this.socketUnsubscribers.forEach(unsubscribe => unsubscribe());
     this.socketUnsubscribers = [];
     this.signaling.disconnect();

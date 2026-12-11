@@ -24,7 +24,7 @@ function isAckResult(value: unknown): value is AckResult<unknown> {
 /** Thin Socket.IO wrapper for the call socket (`/ws/signaling`). Never logs tokens. */
 export class SignalingClient {
   private socket: Socket | null = null;
-  private connectionHandlers = new Set<(connected: boolean) => void>();
+  private connectionHandlers = new Set<(connected: boolean, reason?: string) => void>();
   private connectErrorHandlers = new Set<(code: string, retryAfterSec?: number) => void>();
 
   get isConnected(): boolean {
@@ -44,7 +44,8 @@ export class SignalingClient {
     });
 
     socket.on('connect', () => this.connectionHandlers.forEach(handler => handler(true)));
-    socket.on('disconnect', () => this.connectionHandlers.forEach(handler => handler(false)));
+    // reason 'io server disconnect': the server closed the socket and Socket.IO will not retry on its own.
+    socket.on('disconnect', reason => this.connectionHandlers.forEach(handler => handler(false, reason)));
     socket.on('connect_error', (err: unknown) => {
       let code = 'INTERNAL_ERROR';
       let retryAfterSec: number | undefined;
@@ -83,7 +84,7 @@ export class SignalingClient {
     };
   }
 
-  onConnectionChange(handler: (connected: boolean) => void): () => void {
+  onConnectionChange(handler: (connected: boolean, reason?: string) => void): () => void {
     this.connectionHandlers.add(handler);
     return () => {
       this.connectionHandlers.delete(handler);
