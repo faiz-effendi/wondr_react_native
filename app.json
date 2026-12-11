@@ -24,6 +24,15 @@
     },
     "plugins": [
       [
+        "expo-dev-client",
+        {
+          "android": {
+            "launchMode": "launcher",
+            "defaultLaunchURL": "http://localhost:8081"
+          }
+        }
+      ],
+      [
         "@config-plugins/react-native-webrtc",
         { "microphonePermission": "Izinkan wondr mengakses mikrofon untuk menelepon Customer Service." }
       ],

@@ -35,7 +35,7 @@ export default function CallReasonScreen({ onBack, onStarted }: CallReasonScreen
 
   return (
     <View style={[globalStyles.screen, { paddingTop: insets.top + 4 * unit }]}>
-      <ScreenHeader title="Telepon CS" onBack={onBack} backLabel="Kembali ke Bantuan" />
+      <ScreenHeader title="Wondr call" onBack={onBack} backLabel="Kembali ke Bantuan" />
       <ScrollView contentContainerStyle={styles.content}>
         <StatusCard label="Telepon lewat Wondr" value="Gratis" />
         <Text accessibilityRole="header" style={styles.sectionTitle}>Mau dibantu soal apa?</Text>

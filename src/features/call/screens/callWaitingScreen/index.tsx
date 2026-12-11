@@ -81,7 +81,7 @@ export default function CallWaitingScreen({ onExit }: CallWaitingScreenProps) {
 
   return (
     <View style={[globalStyles.screen, { paddingTop: insets.top + 4 * unit }]}>
-      <ScreenHeader title="Telepon CS" />
+      <ScreenHeader title="Wondr call" />
       <ScrollView contentContainerStyle={styles.content}>
         <View style={styles.illustrationWaiting}><CallIllustration variant="queue" /></View>
         <Text accessibilityRole="header" style={[styles.title, styles.titleWaiting]}>Menghubungkan ke CS…</Text>

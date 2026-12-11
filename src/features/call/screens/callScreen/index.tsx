@@ -61,7 +61,7 @@ export default function CallScreen({ onExit }: CallScreenProps) {
     const dropped = call?.status === 'FAILED';
     return (
       <View style={[globalStyles.screen, { paddingTop: insets.top + 4 * unit }]}>
-        <ScreenHeader title="Telepon CS" />
+        <ScreenHeader title="Wondr call" />
         <ScrollView contentContainerStyle={styles.endedContent}>
           <CallIllustration variant={dropped ? 'failed' : 'default'} />
           <Text accessibilityRole="header" style={styles.endedTitle}>{dropped ? 'Panggilan terputus' : 'Panggilan selesai'}</Text>

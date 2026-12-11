@@ -9,8 +9,8 @@
     "ios": "expo start --ios",
     "web": "expo start --web",
     "typecheck": "tsc --noEmit",
-    "start:dev": "expo start --dev-client",
-    "android:dev": "expo run:android"
+    "start:dev": "expo start --dev-client --localhost",
+    "android:dev": "node scripts/android-dev.cjs"
   },
   "engines": {
     "node": "^22.13.0 || ^24.3.0 || >=26.0.0"

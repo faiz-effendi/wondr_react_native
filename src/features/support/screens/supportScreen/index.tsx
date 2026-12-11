@@ -108,7 +108,7 @@ export default function SupportScreen({ onBack, onOpenGuestCall, onOpenReportLoo
               <WondrIcon name="chevron-right" size={24 * unit} />
             </Button>
           </View>
-          <Text accessibilityRole="header" style={[styles.sectionTitle, styles.reportTitle]}>Laporan ke CS</Text>
+          <Text accessibilityRole="header" style={[styles.sectionTitle, styles.reportTitle]}>Riwayat laporan</Text>
           <View style={styles.options}>
             <Button label="Cek laporan" onPress={onOpenReportLookup} style={[styles.option, styles.reportOption]}>
               <View style={[styles.optionIcon, styles.phoneIcon]}>

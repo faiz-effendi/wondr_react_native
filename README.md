@@ -33,20 +33,19 @@ Aplikasi ini memakai modul native (`react-native-webrtc`), jadi **tidak bisa dib
 
 ```sh
 npm ci
-npx expo prebuild --platform android --clean
+npx expo prebuild --platform android --no-install --no-clean
 npm run android:dev
 ```
 
-`npm run android:dev` mem-build APK debug, memasangnya ke HP, lalu menjalankan Metro.
+`npm run android:dev` mem-build APK debug, memasangnya ke HP, lalu menjalankan Metro. Expo menyiapkan USB forwarding dan membuka aplikasi dengan alamat Metro localhost.
 
 **Sehari-hari**, setelah APK sudah terpasang:
 
 ```sh
 npm run start:dev
-adb reverse tcp:8081 tcp:8081
 ```
 
-Lalu buka aplikasi **Ini Wondr KW** di HP dan pilih server `http://127.0.0.1:8081`.
+Sambungkan HP lewat USB dan tekan **a** di terminal Metro. Expo menyiapkan USB forwarding saat membuka aplikasi. Saat dibuka lewat ikon, development build Android mencoba `http://localhost:8081` dan kembali ke Expo Dev Launcher jika Metro belum bisa dijangkau.
 
 APK debug tidak membawa kode JavaScript di dalamnya. Kodenya selalu diambil dari Metro di laptop, jadi Metro harus tetap berjalan selama aplikasi dipakai.
 
@@ -59,7 +58,7 @@ Error `java.net.ConnectException: Failed to connect to /10.x.x.x` artinya HP tid
 - Wi-Fi laptop berprofil **Public**, sehingga Windows Firewall memblokir port 8081.
 - Jaringan kantor atau kampus memakai *client isolation*, sehingga perangkat di Wi-Fi yang sama tidak bisa saling terhubung.
 
-Solusi paling andal adalah lewat kabel USB: jalankan `adb reverse tcp:8081 tcp:8081`, lalu tekan **Reload**. Perintah ini perlu diulang setiap kali kabel dicabut atau HP di-restart.
+Sambungkan kembali kabel USB dan tekan **a** di terminal Metro untuk membuka alamat localhost dan memasang ulang forwarding.
 
 ### Perintah lain
 
