@@ -27,9 +27,14 @@ const shortcuts: Shortcut[] = [
 
 const dimensions = ['Insights', 'Transactions', 'Growth'];
 
-interface DashboardHeaderProps { top: number; unit: number; styles: Styles }
+interface HomeScreenProps {
+  onOpenCustomerCall: () => void;
+  onLogout: () => void;
+}
 
-function DashboardHeader({ top, unit, styles }: DashboardHeaderProps) {
+interface DashboardHeaderProps extends HomeScreenProps { top: number; unit: number; styles: Styles }
+
+function DashboardHeader({ top, unit, styles, onOpenCustomerCall, onLogout }: DashboardHeaderProps) {
   return (
     <View style={[styles.header, { paddingTop: top }]}>
       <View style={styles.headerRow}>
@@ -40,7 +45,7 @@ function DashboardHeader({ top, unit, styles }: DashboardHeaderProps) {
             <WondrIcon name="star-circle-outline" size={15 * unit} />
             <Text style={styles.pointsText}>Points</Text>
           </Button>
-          <Button label="Log out" style={[styles.pill, styles.logout]}>
+          <Button label="Log out" onPress={onLogout} style={[styles.pill, styles.logout]}>
             <WondrIcon name="exit-to-app" size={16 * unit} />
           </Button>
         </View>
@@ -48,7 +53,7 @@ function DashboardHeader({ top, unit, styles }: DashboardHeaderProps) {
       <View style={styles.profileRow}>
         <Button label="Profile" style={styles.profile}>
           <WondrIcon name="account-circle-outline" size={23 * unit} />
-          <Text style={styles.heading}>Hi, Raka!</Text>
+          <Text style={styles.heading}>Hai!</Text>
         </Button>
         <View style={styles.profileActions}>
           <Button label="Notifications" style={styles.profileAction}>
@@ -61,6 +66,10 @@ function DashboardHeader({ top, unit, styles }: DashboardHeaderProps) {
           <Button label="Receipt" style={styles.profileAction}>
             <WondrIcon name="receipt-text-outline" size={22 * unit} />
             <Text style={styles.caption}>Receipt</Text>
+          </Button>
+          <Button label="Telepon CS" onPress={onOpenCustomerCall} style={styles.profileAction}>
+            <WondrIcon name="phone-outline" size={22 * unit} />
+            <Text style={styles.caption}>Telepon CS</Text>
           </Button>
         </View>
       </View>
@@ -176,7 +185,7 @@ function TopUps({ unit, styles }: UnitStylesProps) {
   );
 }
 
-export default function HomeScreen() {
+export default function HomeScreen({ onOpenCustomerCall, onLogout }: HomeScreenProps) {
   const { unit, styles } = useScreenStyles(createStyles);
   const insets = useSafeAreaInsets();
   const qrButtonHeight = 48 * unit;
@@ -189,7 +198,8 @@ export default function HomeScreen() {
         style={styles.scroll}
         contentContainerStyle={{ paddingBottom: 26 * unit + qrButtonHeight + qrButtonBottom }}
       >
-        <DashboardHeader styles={styles} unit={unit} top={Math.max(58 * unit, insets.top + 25 * unit)} />
+        <DashboardHeader styles={styles} unit={unit} top={Math.max(58 * unit, insets.top + 25 * unit)}
+          onOpenCustomerCall={onOpenCustomerCall} onLogout={onLogout} />
         <AccountSection styles={styles} unit={unit} />
         <View style={styles.picks}>
           <SectionHeading title="Your top picks" action="Edit" styles={styles} />

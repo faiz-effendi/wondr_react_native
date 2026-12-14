@@ -25,6 +25,7 @@ const QUEUE_POLL_MS = 10000;
 const WRAP_UP_SOCKET_MS = 60000;
 const RENEW_BEFORE_MS = 120000;
 const MIN_RENEW_DELAY_MS = 5000;
+type GetCustomerToken = (rejectedToken?: string) => Promise<string>;
 
 const initialState: CallState = {
   phase: 'idle',
@@ -68,7 +69,9 @@ export class CallController {
   private starting = false;
   private cancelRequested = false;
   private callToken: string | null = null;
+  private customerToken: GetCustomerToken | null = null;
   private session: RealtimeSession | null = null;
+  private renewing: Promise<boolean> | null = null;
   private signaling = new SignalingClient();
   private media: MediaEngine | null = null;
   private socketUnsubscribers: (() => void)[] = [];
@@ -100,49 +103,72 @@ export class CallController {
 
   // ---- public actions ------------------------------------------------------
 
-  startGuestCall = async (callReason: CallReason): Promise<void> => {
+  startGuestCall = (reason: CallReason): Promise<void> => this.start(reason);
+
+  startCustomerCall = (reason: CallReason, getToken: GetCustomerToken): Promise<void> => this.start(reason, getToken);
+
+  private async start(callReason: CallReason, getCustomerToken?: GetCustomerToken): Promise<void> {
     if (this.starting || this.state.phase === 'starting' || this.state.phase === 'active') return;
     this.starting = true;
-    this.releaseEverything();
+    this.releaseEverything(false);
     const gen = this.generation;
     this.cancelRequested = false;
     this.state = { ...initialState, phase: 'starting', reason: callReason };
     this.setState({});
 
     try {
-      if (!(await ensureMicPermission())) {
-        if (gen === this.generation) this.setState({ phase: 'ended', errorMessage: 'Izin mikrofon dibutuhkan untuk menelepon CS.' });
+      const micGranted = await ensureMicPermission();
+      if (gen !== this.generation || this.cancelRequested) return;
+      if (!micGranted) {
+        this.setState({ phase: 'ended', errorMessage: 'Izin mikrofon dibutuhkan untuk menelepon CS.' });
         return;
       }
-      if (gen !== this.generation) return;
 
-      const deviceId = await getDeviceId();
-      // Backend d6bcac2: a guest is identified by the device only; no name or phone is collected.
-      const guest = await startGuestSession({ deviceId });
-      if (gen !== this.generation) return;
-
+      const token = getCustomerToken ? await getCustomerToken() : (await startGuestSession({ deviceId: await getDeviceId() })).token;
+      if (gen !== this.generation || this.cancelRequested) return;
       let result: CallSessionResponse;
+      let created = false;
       try {
-        const { session, ...call } = await startCall(guest.token, { callReason });
+        const response = await startCall(token, { callReason }).catch(async (err: unknown) => {
+          if (!getCustomerToken || !(err instanceof ApiError) || err.status !== 401
+            || gen !== this.generation || this.cancelRequested) throw err;
+          const refreshedToken = await getCustomerToken(token);
+          if (gen !== this.generation || this.cancelRequested) throw err;
+          return startCall(refreshedToken, { callReason });
+        });
+        created = true;
+        const { session, ...call } = response;
         result = { call, session };
       } catch (err) {
-        const rejoined = await this.tryRejoin(err);
+        if (gen !== this.generation || this.cancelRequested) return;
+        const rejoined = await this.tryRejoin(err, gen, getCustomerToken);
         if (!rejoined) throw err;
         result = rejoined;
       }
 
       if (gen !== this.generation) {
-        // The user left while the call was being created: do not leave it queued on the server.
-        void cancelCall(result.call.uuid, result.session.callToken).catch(() => undefined);
+        if (created && isWaiting(result.call.status)) {
+          void cancelCall(result.call.uuid, result.session.callToken).catch(() => undefined);
+        }
         return;
       }
+      this.customerToken = getCustomerToken ?? null;
       this.adoptSession(result.call, result.session);
     } catch (err) {
-      if (gen === this.generation) this.setState({ phase: 'ended', errorMessage: toUserMessage(err) });
+      if (gen === this.generation && !this.cancelRequested) {
+        const errorMessage = getCustomerToken && err instanceof ApiError && err.status === 401
+          ? 'Sesi login tidak dapat digunakan. Masuk kembali untuk menelepon CS.'
+          : toUserMessage(err);
+        this.setState({ phase: 'ended', errorMessage });
+      }
     } finally {
       this.starting = false;
+      if (gen === this.generation && this.state.phase === 'starting' && this.cancelRequested) {
+        this.cancelRequested = false;
+        this.setState(initialState);
+      }
     }
-  };
+  }
 
   cancel = async (): Promise<void> => {
     if (this.state.phase === 'starting') {
@@ -230,11 +256,17 @@ export class CallController {
 
   // ---- session & signaling --------------------------------------------------
 
-  private async tryRejoin(err: unknown): Promise<CallSessionResponse | null> {
+  private async tryRejoin(err: unknown, gen: number, getCustomerToken?: GetCustomerToken): Promise<CallSessionResponse | null> {
     if (!(err instanceof ApiError) || err.status !== 409) return null;
     const activeUuid = readActiveCallUuid(err);
+    if (!activeUuid) return null;
+    if (getCustomerToken) {
+      const token = await getCustomerToken();
+      if (gen !== this.generation || this.cancelRequested) return null;
+      return renewCallSession(activeUuid, token);
+    }
     const stored = await loadActiveCall();
-    if (!activeUuid || !stored || stored.uuid !== activeUuid) return null;
+    if (!stored || stored.uuid !== activeUuid || gen !== this.generation || this.cancelRequested) return null;
     try {
       return await renewCallSession(stored.uuid, stored.callToken);
     } catch {
@@ -405,8 +437,10 @@ export class CallController {
     const call = this.state.call;
     const token = this.callToken;
     if (!call || !token) return;
+    const gen = this.generation;
     try {
       const { status, position } = await getQueuePosition(call.uuid, token);
+      if (gen !== this.generation || this.state.phase !== 'active') return;
       if (status === 'QUEUED') this.setState({ queuePosition: position });
       if (status !== call.status) this.applyCall({ ...call, status });
     } catch {
@@ -447,18 +481,36 @@ export class CallController {
     const call = this.state.call;
     const token = this.callToken;
     if (!call || !token || this.state.phase !== 'active') return false;
+    if (this.renewing) return this.renewing;
+    const renewal = this.renewActiveSession(call.uuid, token, this.generation);
+    this.renewing = renewal;
     try {
-      const { call: fresh, session } = await renewCallSession(call.uuid, token);
-      if (this.state.call?.uuid !== call.uuid) return false;
+      return await renewal;
+    } finally {
+      if (this.renewing === renewal) this.renewing = null;
+    }
+  }
+
+  private async renewActiveSession(uuid: string, token: string, gen: number): Promise<boolean> {
+    const isCurrent = () => gen === this.generation && this.state.phase === 'active';
+    const getCustomerToken = this.customerToken;
+    try {
+      const { call: fresh, session } = await renewCallSession(uuid, token).catch(async (err: unknown) => {
+        if (!getCustomerToken || !isCurrent() || !(err instanceof ApiError) || err.status !== 401) throw err;
+        const customerToken = await getCustomerToken();
+        if (!isCurrent()) throw err;
+        return renewCallSession(uuid, customerToken);
+      });
+      if (!isCurrent()) return false;
       this.callToken = session.callToken;
       this.session = session;
       this.media?.setIceServers(session.iceServers);
-      void saveActiveCall({ uuid: call.uuid, callToken: session.callToken, expiresAt: session.expiresAt }).catch(() => undefined);
+      void saveActiveCall({ uuid, callToken: session.callToken, expiresAt: session.expiresAt }).catch(() => undefined);
       this.scheduleRenewal();
       this.applyCall(fresh);
       return true;
     } catch (err) {
-      if (err instanceof ApiError && err.status === 409) await this.reconcile();
+      if (isCurrent() && err instanceof ApiError && err.status === 409) await this.reconcile();
       return false;
     }
   }
@@ -466,7 +518,7 @@ export class CallController {
   // ---- cleanup --------------------------------------------------------------
 
   /** Releases media, audio session, timers and the persisted call. Keeps the socket and token for the wrap-up window. */
-  private teardown(): void {
+  private teardown(clearStoredCall = true): void {
     this.media?.close();
     if (this.audioStarted) {
       stopCallAudio();
@@ -475,16 +527,18 @@ export class CallController {
     if (this.renewTimer) clearTimeout(this.renewTimer);
     this.renewTimer = null;
     this.stopPolling();
-    void clearActiveCall().catch(() => undefined);
+    if (clearStoredCall) void clearActiveCall().catch(() => undefined);
   }
 
-  private releaseEverything(): void {
+  private releaseEverything(clearStoredCall = true): void {
     this.generation += 1;
-    this.teardown();
+    this.teardown(clearStoredCall);
     this.disconnectSignaling();
     this.media = null;
     this.callToken = null;
+    this.customerToken = null;
     this.session = null;
+    this.renewing = null;
     this.authRetryUsed = false;
   }
 }

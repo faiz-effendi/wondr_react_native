@@ -17,7 +17,7 @@ export const createStyles = (u: number) => StyleSheet.create({
   profileRow: { marginTop: 18 * u, minHeight: 42 * u, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   profile: { flexDirection: 'row', alignItems: 'center', gap: 5 * u, minHeight: 42 * u },
   profileActions: { flexDirection: 'row', gap: 15 * u },
-  profileAction: { alignItems: 'center', justifyContent: 'center', gap: 3.5 * u, minHeight: 42 * u, minWidth: 34 * u },
+  profileAction: { alignItems: 'center', justifyContent: 'center', gap: 3.5 * u, minHeight: 44 * u, minWidth: 44 * u },
   notificationDot: { position: 'absolute', top: 0, right: -4.5 * u, backgroundColor: colors.orange, width: 10 * u, height: 10 * u, borderRadius: 5 * u },
   caption: { color: colors.ink, fontFamily: font.regular, fontSize: 10 * u, lineHeight: 12.4 * u },
   segment: { marginTop: 22.5 * u, padding: 4 * u, flexDirection: 'row', minHeight: 44 * u, borderRadius: 24 * u, backgroundColor: colors.white },

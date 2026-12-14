@@ -5,6 +5,7 @@ import PillButton from '@/shared/components/PillButton';
 import ScreenHeader from '@/shared/components/ScreenHeader';
 import useScreenStyles from '@/shared/hooks/useScreenStyles';
 import { globalStyles } from '@/shared/theme/globalStyles';
+import type { CallReason } from '../../api/types';
 import { callReasonLabel } from '../../callReasons';
 import { useCall } from '../../CallContext';
 import CallIllustration from '../../components/CallIllustration';
@@ -20,6 +21,7 @@ type WaitingView =
 
 function describe(state: CallState): WaitingView {
   const { phase, call, errorMessage } = state;
+  if (phase === 'idle') return { kind: 'cancelled' };
   if (phase !== 'ended') return { kind: 'waiting' };
   if (!call) return { kind: 'failed', illustration: 'failed', title: 'Panggilan gagal dimulai', body: errorMessage ?? 'Terjadi kesalahan. Coba lagi.' };
 
@@ -37,27 +39,23 @@ function describe(state: CallState): WaitingView {
 
 interface CallWaitingScreenProps {
   onExit: () => void;
+  onRetry?: (reason: CallReason) => void;
+  exitLabel?: string;
 }
 
 /** Waiting for an agent (FigCraft R03) and the outcomes before one answers: busy (R09) and failed (R10). */
-export default function CallWaitingScreen({ onExit }: CallWaitingScreenProps) {
+export default function CallWaitingScreen({ onExit, onRetry, exitLabel = 'Kembali' }: CallWaitingScreenProps) {
   const { unit, styles } = useScreenStyles(createStyles);
   const insets = useSafeAreaInsets();
-  const { state, startGuestCall, cancel, reset } = useCall();
+  const { state, cancel } = useCall();
   const view = describe(state);
   const reason = state.call?.callReason ?? state.reason;
 
-  // A cancelled call needs no result screen: go straight back to Bantuan, as the design does.
   useEffect(() => {
-    if (view.kind !== 'cancelled') return;
-    reset();
-    onExit();
-  }, [view.kind, reset, onExit]);
+    if (view.kind === 'cancelled') onExit();
+  }, [view.kind, onExit]);
 
-  function handleBack() {
-    reset();
-    onExit();
-  }
+  if (view.kind === 'cancelled') return null;
 
   if (view.kind === 'failed') {
     return (
@@ -69,15 +67,15 @@ export default function CallWaitingScreen({ onExit }: CallWaitingScreenProps) {
           <Text accessibilityRole="alert" style={styles.body}>{view.body}</Text>
         </ScrollView>
         <View style={[styles.footer, { paddingBottom: insets.bottom + 16 * unit }]}>
-          {reason ? <PillButton label="Coba Lagi" onPress={() => void startGuestCall(reason)} /> : null}
-          <PillButton label="Kembali" variant="secondary" onPress={handleBack} />
+          {reason && onRetry ? <PillButton label="Coba Lagi" onPress={() => onRetry(reason)} /> : null}
+          <PillButton label={exitLabel} variant="secondary" onPress={onExit} />
         </View>
       </View>
     );
   }
 
   // While waiting, errorMessage carries transient issues (e.g. a failed cancel request).
-  const transientError = view.kind === 'waiting' ? state.errorMessage : null;
+  const transientError = state.errorMessage;
 
   return (
     <View style={[globalStyles.screen, { paddingTop: insets.top + 4 * unit }]}>

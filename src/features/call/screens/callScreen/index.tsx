@@ -33,10 +33,12 @@ function mediaLabel(mediaState: MediaState): string {
 
 interface CallScreenProps {
   onExit: () => void;
+  returnPlace: "Beranda" | "Bantuan";
+  exitLabel: string;
 }
 
 /** Live call (FigCraft R06/R07) with the recording-consent dialog (R05), then the summary (R08). */
-export default function CallScreen({ onExit }: CallScreenProps) {
+export default function CallScreen({ onExit, returnPlace, exitLabel }: CallScreenProps) {
   const { unit, styles } = useScreenStyles(createStyles);
   const insets = useSafeAreaInsets();
   const { state, hangUp, setMuted, toggleSpeaker, answerConsent } = useCall();
@@ -94,7 +96,7 @@ export default function CallScreen({ onExit }: CallScreenProps) {
           </Text>
           <Text style={styles.endedBody}>
             {dropped
-              ? "Koneksi ke CS terputus. Kamu bisa menelepon lagi dari Bantuan."
+              ? `Koneksi ke CS terputus. Kamu bisa menelepon lagi dari ${returnPlace}.`
               : "Terima kasih sudah menghubungi Customer Service BNI."}
           </Text>
           {ticket ? (
@@ -133,7 +135,7 @@ export default function CallScreen({ onExit }: CallScreenProps) {
             { paddingBottom: insets.bottom + 16 * unit },
           ]}
         >
-          <PillButton label="Kembali ke Bantuan" onPress={onExit} />
+          <PillButton label={exitLabel} onPress={onExit} />
         </View>
       </View>
     );

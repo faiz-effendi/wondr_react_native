@@ -22,6 +22,8 @@ interface RequestOptions {
   token?: string;
   body?: unknown;
   timeoutMs?: number;
+  baseUrl?: string;
+  responseFormat?: 'envelope' | 'json';
 }
 
 function isObject(value: unknown): value is Record<string, unknown> {
@@ -44,7 +46,14 @@ function parseRetryAfter(header: string | null): number | undefined {
   return Number.isFinite(seconds) && seconds >= 0 ? seconds : undefined;
 }
 
-export async function apiRequest<T>(path: string, { method = 'GET', token, body, timeoutMs = 15000 }: RequestOptions = {}): Promise<T> {
+export async function apiRequest<T>(path: string, {
+  method = 'GET',
+  token,
+  body,
+  timeoutMs = 15000,
+  baseUrl = API_BASE_URL,
+  responseFormat = 'envelope',
+}: RequestOptions = {}): Promise<T> {
   const headers: Record<string, string> = { Accept: 'application/json' };
   if (body !== undefined) headers['Content-Type'] = 'application/json';
   if (token) headers.Authorization = `Bearer ${token}`;
@@ -54,7 +63,7 @@ export async function apiRequest<T>(path: string, { method = 'GET', token, body,
 
   let res: Response;
   try {
-    res = await fetch(`${API_BASE_URL}${path}`, {
+    res = await fetch(`${baseUrl}${path}`, {
       method,
       headers,
       body: body === undefined ? undefined : JSON.stringify(body),
@@ -74,8 +83,9 @@ export async function apiRequest<T>(path: string, { method = 'GET', token, body,
     json = null;
   }
 
-  if (res.ok && isObject(json) && json.success === true) {
-    return json.data as T;
+  if (res.ok) {
+    if (responseFormat === 'json') return json as T;
+    if (isObject(json) && json.success === true) return json.data as T;
   }
 
   const error = readErrorBody(json);

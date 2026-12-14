@@ -15,7 +15,7 @@ export type MediaState = 'idle' | 'connecting' | 'connected' | 'reconnecting' | 
 
 export interface CallState {
   phase: CallPhase;
-  reason: CallReason | null;          // what the guest picked; known before the server call exists (labels, retry)
+  reason: CallReason | null;          // Selected locally before the server call exists.
   call: CallerCall | null;            // last server projection (REST or call_state)
   queuePosition: number | null;
   mediaState: MediaState;
