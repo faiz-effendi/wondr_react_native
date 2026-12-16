@@ -1,5 +1,5 @@
-import { API_BASE_URL } from '../config/env';
-import type { ApiErrorBody } from './types';
+import { API_BASE_URL } from "../config/env";
+import type { ApiErrorBody } from "./types";
 
 export class ApiError extends Error {
   status: number;
@@ -7,9 +7,15 @@ export class ApiError extends Error {
   details?: unknown;
   retryAfterSec?: number;
 
-  constructor(status: number, code: string, message: string, details?: unknown, retryAfterSec?: number) {
+  constructor(
+    status: number,
+    code: string,
+    message: string,
+    details?: unknown,
+    retryAfterSec?: number,
+  ) {
     super(message);
-    this.name = 'ApiError';
+    this.name = "ApiError";
     this.status = status;
     this.code = code;
     this.details = details;
@@ -18,24 +24,24 @@ export class ApiError extends Error {
 }
 
 interface RequestOptions {
-  method?: 'GET' | 'POST';
+  method?: "GET" | "POST";
   token?: string;
   body?: unknown;
   timeoutMs?: number;
   baseUrl?: string;
-  responseFormat?: 'envelope' | 'json';
+  responseFormat?: "envelope" | "json";
 }
 
 function isObject(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null;
+  return typeof value === "object" && value !== null;
 }
 
 function readErrorBody(json: unknown): ApiErrorBody | null {
   if (!isObject(json) || !isObject(json.error)) return null;
   const { code, message, details } = json.error;
   return {
-    code: typeof code === 'string' ? code : '',
-    message: typeof message === 'string' ? message : '',
+    code: typeof code === "string" ? code : "",
+    message: typeof message === "string" ? message : "",
     details,
   };
 }
@@ -46,16 +52,19 @@ function parseRetryAfter(header: string | null): number | undefined {
   return Number.isFinite(seconds) && seconds >= 0 ? seconds : undefined;
 }
 
-export async function apiRequest<T>(path: string, {
-  method = 'GET',
-  token,
-  body,
-  timeoutMs = 15000,
-  baseUrl = API_BASE_URL,
-  responseFormat = 'envelope',
-}: RequestOptions = {}): Promise<T> {
-  const headers: Record<string, string> = { Accept: 'application/json' };
-  if (body !== undefined) headers['Content-Type'] = 'application/json';
+export async function apiRequest<T>(
+  path: string,
+  {
+    method = "GET",
+    token,
+    body,
+    timeoutMs = 15000,
+    baseUrl = API_BASE_URL,
+    responseFormat = "envelope",
+  }: RequestOptions = {},
+): Promise<T> {
+  const headers: Record<string, string> = { Accept: "application/json" };
+  if (body !== undefined) headers["Content-Type"] = "application/json";
   if (token) headers.Authorization = `Bearer ${token}`;
 
   const controller = new AbortController();
@@ -71,7 +80,11 @@ export async function apiRequest<T>(path: string, {
     });
   } catch {
     const timedOut = controller.signal.aborted;
-    throw new ApiError(0, timedOut ? 'TIMEOUT' : 'NETWORK_ERROR', timedOut ? 'Request timed out' : 'Network request failed');
+    throw new ApiError(
+      0,
+      timedOut ? "TIMEOUT" : "NETWORK_ERROR",
+      timedOut ? "Request timed out" : "Network request failed",
+    );
   } finally {
     clearTimeout(timer);
   }
@@ -84,7 +97,7 @@ export async function apiRequest<T>(path: string, {
   }
 
   if (res.ok) {
-    if (responseFormat === 'json') return json as T;
+    if (responseFormat === "json") return json as T;
     if (isObject(json) && json.success === true) return json.data as T;
   }
 
@@ -94,6 +107,6 @@ export async function apiRequest<T>(path: string, {
     error?.code || `HTTP_${res.status}`,
     error?.message || `Request failed with status ${res.status}`,
     error?.details,
-    parseRetryAfter(res.headers.get('Retry-After')),
+    parseRetryAfter(res.headers.get("Retry-After")),
   );
 }

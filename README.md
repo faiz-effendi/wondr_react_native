@@ -38,9 +38,18 @@ Penyimpanan lokal di Android dan iOS menggunakan **Expo SecureStore**. State lay
 | Login biometrik | Setelah opt-in, refresh token disimpan di SecureStore `wondr.customer.refresh` dengan `requireAuthentication: true`. `wondr.customer.biometricEnabled` menyimpan penanda pilihan login. Login biometrik membaca token melalui autentikasi OS, memanggil refresh, lalu mengganti refresh token tersimpan dengan hasil rotasi. |
 | Sesi tamu | Guest JWT ada di memori saat membuat panggilan. Setelah server mengembalikan sesi panggilan, UI dan signaling memakai Call Token. |
 | Panggilan aktif | SecureStore `wondr.activeCall` berisi `uuid`, `callToken`, dan `expiresAt`. Rekaman lokal mendukung pemulihan panggilan dan dibersihkan saat panggilan berakhir atau di-reset. Kredensial TURN dan state media berada di memori. |
-| Form login dan cek laporan | Kata sandi hanya berada di state form login. Nomor HP untuk cek laporan ada di state layar dan dibersihkan setelah lookup berhasil atau saat keluar. |
+| Form login dan cek laporan | Nomor HP dan kata sandi hanya berada di state form **Masuk** dan dikosongkan setelah login berhasil. Aplikasi tidak menyimpan riwayat login, akun terakhir, atau nomor HP. Nomor HP untuk cek laporan ada di state layar dan dibersihkan setelah lookup berhasil atau saat keluar. |
+| Autofill OS | Kolom login memakai `autoComplete` `tel` dan `current-password`, sehingga Autofill atau password manager Android bisa menawarkan menyimpan kredensial. Data itu dikelola OS, dan Log out aplikasi tidak menghapusnya. |
 
-Tombol kembali dari Beranda di Android mengunci sesi lokal. Pengguna kembali ke Login dan pilihan biometrik yang sudah diaktifkan tetap tersedia. **Log out** menghapus sesi lokal dan kredensial biometrik serta mencoba mencabut refresh token di core-sim. Login dengan nomor HP dan kata sandi dapat dipakai lagi ketika refresh token ditolak. [CustomerAuth](src/features/auth/services/customerAuth.ts) · [ID perangkat](src/lib/device/deviceId.ts) · [Penyimpanan panggilan](src/features/call/services/activeCallStore.ts)
+**Log out** dari Beranda meminta konfirmasi dulu ("Keluar dari akun?"). Setelah dikonfirmasi:
+
+- sesi di memori langsung ditutup, sehingga Beranda tidak bisa dibuka lagi lewat tombol kembali;
+- `wondr.customer.biometricEnabled` dan `wondr.customer.refresh` dihapus, begitu juga `wondr.activeCall`;
+- refresh token dicabut lewat `POST /wondr/auth/logout`. Saat offline atau server gagal, pencabutan diulang selama aplikasi terbuka (5 detik, 15 detik, 60 detik, lalu tiap 2 menit) dan setiap aplikasi kembali ke depan. Token tidak disimpan ulang ke perangkat, jadi kalau aplikasi ditutup sebelum berhasil, token kedaluwarsa sendiri di server.
+
+Kalau penghapusan SecureStore gagal, login biometrik tetap dinonaktifkan dan sisa datanya dibersihkan saat aplikasi dibuka lagi. Token yang tersisa tidak pernah dikirim ke server, karena memakai token yang sudah dicabut membuat core-sim mencabut semua sesi nasabah itu. `wondr.deviceId` tidak dihapus. Access token (15 menit) tidak bisa dicabut di server dan hanya dibuang dari memori.
+
+Tombol kembali dari Beranda di Android hanya **mengunci** sesi, tanpa konfirmasi. Kalau biometrik aktif, vault biometrik dipertahankan agar pengguna bisa masuk lagi dengan biometrik. Kalau biometrik tidak aktif, refresh token dicabut karena tidak ada lagi yang bisa memakainya. Login dengan nomor HP dan kata sandi dapat dipakai lagi ketika refresh token ditolak. [CustomerAuth](src/features/auth/services/customerAuth.ts) · [ID perangkat](src/lib/device/deviceId.ts) · [Penyimpanan panggilan](src/features/call/services/activeCallStore.ts)
 
 ## Prasyarat
 
@@ -91,14 +100,42 @@ Sambungkan kembali kabel USB dan tekan **a** di terminal Metro untuk membuka ala
 | `npm run web` | Menjalankan target web Expo. Fitur VoIP dan login biometrik ditargetkan ke native |
 | `npx expo start --dev-client --clear` | Jalankan Metro sambil membersihkan cache, misalnya setelah memindah file |
 
+## Menghubungkan FigCraft ke MCP di Windows
+
+1. Simpan perubahan desain dan tutup FigCraft jika sedang terbuka. Jalankan kembali dari PowerShell agar FigCraft membuka port kontrol `47800`.
+
+   ```powershell
+   & 'D:\APLIKASI\FigCraft\figcraft.exe' --control 47800
+   ```
+
+2. Di jendela FigCraft yang baru, buka [proyek desain wondr](design/wondr_react_native.figcraft). Biarkan jendela tersebut terbuka.
+3. Tambahkan server MCP bernama `figcraft` di klien MCP (misalnya Codex). Isi command dengan `D:/APLIKASI/FigCraft/figcraft-cli.exe` dan argumen `mcp`, `--attach`, `47800`. Jika sudah ada konfigurasi `figcraft`, sesuaikan argumennya dengan port yang dipakai saat membuka aplikasi, lalu muat ulang klien.
+
+   Untuk mengetes dari PowerShell, panggil CLI melalui path lengkap agar bisa dijalankan tanpa mengubah `PATH`.
+
+   ```powershell
+   & 'D:\APLIKASI\FigCraft\figcraft-cli.exe' mcp --attach 47800
+   ```
+
+   Jika muncul `figcraft MCP server (attached to the FigCraft app at 127.0.0.1:47800) on stdio`, koneksi berhasil. Tekan **Ctrl+C** untuk menutup tes manual. Saat memakai klien MCP, klien menjalankan proses CLI sendiri.
+
+Kalau koneksi gagal, cek apakah FigCraft sudah membuka port dari terminal PowerShell lain.
+
+```powershell
+Test-NetConnection -ComputerName 127.0.0.1 -Port 47800 -InformationLevel Quiet
+```
+
+Jika hasilnya `False`, jalankan ulang FigCraft dengan `--control 47800`. Jika memakai port lain, samakan nilainya di `--control`, `--attach`, dan perintah cek port.
+
 ## Alur aplikasi
 
 ### Login dan Beranda
 
-1. **Splash** tampil sekitar 1,3 detik setelah font siap, lalu membuka **Login**.
-2. Pada login pertama, masukkan **Nomor HP** dan **Kata sandi** akun training. Aplikasi memanggil `POST /wondr/auth/login` di core-sim dan membuka Beranda setelah mendapat sesi.
-3. Pengguna dapat mengaktifkan biometrik di perangkat yang mendukungnya. Saat masuk lagi, pengguna bisa mengisi kredensial atau memilih **Masuk dengan biometrik**. Setelah autentikasi OS berhasil, aplikasi memanggil `POST /wondr/auth/refresh` untuk membuka sesi baru.
+1. **Splash** tampil sekitar 1,3 detik setelah font siap, lalu membuka halaman sambutan **Login** (banner promo, pintasan, tombol **Login**, dan tombol **Bantuan**).
+2. Tombol **Login** membuka form **Masuk** di halaman sendiri. Pada login pertama, masukkan **Nomor HP** dan **Kata sandi** akun training. Tombol **Masuk** baru aktif setelah kedua kolom terisi. Aplikasi memanggil `POST /wondr/auth/login` di core-sim. Kegagalan tampil sebagai teks merah di bawah kolom kata sandi.
+3. Di perangkat yang mendukung biometrik, setelah login dengan kata sandi muncul langkah **Aktifkan biometrik** (**Nanti saja** untuk melewati; tombol kembali Android sama dengan **Nanti saja**). Saat masuk lagi, form menampilkan tombol **Masuk dengan biometrik** di bawah **Masuk**. Setelah autentikasi OS berhasil, aplikasi memanggil `POST /wondr/auth/refresh` untuk membuka sesi baru.
 4. **Beranda** menampilkan promo, top-up, dan QRIS. Shortcut **Telepon CS** ada di sebelah **Receipt**.
+5. Baris **Your transaction accounts** (Portofolio dan 2 rekening) dan **Promos for you** (5 promo) bisa digeser, dan titik di bawahnya mengikuti posisi geser. **See Portfolio** membuka **Portofolio**, kartu rekening membuka **Detail rekening** (saldo, riwayat transaksi), dan kartu promo membuka **Detail promo** (periode, tentang promo, syarat & ketentuan). Tombol kembali, termasuk tombol kembali Android, mengembalikan ke Beranda di posisi yang sama. Data rekening dan promo bersifat contoh, tanpa API.
 
 ### Telepon CS
 
@@ -133,16 +170,16 @@ src/
 │   ├── call/                # Telepon CS: layar, API, signaling, media
 │   │   ├── api/             # Endpoint REST panggilan dan sesi tamu
 │   │   ├── services/        # callController, signaling (Socket.IO), media (mediasoup), audio
-│   │   ├── components/      # StatusCard, InfoCard, ReasonOption, ActionTile, ConsentDialog, CallIllustration
+│   │   ├── components/      # InfoCard, ReasonOption, ConsentDialog, CallIllustration, TicketNumberCard
 │   │   └── screens/         # callReasonScreen, callWaitingScreen, callScreen
 │   ├── card/                # Pengaturan kartu: blokir dan ganti PIN
-│   ├── auth/                # Login core-sim, refresh/logout, dan penyimpanan biometrik
-│   ├── home/                # Dashboard
+│   ├── auth/                # Halaman sambutan, form masuk, login core-sim, refresh/logout, dan biometrik
+│   ├── home/                # Dashboard, detail rekening, portofolio, dan detail promo (data contoh di data.ts)
 │   ├── support/             # Layar Bantuan
 │   ├── report/              # Form cek laporan, detail, dan riwayat pembaruan
 │   └── splash/              # Layar pembuka
 ├── shared/                  # Dipakai lebih dari satu fitur, tidak tahu soal fitur apa pun
-│   ├── components/          # Button, PillButton, ScreenHeader, BottomSheetModal, PinInput, WondrIcon, dll.
+│   ├── components/          # Button, PillButton, ScreenHeader, TextField, HorizontalCarousel, StatusCard, ActionTile, BottomSheetModal, PinInput, WondrIcon, dll.
 │   ├── hooks/               # useScreenStyles, useBiometricAuth
 │   ├── theme/               # Warna, font, gambar, dan gaya global
 │   └── types/               # Tipe bersama (IconName, Shortcut, CardStatus, dll.)

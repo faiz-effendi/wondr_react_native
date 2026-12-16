@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import useScreenStyles from '../hooks/useScreenStyles';
 import { colors } from '../theme/colors';
@@ -8,6 +9,7 @@ const createStyles = (u: number) => StyleSheet.create({
   header: { minHeight: 52 * u, flexDirection: 'row', alignItems: 'center', gap: 12 * u, paddingHorizontal: 24 * u },
   title: { flexShrink: 1, fontFamily: font.bold, fontSize: 24 * u, lineHeight: 32 * u, color: colors.ink },
   pressed: { opacity: 0.6 },
+  right: { marginLeft: 'auto' },
 });
 
 interface ScreenHeaderProps {
@@ -15,10 +17,12 @@ interface ScreenHeaderProps {
   /** Without it the back arrow is hidden. */
   onBack?: () => void;
   backLabel?: string;
+  /** Pinned to the end of the row (e.g. a help button). */
+  right?: ReactNode;
 }
 
 /** Back arrow + large bold title, as on wondr's inner pages. */
-export default function ScreenHeader({ title, onBack, backLabel = 'Kembali' }: ScreenHeaderProps) {
+export default function ScreenHeader({ title, onBack, backLabel = 'Kembali', right }: ScreenHeaderProps) {
   const { unit, styles } = useScreenStyles(createStyles);
 
   return (
@@ -29,6 +33,7 @@ export default function ScreenHeader({ title, onBack, backLabel = 'Kembali' }: S
         </Pressable>
       ) : null}
       <Text accessibilityRole="header" style={styles.title}>{title}</Text>
+      {right ? <View style={styles.right}>{right}</View> : null}
     </View>
   );
 }

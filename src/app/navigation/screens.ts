@@ -1,7 +1,11 @@
 export const screens = {
   splash: 'splash',
   login: 'login',
+  signIn: 'signIn',
   home: 'home',
+  accountDetail: 'accountDetail',
+  portfolio: 'portfolio',
+  promoDetail: 'promoDetail',
   support: 'support',
   reportLookup: 'reportLookup',
   callReason: 'callReason',
