@@ -1,11 +1,11 @@
 import type { CardIntent, Shortcut } from '@/shared/types';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Linking, ScrollView, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Button from '@/shared/components/Button';
 import WondrIcon from '@/shared/components/WondrIcon';
 import { colors } from '@/shared/theme/colors';
-import useBiometricAuth from '@/shared/hooks/useBiometricAuth';
+import { ApiError } from '@/lib/http/httpClient';
 import useScreenStyles from '@/shared/hooks/useScreenStyles';
 import { globalStyles } from '@/shared/theme/globalStyles';
 import { createStyles } from './styles';
@@ -19,25 +19,51 @@ const popularComplaints: Shortcut[] = [
 ];
 
 interface SupportScreenProps {
+  /** Biometric sign-in is set up on this device (a refresh token waits in the vault). */
+  biometricsEnabled: boolean;
+  /** Customer sign-in with that token; rejects with a 401 ApiError when it is gone or refused. */
+  onBiometricSignIn: () => Promise<void>;
+  /** Opens the sign-in form (no biometric sign-in, or it was refused). */
+  onSignInRequired: () => void;
   onBack: () => void;
   onOpenGuestCall: () => void;
   onOpenReportLookup: () => void;
   onOpenCardSettings: (intent: CardIntent) => void;
 }
 
-export default function SupportScreen({ onBack, onOpenGuestCall, onOpenReportLookup, onOpenCardSettings }: SupportScreenProps) {
+export default function SupportScreen({
+  biometricsEnabled, onBiometricSignIn, onSignInRequired, onBack, onOpenGuestCall, onOpenReportLookup, onOpenCardSettings,
+}: SupportScreenProps) {
   const { unit, styles } = useScreenStyles(createStyles);
   const insets = useSafeAreaInsets();
   const [error, setError] = useState('');
   const [openingWhatsApp, setOpeningWhatsApp] = useState(false);
   const [query, setQuery] = useState('');
-  const { authenticate, authenticating, error: authError } = useBiometricAuth();
+  const busy = useRef(false);
 
+  /**
+   * Card services sign the customer in: biometric sign-in when it is set up, otherwise the sign-in form. After the card
+   * screen, back leads to Beranda with that session.
+   */
   async function handleCardService(intent: CardIntent) {
-    if (authenticating) return;
+    if (busy.current) return;
     setError('');
-    const ok = await authenticate({ promptMessage: 'Verifikasi sidik jari untuk mengelola kartu' });
-    if (ok) onOpenCardSettings(intent);
+    if (!biometricsEnabled) {
+      onSignInRequired();
+      return;
+    }
+    busy.current = true;
+    try {
+      await onBiometricSignIn();
+      onOpenCardSettings(intent);
+    } catch (err) {
+      // 401: the stored token is gone or was refused (CustomerAuth already cleared it), so sign in with the password.
+      if (err instanceof ApiError && err.status === 401) onSignInRequired();
+      else if (err instanceof ApiError && err.status === 0) setError('Koneksi internet bermasalah. Periksa jaringanmu lalu coba lagi.');
+      else setError('Biometrik belum berhasil. Coba lagi atau masuk dengan kata sandi.');
+    } finally {
+      busy.current = false;
+    }
   }
 
   async function openWhatsApp() {
@@ -121,7 +147,7 @@ export default function SupportScreen({ onBack, onOpenGuestCall, onOpenReportLoo
               <WondrIcon name="chevron-right" size={24 * unit} />
             </Button>
           </View>
-          {!!(error || authError) && <Text accessibilityRole="alert" style={styles.error}>{error || authError}</Text>}
+          {!!error && <Text accessibilityRole="alert" style={styles.error}>{error}</Text>}
         </View>
       </ScrollView>
     </View>

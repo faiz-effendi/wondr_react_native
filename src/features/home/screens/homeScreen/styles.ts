@@ -35,7 +35,12 @@ export const createStyles = (u: number) => StyleSheet.create({
     width: 66 * u, height: 131 * u, borderRadius: 8 * u, backgroundColor: colors.lighterTurquoise,
     overflow: 'hidden', paddingHorizontal: 8 * u, paddingVertical: 16 * u, justifyContent: 'space-between',
   },
-  cardArt: { width: '100%', height: '100%', position: 'absolute', top: 0, left: 0 },
+  // Card ornaments get the card's exact size. A 100% size resolves against the padded box (shrinking the ring inside
+  // padded cards), and without a size RN uses the asset's own pixels (these PNGs are 3x art without an @3x suffix).
+  cardArt: { position: 'absolute', top: 0, left: 0 },
+  pointsArt: { width: 79 * u, height: 28 * u },
+  portfolioArt: { width: 66 * u, height: 131 * u },
+  accountArt: { width: 250 * u, height: 131 * u },
   portfolioIcon: { width: 32 * u, height: 32 * u, borderRadius: 18 * u, backgroundColor: colors.white, alignItems: 'center', justifyContent: 'center' },
   portfolioText: { color: colors.ink, fontFamily: font.demi, fontSize: 10 * u, lineHeight: 12 * u },
   account: {

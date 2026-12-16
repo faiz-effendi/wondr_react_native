@@ -35,21 +35,31 @@ Penyimpanan lokal di Android dan iOS menggunakan **Expo SecureStore**. State lay
 |---|---|
 | ID perangkat | SecureStore `wondr.deviceId`. UUID dibuat per instalasi dan dibaca ulang untuk sesi berikutnya. Login dan refresh core-sim mengirimnya sebagai `device_id`, sedangkan bootstrap tamu mengirimnya sebagai `deviceId`. |
 | Sesi login aktif | `CustomerAuth` menyimpan access token, refresh token, dan waktu kedaluwarsa access token di memori. Saat alur panggilan meminta access token, aplikasi me-refresh token yang tersisa 30 detik atau kurang. Respons `401` saat mulai telepon juga memicu refresh. Permintaan refresh yang bersamaan memakai operasi yang sama. |
-| Login biometrik | Setelah opt-in, refresh token disimpan di SecureStore `wondr.customer.refresh` dengan `requireAuthentication: true`. `wondr.customer.biometricEnabled` menyimpan penanda pilihan login. Login biometrik membaca token melalui autentikasi OS, memanggil refresh, lalu mengganti refresh token tersimpan dengan hasil rotasi. |
+| Login biometrik | Setelah opt-in (satu verifikasi sidik jari), refresh token disimpan di SecureStore `wondr.customer.session` (terenkripsi Android Keystore / iOS Keychain `WHEN_UNLOCKED_THIS_DEVICE_ONLY`, tanpa `requireAuthentication`). `wondr.customer.biometricEnabled` menyimpan penanda pilihan login. Login biometrik meminta **satu** verifikasi lewat `expo-local-authentication` (biometrik kuat, tanpa fallback PIN), lalu membaca token, memanggil refresh, dan menyimpan token hasil rotasi tanpa prompt. Rotasi token di tengah sesi juga tidak memunculkan prompt. Versi sebelumnya menyimpan token di `wondr.customer.refresh` dengan `requireAuthentication: true`, yang memunculkan prompt pada setiap baca dan tulis; item itu dibaca sekali saat login biometrik pertama setelah pembaruan (satu prompt), dipindahkan, lalu dihapus. Konsekuensinya, token tidak lagi terikat secara kriptografis ke sidik jari: sidik jari menjadi gerbang di aplikasi, dan mendaftarkan sidik jari baru tidak otomatis membatalkan token. |
 | Sesi tamu | Guest JWT ada di memori saat membuat panggilan. Setelah server mengembalikan sesi panggilan, UI dan signaling memakai Call Token. |
 | Panggilan aktif | SecureStore `wondr.activeCall` berisi `uuid`, `callToken`, dan `expiresAt`. Rekaman lokal mendukung pemulihan panggilan dan dibersihkan saat panggilan berakhir atau di-reset. Kredensial TURN dan state media berada di memori. |
 | Form login dan cek laporan | Nomor HP dan kata sandi hanya berada di state form **Masuk** dan dikosongkan setelah login berhasil. Aplikasi tidak menyimpan riwayat login, akun terakhir, atau nomor HP. Nomor HP untuk cek laporan ada di state layar dan dibersihkan setelah lookup berhasil atau saat keluar. |
 | Autofill OS | Kolom login memakai `autoComplete` `tel` dan `current-password`, sehingga Autofill atau password manager Android bisa menawarkan menyimpan kredensial. Data itu dikelola OS, dan Log out aplikasi tidak menghapusnya. |
 
-**Log out** dari Beranda meminta konfirmasi dulu ("Keluar dari akun?"). Setelah dikonfirmasi:
+**Log out** lewat tombol di header Beranda meminta konfirmasi dulu ("Keluar dari akun?"). **Batal** atau tombol kembali saat popup terbuka hanya menutup popup. Setelah dikonfirmasi:
 
 - sesi di memori langsung ditutup, sehingga Beranda tidak bisa dibuka lagi lewat tombol kembali;
-- `wondr.customer.biometricEnabled` dan `wondr.customer.refresh` dihapus, begitu juga `wondr.activeCall`;
+- `wondr.customer.biometricEnabled`, `wondr.customer.session`, dan sisa `wondr.customer.refresh` (jika ada) dihapus, begitu juga `wondr.activeCall`;
 - refresh token dicabut lewat `POST /wondr/auth/logout`. Saat offline atau server gagal, pencabutan diulang selama aplikasi terbuka (5 detik, 15 detik, 60 detik, lalu tiap 2 menit) dan setiap aplikasi kembali ke depan. Token tidak disimpan ulang ke perangkat, jadi kalau aplikasi ditutup sebelum berhasil, token kedaluwarsa sendiri di server.
 
 Kalau penghapusan SecureStore gagal, login biometrik tetap dinonaktifkan dan sisa datanya dibersihkan saat aplikasi dibuka lagi. Token yang tersisa tidak pernah dikirim ke server, karena memakai token yang sudah dicabut membuat core-sim mencabut semua sesi nasabah itu. `wondr.deviceId` tidak dihapus. Access token (15 menit) tidak bisa dicabut di server dan hanya dibuang dari memori.
 
-Tombol kembali dari Beranda di Android hanya **mengunci** sesi, tanpa konfirmasi. Kalau biometrik aktif, vault biometrik dipertahankan agar pengguna bisa masuk lagi dengan biometrik. Kalau biometrik tidak aktif, refresh token dicabut karena tidak ada lagi yang bisa memakainya. Login dengan nomor HP dan kata sandi dapat dipakai lagi ketika refresh token ditolak. [CustomerAuth](src/features/auth/services/customerAuth.ts) · [ID perangkat](src/lib/device/deviceId.ts) · [Penyimpanan panggilan](src/features/call/services/activeCallStore.ts)
+**Keluar** lewat tombol kembali Android di Beranda menampilkan popup "Keluar dari aplikasi?". Setelah dikonfirmasi, sesi di memori ditutup dan aplikasi kembali ke halaman sambutan, tetapi login biometrik **tetap tersedia**, sehingga pengguna bisa masuk lagi dengan sidik jari, termasuk dari **Bantuan → Blokir kartu / Reset PIN**. Kalau biometrik tidak aktif, refresh token dicabut karena tidak ada lagi yang bisa memakainya.
+
+| Data | Keluar (tombol kembali) | Log out (tombol header) |
+|---|---|---|
+| Sesi di memori (access dan refresh token) | Dihapus | Dihapus |
+| `wondr.customer.session` dan `wondr.customer.biometricEnabled` | Dipertahankan | Dihapus |
+| `wondr.activeCall` | Dihapus | Dihapus |
+| `wondr.deviceId` | Dipertahankan | Dipertahankan |
+| Refresh token di server | Dicabut hanya kalau biometrik tidak aktif | Selalu dicabut, dengan retry saat offline |
+
+Login dengan nomor HP dan kata sandi dapat dipakai lagi ketika refresh token ditolak. [CustomerAuth](src/features/auth/services/customerAuth.ts) · [ID perangkat](src/lib/device/deviceId.ts) · [Penyimpanan panggilan](src/features/call/services/activeCallStore.ts)
 
 ## Prasyarat
 
@@ -154,7 +164,7 @@ Pengujian panggilan membutuhkan izin mikrofon dan agen yang siap menerima di kon
 
 ### Bantuan dan laporan
 
-- **Blokir kartu di wondr** dan **Lupa / reset PIN** membuka Pengaturan Kartu setelah verifikasi lokal. Aksi kartu pada layar ini merupakan simulasi UI.
+- **Blokir kartu di wondr** dan **Lupa / reset PIN** membuat pengguna login. Kalau login biometrik sudah aktif, aplikasi memakai login biometrik akun (sama dengan **Masuk dengan biometrik**), lalu membuka Pengaturan Kartu; tombol kembali dari sana menuju **Beranda** dengan sesi tersebut. Kalau biometrik belum aktif, atau token biometrik ditolak, aplikasi membuka form **Masuk** dan mengikuti alur login biasa (setelah berhasil ke Beranda; tombol kembali di form kembali ke Bantuan). Prompt yang dibatalkan atau koneksi bermasalah menampilkan pesan di Bantuan. Aksi kartu pada layar ini merupakan simulasi UI.
 - **Cek laporan** memakai `POST /api/guest/tickets/lookup` dengan `{ ticketNumber, phone }`. Nomor HP harus cocok dengan nomor yang dicatat CS. Jika ditemukan, aplikasi menampilkan status, progres, detail, dan riwayat pembaruan publik. Tanggal target dan ringkasan penyelesaian tampil saat dikirim oleh API. [Rencana implementasi cek laporan](execution_plans/feat_voip/guest_report_history_execution_plan.md)
 
 ## Struktur proyek
@@ -180,7 +190,7 @@ src/
 │   └── splash/              # Layar pembuka
 ├── shared/                  # Dipakai lebih dari satu fitur, tidak tahu soal fitur apa pun
 │   ├── components/          # Button, PillButton, ScreenHeader, TextField, HorizontalCarousel, StatusCard, ActionTile, BottomSheetModal, PinInput, WondrIcon, dll.
-│   ├── hooks/               # useScreenStyles, useBiometricAuth
+│   ├── hooks/               # useScreenStyles
 │   ├── theme/               # Warna, font, gambar, dan gaya global
 │   └── types/               # Tipe bersama (IconName, Shortcut, CardStatus, dll.)
 ├── lib/                     # Infrastruktur

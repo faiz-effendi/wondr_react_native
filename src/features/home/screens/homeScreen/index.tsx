@@ -1,7 +1,7 @@
 import type { Shortcut } from '@/shared/types';
 import type { Styles } from './styles';
-import { useState } from 'react';
-import { Image, ScrollView, Text, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { BackHandler, Image, Platform, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Button from '@/shared/components/Button';
 import Brand from '@/shared/components/Brand';
@@ -36,6 +36,12 @@ interface HeaderActions {
 }
 
 interface HomeScreenProps extends HeaderActions {
+  /** "Keluar" from Android back: ends the session but keeps biometric sign-in (AppNavigator.exitApp). */
+  onExit: () => void;
+  /** Biometric sign-in is set up, so the exit dialog can promise a fingerprint sign-in next time. */
+  biometricsEnabled: boolean;
+  /** Home is the visible screen (not under a detail overlay): Android back then asks to leave the app. */
+  backEnabled: boolean;
   onOpenAccount: (accountId: string) => void;
   onOpenPortfolio: () => void;
   onOpenPromo: (promoId: string) => void;
@@ -50,7 +56,7 @@ function DashboardHeader({ top, unit, styles, onOpenCustomerCall, onLogout }: Da
         <Brand width={87 * unit} />
         <View style={styles.headerActions}>
           <Button label="Points" style={[styles.pill, styles.points]}>
-            <Image source={images.pointsOutline} resizeMode="stretch" style={styles.cardArt} />
+            <Image source={images.pointsOutline} resizeMode="stretch" style={[styles.cardArt, styles.pointsArt]} />
             <WondrIcon name="star-circle-outline" size={15 * unit} />
             <Text style={styles.pointsText}>Points</Text>
           </Button>
@@ -125,7 +131,7 @@ function AccountSection({ unit, styles, onOpenAccount, onOpenPortfolio }: Accoun
       <View style={styles.cards}>
         <HorizontalCarousel itemWidths={[66 * unit, ...accounts.map(() => 250 * unit)]} gap={4 * unit} padding={24 * unit} unit={unit} dotsGap={12 * unit}>
           <Button label="See Portfolio" onPress={onOpenPortfolio} style={styles.portfolio}>
-            <Image source={images.portfolioCurve} resizeMode="stretch" style={styles.cardArt} />
+            <Image source={images.portfolioCurve} resizeMode="stretch" style={[styles.cardArt, styles.portfolioArt]} />
             <View style={styles.portfolioIcon}><WondrIcon name="chart-pie-outline" size={21 * unit} /></View>
             <Text style={styles.portfolioText}>{'See\nPortfolio'}</Text>
           </Button>
@@ -134,7 +140,7 @@ function AccountSection({ unit, styles, onOpenAccount, onOpenPortfolio }: Accoun
             return (
               <Button key={account.id} label={`${account.name}, ${account.number}`} onPress={() => onOpenAccount(account.id)}
                 style={[styles.account, { backgroundColor: account.color }]}>
-                <Image source={images.accountCurve} resizeMode="stretch" style={styles.cardArt} />
+                <Image source={images.accountCurve} resizeMode="stretch" style={[styles.cardArt, styles.accountArt]} />
                 {account.primary ? <View style={styles.primary}><Text style={styles.primaryText}>Primary</Text></View> : null}
                 <Text style={[styles.accountName, ink]}>{account.name}</Text>
                 <Text style={[styles.accountNumber, ink]}>{account.number}</Text>
@@ -198,11 +204,24 @@ function TopUps({ unit, styles }: UnitStylesProps) {
   );
 }
 
-export default function HomeScreen({ onOpenCustomerCall, onLogout, onOpenAccount, onOpenPortfolio, onOpenPromo }: HomeScreenProps) {
+export default function HomeScreen({
+  onOpenCustomerCall, onLogout, onExit, biometricsEnabled, backEnabled, onOpenAccount, onOpenPortfolio, onOpenPromo,
+}: HomeScreenProps) {
   const { unit, styles } = useScreenStyles(createStyles);
   const insets = useSafeAreaInsets();
   // Log out asks first (FigCraft 03h). Android back while it is open only closes it (Modal onRequestClose).
   const [confirmLogout, setConfirmLogout] = useState(false);
+  // Android back asks "Keluar dari aplikasi?": leaving keeps biometric sign-in, unlike the Log out button above.
+  const [confirmExit, setConfirmExit] = useState(false);
+
+  useEffect(() => {
+    if (Platform.OS !== 'android' || !backEnabled) return undefined;
+    const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
+      setConfirmExit(true);
+      return true;
+    });
+    return () => subscription.remove();
+  }, [backEnabled]);
   const qrButtonHeight = 48 * unit;
   const qrButtonBottom = 24 * unit + insets.bottom;
 
@@ -229,11 +248,21 @@ export default function HomeScreen({ onOpenCustomerCall, onLogout, onOpenAccount
       <ConfirmDialog
         visible={confirmLogout}
         title="Keluar dari akun?"
-        message="Kamu perlu masuk lagi dengan nomor HP dan kata sandi. Login biometrik di perangkat ini juga akan dinonaktifkan."
-        confirmLabel="Log out"
+        message="Kamu perlu masuk lagi dengan nomor HP dan kata sandi."
+        confirmLabel="Keluar"
         confirmVariant="danger"
         onConfirm={() => { setConfirmLogout(false); onLogout(); }}
         onCancel={() => setConfirmLogout(false)}
+      />
+      <ConfirmDialog
+        visible={confirmExit}
+        title="Keluar dari aplikasi?"
+        message={biometricsEnabled
+          ? 'Kamu bisa masuk lagi dengan biometrik nanti.'
+          : 'Sesi kamu akan ditutup. Masuk dengan biometrik belum diatur.'}
+        confirmLabel="Keluar"
+        onConfirm={() => { setConfirmExit(false); onExit(); }}
+        onCancel={() => setConfirmExit(false)}
       />
     </View>
   );

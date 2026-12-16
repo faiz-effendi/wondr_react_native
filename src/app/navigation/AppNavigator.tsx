@@ -16,9 +16,9 @@ import { CardSettingsScreen } from '@/features/card';
 import type { CardIntent, CardStatus } from '@/shared/types';
 import type { ScreenName } from './screens';
 
-// signIn handles its own Android back (it also covers the biometrics step).
+// signIn handles its own Android back (it also covers the biometrics step), and Home asks to log out (HomeScreen).
 const backHandledScreens: ScreenName[] = [
-  screens.home, screens.accountDetail, screens.portfolio, screens.promoDetail, screens.support,
+  screens.accountDetail, screens.portfolio, screens.promoDetail, screens.support,
   screens.callReason, screens.callWaiting, screens.call, screens.cardSettings,
 ];
 // Screens drawn over the dashboard, which stays mounted underneath so its scroll positions survive.
@@ -28,6 +28,8 @@ const styles = StyleSheet.create({
   overlay: { ...StyleSheet.absoluteFill, backgroundColor: colors.white },
 });
 type CallOrigin = 'customer' | 'guest';
+/** Where the sign-in form returns to with its back button. */
+type SignInOrigin = 'login' | 'support';
 
 export default function AppNavigator() {
   const [screen, setScreen] = useState<ScreenName>(screens.splash);
@@ -38,6 +40,7 @@ export default function AppNavigator() {
   const [promoId, setPromoId] = useState('');
   const [auth] = useState(() => new CustomerAuth());
   const loggingOut = useRef(false);
+  const [signInOrigin, setSignInOrigin] = useState<SignInOrigin>('login');
   const authState = useSyncExternalStore(auth.subscribe, auth.getSnapshot);
   const [fontsLoaded, fontError] = useFonts(fontAssets);
   const { state: callState, startGuestCall, startCustomerCall, cancel, hangUp, reset } = useCall();
@@ -89,6 +92,11 @@ export default function AppNavigator() {
     setScreen(screens.callWaiting);
   }
 
+  function openSignIn(origin: SignInOrigin) {
+    setSignInOrigin(origin);
+    setScreen(screens.signIn);
+  }
+
   function completeSignIn() {
     if (!auth.getSnapshot().signedIn) return;
     reset();
@@ -100,6 +108,21 @@ export default function AppNavigator() {
    * then clears the biometric marker and key and revokes the refresh token in the background (retried if offline).
    * Android back from Home is different: it only locks (see the back handler below).
    */
+  /**
+   * "Keluar" (after the "Keluar dari aplikasi?" confirmation from Android back on Home): the session closes in this tick
+   * but the biometric unlock stays, so signing in again can use the fingerprint. CustomerAuth.lock revokes the refresh
+   * token only when biometrics are off. Log out (below) is the full clean-up.
+   */
+  function exitApp() {
+    reset();
+    setCardIntent(null);
+    setCardStatus('active');
+    setAccountId('');
+    setPromoId('');
+    setScreen(screens.login);
+    auth.lock();
+  }
+
   function logOut() {
     if (loggingOut.current) return;
     loggingOut.current = true;
@@ -148,7 +171,6 @@ export default function AppNavigator() {
       } else if (homeOverlays.includes(screen)) {
         setScreen(screens.home);
       } else {
-        if (screen === screens.home) auth.lock();
         setScreen(screens.login);
       }
       return true;
@@ -160,7 +182,7 @@ export default function AppNavigator() {
     <>
       <StatusBar style={screen === screens.splash ? 'light' : 'dark'} />
       {screen === screens.splash && <SplashScreen />}
-      {screen === screens.login && <LoginScreen onOpenSignIn={() => setScreen(screens.signIn)} onHelp={() => setScreen(screens.support)} />}
+      {screen === screens.login && <LoginScreen onOpenSignIn={() => openSignIn('login')} onHelp={() => setScreen(screens.support)} />}
       {screen === screens.signIn && (
         <SignInScreen
           canEnableBiometrics={authState.canEnableBiometrics}
@@ -169,7 +191,7 @@ export default function AppNavigator() {
           onBiometricSignIn={auth.signInWithBiometrics}
           onEnableBiometrics={auth.enableBiometrics}
           onDone={completeSignIn}
-          onBack={() => setScreen(screens.login)}
+          onBack={() => setScreen(signInOrigin === 'support' ? screens.support : screens.login)}
           onHelp={() => setScreen(screens.support)}
         />
       )}
@@ -180,6 +202,9 @@ export default function AppNavigator() {
             <HomeScreen
               onOpenCustomerCall={() => openCall('customer')}
               onLogout={logOut}
+              onExit={exitApp}
+              biometricsEnabled={authState.biometricsEnabled}
+              backEnabled={screen === screens.home}
               onOpenAccount={id => { setAccountId(id); setScreen(screens.accountDetail); }}
               onOpenPortfolio={() => setScreen(screens.portfolio)}
               onOpenPromo={id => { setPromoId(id); setScreen(screens.promoDetail); }}
@@ -196,6 +221,9 @@ export default function AppNavigator() {
       )}
       {screen === screens.support && (
         <SupportScreen
+          biometricsEnabled={authState.biometricsEnabled}
+          onBiometricSignIn={auth.signInWithBiometrics}
+          onSignInRequired={() => openSignIn('support')}
           onBack={() => setScreen(screens.login)}
           onOpenGuestCall={() => openCall('guest')}
           onOpenReportLookup={() => setScreen(screens.reportLookup)}

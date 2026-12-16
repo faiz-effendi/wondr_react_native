@@ -1,3 +1,5 @@
+import * as LocalAuthentication from "expo-local-authentication";
+import type { LocalAuthenticationError } from "expo-local-authentication";
 import * as SecureStore from "expo-secure-store";
 import { ApiError } from "@/lib/http/httpClient";
 import {
@@ -10,9 +12,21 @@ import type {
   CustomerSession,
 } from "../api/customerAuthApi";
 
-const BIOMETRIC_KEY = "wondr.customer.refresh";
+/**
+ * Refresh token for biometric sign-in. The fingerprint is a gate (expo-local-authentication) in front of this item, not
+ * a property of it: an item with requireAuthentication prompts on every read *and* write on Android, and the token must
+ * be rewritten after each rotation (the server revokes the old one), which meant two prompts per sign-in and prompts in
+ * the middle of a session. Still encrypted with the Android Keystore / iOS Keychain, readable by this app only.
+ */
+const SESSION_KEY = "wondr.customer.session";
+const sessionOptions: SecureStore.SecureStoreOptions = {
+  keychainService: "wondr.customer.session",
+  keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY,
+};
 const BIOMETRIC_MARKER = "wondr.customer.biometricEnabled";
-const biometricOptions: SecureStore.SecureStoreOptions = {
+/** Earlier versions kept the token here, bound to the fingerprint. Read once to migrate, then deleted. */
+const LEGACY_KEY = "wondr.customer.refresh";
+const legacyOptions: SecureStore.SecureStoreOptions = {
   keychainService: "wondr.customer.biometric",
   requireAuthentication: true,
   authenticationPrompt: "Verifikasi biometrik untuk masuk",
@@ -23,6 +37,28 @@ const REVOKE_RETRY_MS = [5_000, 15_000, 60_000, 120_000];
 
 const sessionExpired = () =>
   new ApiError(401, "CUSTOMER_SESSION_EXPIRED", "Customer sign-in required");
+
+/** The fingerprint check was cancelled or failed. Not an ApiError: the stored token stays and the user can retry. */
+export class BiometricVerificationError extends Error {
+  reason: LocalAuthenticationError;
+
+  constructor(reason: LocalAuthenticationError) {
+    super("Biometric verification failed");
+    this.name = "BiometricVerificationError";
+    this.reason = reason;
+  }
+}
+
+/** One system prompt: strong (class 3) biometrics only, no device PIN fallback, as the Keystore-bound key required. */
+async function verifyBiometric(promptMessage: string): Promise<void> {
+  const result = await LocalAuthentication.authenticateAsync({
+    promptMessage,
+    cancelLabel: "Batal",
+    disableDeviceFallback: true,
+    biometricsSecurityLevel: "strong",
+  });
+  if (!result.success) throw new BiometricVerificationError(result.error);
+}
 
 /** A failed revocation is retried unless the server can never accept the request (4xx other than 408/429). */
 function isPermanentFailure(err: unknown): boolean {
@@ -81,7 +117,8 @@ export class CustomerAuth {
     try {
       const canEnableBiometrics =
         (await SecureStore.isAvailableAsync()) &&
-        SecureStore.canUseBiometricAuthentication();
+        (await LocalAuthentication.getEnrolledLevelAsync()) >=
+          LocalAuthentication.SecurityLevel.BIOMETRIC_STRONG;
       const marker = canEnableBiometrics
         ? await SecureStore.getItemAsync(BIOMETRIC_MARKER)
         : null;
@@ -110,7 +147,17 @@ export class CustomerAuth {
   enableBiometrics = async (): Promise<void> => {
     const session = this.session;
     if (!session || !this.state.canEnableBiometrics) throw sessionExpired();
-    await this.configureBiometrics(session.refreshToken);
+    // The only prompt of the opt-in: storing the token itself no longer asks.
+    await verifyBiometric("Verifikasi biometrik untuk mengaktifkan");
+    // Store the live token: a rotation may have run while the prompt was open (the old token is then revoked).
+    await this.refreshInFlight?.catch(() => undefined);
+    const current = this.session;
+    if (!current) throw sessionExpired();
+    await this.configureBiometrics(current.refreshToken);
+    const latest = this.session;
+    if (latest && latest.refreshToken !== current.refreshToken) {
+      await this.configureBiometrics(latest.refreshToken);
+    }
   };
 
   signInWithBiometrics = async (): Promise<void> => {
@@ -129,10 +176,14 @@ export class CustomerAuth {
       throw sessionExpired();
     }
 
-    const token = await SecureStore.getItemAsync(
-      BIOMETRIC_KEY,
-      biometricOptions,
-    );
+    // Exactly one prompt: the fingerprint gate, or (once, when migrating) the legacy item's own prompt.
+    let token = await SecureStore.getItemAsync(SESSION_KEY, sessionOptions);
+    if (generation !== this.generation) throw sessionExpired();
+    if (token) {
+      await verifyBiometric("Verifikasi biometrik untuk masuk");
+    } else {
+      token = await SecureStore.getItemAsync(LEGACY_KEY, legacyOptions);
+    }
     if (generation !== this.generation) throw sessionExpired();
     if (!token) {
       await this.configureBiometrics(null);
@@ -185,8 +236,9 @@ export class CustomerAuth {
   };
 
   /**
-   * Android back from the dashboard: closes the session but keeps the biometric unlock. Without biometrics nothing on
-   * the device can use the refresh token again, so it is revoked on the server.
+   * "Keluar" (Android back from the dashboard): closes the session but keeps the biometric unlock, so the next sign-in
+   * can use the fingerprint. Without biometrics nothing on the device can use the refresh token again, so it is revoked
+   * on the server. Unlike signOut, the biometric marker and key stay.
    */
   lock = (): void => {
     const current = this.session;
@@ -327,9 +379,11 @@ export class CustomerAuth {
         return;
       }
       try {
-        await SecureStore.setItemAsync(BIOMETRIC_KEY, token, biometricOptions);
+        await SecureStore.setItemAsync(SESSION_KEY, token, sessionOptions);
         await SecureStore.setItemAsync(BIOMETRIC_MARKER, "1");
         this.vaultCleanupPending = false;
+        // Migration: the fingerprint-bound copy is never needed again (deleting it does not prompt).
+        await SecureStore.deleteItemAsync(LEGACY_KEY, legacyOptions).catch(() => undefined);
         if (generation === this.generation)
           this.update({ biometricsEnabled: true });
       } catch (err) {
@@ -343,11 +397,12 @@ export class CustomerAuth {
     return update;
   }
 
-  /** Deletes the marker and the key independently, so one failure never keeps the other. */
+  /** Deletes the marker and both token items independently, so one failure never keeps the others. */
   private async clearBiometricVault(): Promise<void> {
     const results = await Promise.allSettled([
       SecureStore.deleteItemAsync(BIOMETRIC_MARKER),
-      SecureStore.deleteItemAsync(BIOMETRIC_KEY, biometricOptions),
+      SecureStore.deleteItemAsync(SESSION_KEY, sessionOptions),
+      SecureStore.deleteItemAsync(LEGACY_KEY, legacyOptions),
     ]);
     const failure = results.find(
       (result): result is PromiseRejectedResult => result.status === "rejected",
@@ -360,7 +415,10 @@ export class CustomerAuth {
   private removeOrphanKey(): Promise<void> {
     const task = this.vaultUpdate.then(async () => {
       if ((await SecureStore.getItemAsync(BIOMETRIC_MARKER)) === "1") return;
-      await SecureStore.deleteItemAsync(BIOMETRIC_KEY, biometricOptions);
+      await Promise.all([
+        SecureStore.deleteItemAsync(SESSION_KEY, sessionOptions),
+        SecureStore.deleteItemAsync(LEGACY_KEY, legacyOptions),
+      ]);
       this.vaultCleanupPending = false;
     });
     this.vaultUpdate = task.catch(() => undefined);

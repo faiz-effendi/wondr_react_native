@@ -36,7 +36,11 @@
         "@config-plugins/react-native-webrtc",
         { "microphonePermission": "Izinkan wondr mengakses mikrofon untuk menelepon Customer Service." }
       ],
-      "expo-secure-store"
+      "expo-secure-store",
+      [
+        "expo-local-authentication",
+        { "faceIDPermission": "Izinkan wondr memakai Face ID untuk masuk." }
+      ]
     ]
   }
 }
