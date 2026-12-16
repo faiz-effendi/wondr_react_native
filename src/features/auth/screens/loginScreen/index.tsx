@@ -10,7 +10,6 @@ import ShortcutGrid from '@/shared/components/ShortcutGrid';
 import WondrIcon from '@/shared/components/WondrIcon';
 import { colors } from '@/shared/theme/colors';
 import { images } from '@/shared/theme/images';
-import useBiometricAuth from '@/shared/hooks/useBiometricAuth';
 import useScreenStyles from '@/shared/hooks/useScreenStyles';
 import { globalStyles } from '@/shared/theme/globalStyles';
 import { createStyles } from './styles';
@@ -51,35 +50,31 @@ function Promo({ unit, styles }: PromoProps) {
 }
 
 interface LoginScreenProps {
-  onLogin: () => void;
+  /** Opens the sign-in form (SignInScreen). */
+  onOpenSignIn: () => void;
   onHelp: () => void;
 }
 
-export default function LoginScreen({ onLogin, onHelp }: LoginScreenProps) {
+/** Welcome page (FigCraft 02): promo banner, shortcuts and the Login button. The form lives on SignInScreen. */
+export default function LoginScreen({ onOpenSignIn, onHelp }: LoginScreenProps) {
   const { unit, styles } = useScreenStyles(createStyles);
   const insets = useSafeAreaInsets();
-  const { authenticate, authenticating, error } = useBiometricAuth();
-
-  async function handleLogin() {
-    if (authenticating) return;
-    const ok = await authenticate({ promptMessage: 'Verifikasi sidik jari untuk login' });
-    if (ok) onLogin();
-  }
 
   return (
     <View style={globalStyles.screen}>
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scroll}>
-        <View style={[styles.content, { minHeight: 720 * unit + insets.bottom }]}>
+        <View style={[styles.content, { paddingBottom: insets.bottom + 24 * unit }]}>
           <Image source={images.loginBottom} resizeMode="stretch" style={styles.bottomArtwork} />
           <Promo unit={unit} styles={styles} />
           <View style={styles.dots}><CarouselDots count={5} unit={unit} /></View>
-          <Button label="Bantuan" onPress={onHelp} style={styles.help}><WondrIcon name="headset" size={23 * unit} /></Button>
+          <Button label="Bantuan" onPress={onHelp} style={styles.help}>
+            <WondrIcon name="headset" size={23 * unit} />
+          </Button>
           <View style={styles.brand}><Brand width={176 * unit} /></View>
           <View style={styles.shortcuts}><ShortcutGrid items={shortcuts} /></View>
-          {!!error && <Text accessibilityRole="alert" style={styles.error}>{error}</Text>}
-          <Button label="Login" onPress={authenticating ? undefined : handleLogin} style={styles.login}>
+          <Button label="Login" onPress={onOpenSignIn} style={styles.login}>
             <WondrIcon name="fingerprint" size={21 * unit} />
-            <Text style={styles.loginText}>{authenticating ? 'Memverifikasi…' : 'Login'}</Text>
+            <Text style={styles.loginLabel}>Login</Text>
           </Button>
           <Text style={styles.version}>1.6.2</Text>
         </View>

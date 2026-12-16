@@ -6,7 +6,7 @@ const mono = Platform.select({ ios: 'Courier', default: 'monospace' });
 
 export const createStyles = (u: number) => StyleSheet.create({
   scroll: { flexGrow: 1 },
-  content: { flexGrow: 1, width: '100%', position: 'relative', backgroundColor: colors.white },
+  content: { flexGrow: 1, width: '100%', position: 'relative', backgroundColor: colors.white, paddingTop: 364 * u },
   banner: { position: 'absolute', top: 0, left: 0, right: 0, height: 257.3 * u },
   artwork: { width: '100%', height: '100%', position: 'absolute' },
   bottomArtwork: { width: '100%', height: 112.7 * u, position: 'absolute', bottom: 0 },
@@ -42,21 +42,17 @@ export const createStyles = (u: number) => StyleSheet.create({
     position: 'absolute', top: 277 * u, right: 14 * u, width: 48 * u, height: 48 * u,
     borderRadius: 24 * u, backgroundColor: '#EFEFEF', alignItems: 'center', justifyContent: 'center',
   },
-  brand: { position: 'absolute', top: '46.67%', alignSelf: 'center' },
-  shortcuts: { position: 'absolute', top: '64.65%', left: 28 * u, right: 28 * u },
+  // FigCraft 02 Login (360 × 780): logo y 364, shortcuts y 504, Login y 639, version y 710.
+  brand: { alignSelf: 'center' },
+  shortcuts: { marginHorizontal: 24 * u, marginTop: 84 * u },
   login: {
-    position: 'absolute', top: '81.96%', left: 20 * u, right: 20 * u,
-    minHeight: 48 * u, gap: 6 * u, borderRadius: 28 * u, backgroundColor: colors.turquoise,
-    alignItems: 'center', justifyContent: 'center', flexDirection: 'row',
+    marginHorizontal: 20 * u, marginTop: 59 * u, height: 48 * u, borderRadius: 28 * u, backgroundColor: colors.turquoise,
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 * u,
   },
-  error: {
-    position: 'absolute', top: '77.6%', left: 20 * u, right: 20 * u, textAlign: 'center',
-    fontFamily: font.regular, fontSize: 12 * u, lineHeight: 18 * u, color: colors.dangerText,
-  },
-  loginText: { color: colors.ink, fontFamily: font.demi, fontSize: 14 * u },
+  loginLabel: { color: colors.ink, fontFamily: font.demi, fontSize: 14 * u, lineHeight: 18 * u },
   version: {
-    position: 'absolute', top: '91.0%', left: 0, right: 0, textAlign: 'center',
-    color: colors.muted, fontFamily: font.regular, fontSize: 14 * u,
+    marginTop: 23 * u, textAlign: 'center',
+    color: colors.muted, fontFamily: font.regular, fontSize: 14 * u, lineHeight: 18 * u,
   },
 });
 

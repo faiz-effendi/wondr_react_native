@@ -1,17 +1,20 @@
 import type { Shortcut } from '@/shared/types';
 import type { Styles } from './styles';
-import { Image, ScrollView, Text, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { BackHandler, Image, Platform, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Button from '@/shared/components/Button';
 import Brand from '@/shared/components/Brand';
-import CarouselDots from '@/shared/components/CarouselDots';
-import PartnerMarks from '@/shared/components/PartnerMarks';
+import ConfirmDialog from '@/shared/components/ConfirmDialog';
+import HorizontalCarousel from '@/shared/components/HorizontalCarousel';
 import ShortcutGrid from '@/shared/components/ShortcutGrid';
 import WondrIcon from '@/shared/components/WondrIcon';
 import { colors } from '@/shared/theme/colors';
 import { images } from '@/shared/theme/images';
 import useScreenStyles from '@/shared/hooks/useScreenStyles';
 import { globalStyles } from '@/shared/theme/globalStyles';
+import PromoCard, { PROMO_WIDTH } from '../../components/PromoCard';
+import { accounts, promos } from '../../data';
 import { createStyles } from './styles';
 
 const shortcuts: Shortcut[] = [
@@ -27,20 +30,37 @@ const shortcuts: Shortcut[] = [
 
 const dimensions = ['Insights', 'Transactions', 'Growth'];
 
-interface DashboardHeaderProps { top: number; unit: number; styles: Styles }
+interface HeaderActions {
+  onOpenCustomerCall: () => void;
+  onLogout: () => void;
+}
 
-function DashboardHeader({ top, unit, styles }: DashboardHeaderProps) {
+interface HomeScreenProps extends HeaderActions {
+  /** "Keluar" from Android back: ends the session but keeps biometric sign-in (AppNavigator.exitApp). */
+  onExit: () => void;
+  /** Biometric sign-in is set up, so the exit dialog can promise a fingerprint sign-in next time. */
+  biometricsEnabled: boolean;
+  /** Home is the visible screen (not under a detail overlay): Android back then asks to leave the app. */
+  backEnabled: boolean;
+  onOpenAccount: (accountId: string) => void;
+  onOpenPortfolio: () => void;
+  onOpenPromo: (promoId: string) => void;
+}
+
+interface DashboardHeaderProps extends HeaderActions { top: number; unit: number; styles: Styles }
+
+function DashboardHeader({ top, unit, styles, onOpenCustomerCall, onLogout }: DashboardHeaderProps) {
   return (
     <View style={[styles.header, { paddingTop: top }]}>
       <View style={styles.headerRow}>
         <Brand width={87 * unit} />
         <View style={styles.headerActions}>
           <Button label="Points" style={[styles.pill, styles.points]}>
-            <Image source={images.pointsOutline} resizeMode="stretch" style={styles.cardArt} />
+            <Image source={images.pointsOutline} resizeMode="stretch" style={[styles.cardArt, styles.pointsArt]} />
             <WondrIcon name="star-circle-outline" size={15 * unit} />
             <Text style={styles.pointsText}>Points</Text>
           </Button>
-          <Button label="Log out" style={[styles.pill, styles.logout]}>
+          <Button label="Log out" onPress={onLogout} style={[styles.pill, styles.logout]}>
             <WondrIcon name="exit-to-app" size={16 * unit} />
           </Button>
         </View>
@@ -48,7 +68,7 @@ function DashboardHeader({ top, unit, styles }: DashboardHeaderProps) {
       <View style={styles.profileRow}>
         <Button label="Profile" style={styles.profile}>
           <WondrIcon name="account-circle-outline" size={23 * unit} />
-          <Text style={styles.heading}>Hi, Raka!</Text>
+          <Text style={styles.heading}>Hai!</Text>
         </Button>
         <View style={styles.profileActions}>
           <Button label="Notifications" style={styles.profileAction}>
@@ -61,6 +81,10 @@ function DashboardHeader({ top, unit, styles }: DashboardHeaderProps) {
           <Button label="Receipt" style={styles.profileAction}>
             <WondrIcon name="receipt-text-outline" size={22 * unit} />
             <Text style={styles.caption}>Receipt</Text>
+          </Button>
+          <Button label="Telepon CS" onPress={onOpenCustomerCall} style={styles.profileAction}>
+            <WondrIcon name="phone-outline" size={22 * unit} />
+            <Text style={styles.caption}>Telepon CS</Text>
           </Button>
         </View>
       </View>
@@ -95,56 +119,60 @@ function SectionHeading({ title, action, styles }: SectionHeadingProps) {
 
 interface UnitStylesProps { unit: number; styles: Styles }
 
-function AccountSection({ unit, styles }: UnitStylesProps) {
+interface AccountSectionProps extends UnitStylesProps {
+  onOpenAccount: (accountId: string) => void;
+  onOpenPortfolio: () => void;
+}
+
+function AccountSection({ unit, styles, onOpenAccount, onOpenPortfolio }: AccountSectionProps) {
   return (
     <View style={styles.accounts}>
       <SectionHeading title="Your transaction accounts" action="See All" styles={styles} />
       <View style={styles.cards}>
-        <Button label="See Portfolio" style={styles.portfolio}>
-          <Image source={images.portfolioCurve} resizeMode="stretch" style={styles.cardArt} />
-          <View style={styles.portfolioIcon}><WondrIcon name="chart-pie-outline" size={21 * unit} /></View>
-          <Text style={styles.portfolioText}>{'See\nPortfolio'}</Text>
-        </Button>
-        <View style={styles.account}>
-          <Image source={images.accountCurve} resizeMode="stretch" style={styles.cardArt} />
-          <View style={styles.primary}><Text style={styles.primaryText}>Primary</Text></View>
-          <Text style={styles.accountName}>TAPLUS PEGAWAI BNI</Text>
-          <Text style={styles.accountNumber}>0000000042</Text>
-          <Text style={styles.balanceCaption}>Available balance</Text>
-          <View style={styles.balanceRow}>
-            <Text style={styles.balance} accessibilityLabel="Balance hidden">Rp********</Text>
-            <Button label="Show balance" style={styles.eye}><WondrIcon name="eye-outline" size={15 * unit} /></Button>
-          </View>
-        </View>
-        <View style={styles.accountPeek} />
+        <HorizontalCarousel itemWidths={[66 * unit, ...accounts.map(() => 250 * unit)]} gap={4 * unit} padding={24 * unit} unit={unit} dotsGap={12 * unit}>
+          <Button label="See Portfolio" onPress={onOpenPortfolio} style={styles.portfolio}>
+            <Image source={images.portfolioCurve} resizeMode="stretch" style={[styles.cardArt, styles.portfolioArt]} />
+            <View style={styles.portfolioIcon}><WondrIcon name="chart-pie-outline" size={21 * unit} /></View>
+            <Text style={styles.portfolioText}>{'See\nPortfolio'}</Text>
+          </Button>
+          {accounts.map(account => {
+            const ink = account.lightText ? styles.lightText : null;
+            return (
+              <Button key={account.id} label={`${account.name}, ${account.number}`} onPress={() => onOpenAccount(account.id)}
+                style={[styles.account, { backgroundColor: account.color }]}>
+                <Image source={images.accountCurve} resizeMode="stretch" style={[styles.cardArt, styles.accountArt]} />
+                {account.primary ? <View style={styles.primary}><Text style={styles.primaryText}>Primary</Text></View> : null}
+                <Text style={[styles.accountName, ink]}>{account.name}</Text>
+                <Text style={[styles.accountNumber, ink]}>{account.number}</Text>
+                <Text style={[styles.balanceCaption, ink]}>Available balance</Text>
+                <View style={styles.balanceRow}>
+                  <Text style={[styles.balance, ink]} accessibilityLabel="Balance hidden">Rp********</Text>
+                  <Button label="Show balance" style={styles.eye}>
+                    <WondrIcon name="eye-outline" size={15 * unit} color={account.lightText ? colors.white : colors.ink} />
+                  </Button>
+                </View>
+              </Button>
+            );
+          })}
+        </HorizontalCarousel>
       </View>
-      <View style={styles.accountDots}><CarouselDots count={4} unit={unit} /></View>
     </View>
   );
 }
 
-interface UnitStylesProps { unit: number; styles: Styles }
+interface PromoSectionProps extends UnitStylesProps {
+  onOpenPromo: (promoId: string) => void;
+}
 
-function PromoSection({ unit, styles }: UnitStylesProps) {
+function PromoSection({ unit, styles, onOpenPromo }: PromoSectionProps) {
   return (
     <View style={styles.promoSection}>
       <SectionHeading title="Promos for you" action="See All" styles={styles} />
       <View style={styles.promoRow}>
-        <Button label="Beli ST017, Cashback s.d Rp15 Juta" style={styles.promo}>
-          <Image source={images.city} resizeMode="stretch" style={styles.promoArt} />
-          <View style={styles.promoPartners}><PartnerMarks unit={unit * 0.92} /></View>
-          <View style={styles.promoCopy}>
-            <View style={styles.promoDate}><Text style={styles.primaryText}>6 Nov - 2 Des</Text></View>
-            <Text style={styles.promoTitle}>{'Beli ST017,\nCashback s.d\nRp15 Juta'}</Text>
-            <Text style={styles.caption}>ST017</Text>
-          </View>
-          <Text style={styles.promoLegal}>
-            {'BNI berizin dan diawasi oleh Otoritas Jasa Keuangan & Bank Indonesia |\nBNI merupakan peserta penjaminan LPS | bni.co.id | BNI Call 1500046'}
-          </Text>
-        </Button>
-        <View style={styles.promoPeek}><View style={styles.promoPeekChip} /></View>
+        <HorizontalCarousel itemWidths={promos.map(() => PROMO_WIDTH * unit)} gap={12 * unit} padding={24 * unit} unit={unit} dotsGap={16 * unit} smallDots>
+          {promos.map(promo => <PromoCard key={promo.id} promo={promo} onPress={() => onOpenPromo(promo.id)} />)}
+        </HorizontalCarousel>
       </View>
-      <View style={styles.promoDots}><CarouselDots count={5} unit={unit} small /></View>
     </View>
   );
 }
@@ -176,9 +204,24 @@ function TopUps({ unit, styles }: UnitStylesProps) {
   );
 }
 
-export default function HomeScreen() {
+export default function HomeScreen({
+  onOpenCustomerCall, onLogout, onExit, biometricsEnabled, backEnabled, onOpenAccount, onOpenPortfolio, onOpenPromo,
+}: HomeScreenProps) {
   const { unit, styles } = useScreenStyles(createStyles);
   const insets = useSafeAreaInsets();
+  // Log out asks first (FigCraft 03h). Android back while it is open only closes it (Modal onRequestClose).
+  const [confirmLogout, setConfirmLogout] = useState(false);
+  // Android back asks "Keluar dari aplikasi?": leaving keeps biometric sign-in, unlike the Log out button above.
+  const [confirmExit, setConfirmExit] = useState(false);
+
+  useEffect(() => {
+    if (Platform.OS !== 'android' || !backEnabled) return undefined;
+    const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
+      setConfirmExit(true);
+      return true;
+    });
+    return () => subscription.remove();
+  }, [backEnabled]);
   const qrButtonHeight = 48 * unit;
   const qrButtonBottom = 24 * unit + insets.bottom;
 
@@ -189,18 +232,38 @@ export default function HomeScreen() {
         style={styles.scroll}
         contentContainerStyle={{ paddingBottom: 26 * unit + qrButtonHeight + qrButtonBottom }}
       >
-        <DashboardHeader styles={styles} unit={unit} top={Math.max(58 * unit, insets.top + 25 * unit)} />
-        <AccountSection styles={styles} unit={unit} />
+        <DashboardHeader styles={styles} unit={unit} top={Math.max(58 * unit, insets.top + 25 * unit)}
+          onOpenCustomerCall={onOpenCustomerCall} onLogout={() => setConfirmLogout(true)} />
+        <AccountSection styles={styles} unit={unit} onOpenAccount={onOpenAccount} onOpenPortfolio={onOpenPortfolio} />
         <View style={styles.picks}>
           <SectionHeading title="Your top picks" action="Edit" styles={styles} />
           <View style={styles.picksGrid}><ShortcutGrid items={shortcuts} /></View>
         </View>
-        <PromoSection styles={styles} unit={unit} />
+        <PromoSection styles={styles} unit={unit} onOpenPromo={onOpenPromo} />
         <TopUps styles={styles} unit={unit} />
       </ScrollView>
       <Button label="QRIS" style={[styles.qrButton, { height: qrButtonHeight, bottom: qrButtonBottom }]}>
         <WondrIcon name="qris" size={33 * unit} color={colors.white} />
       </Button>
+      <ConfirmDialog
+        visible={confirmLogout}
+        title="Keluar dari akun?"
+        message="Kamu perlu masuk lagi dengan nomor HP dan kata sandi."
+        confirmLabel="Keluar"
+        confirmVariant="danger"
+        onConfirm={() => { setConfirmLogout(false); onLogout(); }}
+        onCancel={() => setConfirmLogout(false)}
+      />
+      <ConfirmDialog
+        visible={confirmExit}
+        title="Keluar dari aplikasi?"
+        message={biometricsEnabled
+          ? 'Kamu bisa masuk lagi dengan biometrik nanti.'
+          : 'Sesi kamu akan ditutup. Masuk dengan biometrik belum diatur.'}
+        confirmLabel="Keluar"
+        onConfirm={() => { setConfirmExit(false); onExit(); }}
+        onCancel={() => setConfirmExit(false)}
+      />
     </View>
   );
 }

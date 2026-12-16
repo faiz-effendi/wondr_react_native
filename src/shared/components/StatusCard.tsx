@@ -3,6 +3,7 @@ import WondrIcon from '@/shared/components/WondrIcon';
 import useScreenStyles from '@/shared/hooks/useScreenStyles';
 import { colors } from '@/shared/theme/colors';
 import { font } from '@/shared/theme/fonts';
+import type { MciGlyphName } from '@/shared/types';
 
 const createStyles = (u: number) => StyleSheet.create({
   card: {
@@ -22,10 +23,12 @@ const createStyles = (u: number) => StyleSheet.create({
 interface StatusCardProps {
   label: string;
   value: string;
+  /** Badge glyph; the call screens keep the headset. */
+  icon?: MciGlyphName;
 }
 
-/** Turquoise hero card with a headset badge (wondr "Total balance" card style). */
-export default function StatusCard({ label, value }: StatusCardProps) {
+/** Turquoise hero card with a round badge (wondr "Total balance" card style). */
+export default function StatusCard({ label, value, icon = 'headset' }: StatusCardProps) {
   const { unit, styles } = useScreenStyles(createStyles);
 
   return (
@@ -33,7 +36,7 @@ export default function StatusCard({ label, value }: StatusCardProps) {
       <View style={styles.decor} />
       <View style={styles.shadow} />
       <View style={styles.badge}>
-        <WondrIcon name="headset" size={32 * unit} />
+        <WondrIcon name={icon} size={32 * unit} />
       </View>
       <Text style={styles.label} numberOfLines={1}>{label}</Text>
       <Text style={styles.value}>{value}</Text>

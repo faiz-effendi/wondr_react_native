@@ -17,6 +17,7 @@ export function CallProvider({ children }: CallProviderProps) {
 export interface UseCallResult {
   state: CallState;
   startGuestCall: CallController['startGuestCall'];
+  startCustomerCall: CallController['startCustomerCall'];
   cancel: CallController['cancel'];
   hangUp: CallController['hangUp'];
   setMuted: CallController['setMuted'];
@@ -33,6 +34,7 @@ export function useCall(): UseCallResult {
   return useMemo(() => ({
     state,
     startGuestCall: controller.startGuestCall,
+    startCustomerCall: controller.startCustomerCall,
     cancel: controller.cancel,
     hangUp: controller.hangUp,
     setMuted: controller.setMuted,

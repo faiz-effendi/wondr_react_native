@@ -3,7 +3,7 @@ import WondrIcon from '@/shared/components/WondrIcon';
 import useScreenStyles from '@/shared/hooks/useScreenStyles';
 import { colors } from '@/shared/theme/colors';
 import { font } from '@/shared/theme/fonts';
-import type { MciGlyphName } from '@/shared/types';
+import type { IconName } from '@/shared/types';
 
 const createStyles = (u: number) => StyleSheet.create({
   tile: { width: 96 * u, alignItems: 'center', gap: 10 * u },
@@ -18,16 +18,18 @@ const createStyles = (u: number) => StyleSheet.create({
 });
 
 interface ActionTileProps {
-  icon: MciGlyphName;
+  icon: IconName;
   label: string;
   accessibilityLabel: string;
   active: boolean;
   disabled?: boolean;
+  /** Overrides the default 96 (scaled) tile width. */
+  width?: number;
   onPress: () => void;
 }
 
 /** Outlined square action with a label underneath (wondr "Top Up / History" tiles); turquoise when on. */
-export default function ActionTile({ icon, label, accessibilityLabel, active, disabled = false, onPress }: ActionTileProps) {
+export default function ActionTile({ icon, label, accessibilityLabel, active, disabled = false, width, onPress }: ActionTileProps) {
   const { unit, styles } = useScreenStyles(createStyles);
 
   return (
@@ -37,7 +39,7 @@ export default function ActionTile({ icon, label, accessibilityLabel, active, di
       accessibilityState={{ selected: active, disabled }}
       disabled={disabled}
       onPress={onPress}
-      style={({ pressed }) => [styles.tile, disabled && styles.disabled, pressed && styles.pressed]}
+      style={({ pressed }) => [styles.tile, width !== undefined && { width }, disabled && styles.disabled, pressed && styles.pressed]}
     >
       <View style={[styles.box, active && styles.active]}>
         <WondrIcon name={icon} size={28 * unit} color={active ? colors.ink : colors.tealIcon} />
