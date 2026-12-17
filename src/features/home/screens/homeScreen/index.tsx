@@ -16,7 +16,7 @@ import { globalStyles } from '@/shared/theme/globalStyles';
 import PromoCard, { PROMO_WIDTH } from '../../components/PromoCard';
 import { accounts, promos } from '../../data';
 import { createStyles } from './styles';
-
+  
 const shortcuts: Shortcut[] = [
   { label: 'Transfer', icon: 'send-outline', color: colors.turquoise },
   { label: 'TapCash', icon: 'tapcash', color: colors.orange },
