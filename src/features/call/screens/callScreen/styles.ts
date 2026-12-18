@@ -4,7 +4,7 @@ import { font } from "@/shared/theme/fonts";
 
 export const createStyles = (u: number) =>
   StyleSheet.create({
-    // FigCraft R06: status card at y 194 (header ends at y 88), "Info panggilan" at y 320, controls + button docked at the bottom.
+    // FigCraft R05: status card at y 194 (header ends at y 88), "Info panggilan" at y 320, controls + button docked at the bottom.
     content: {
       flexGrow: 1,
       paddingHorizontal: 24 * u,
@@ -33,7 +33,7 @@ export const createStyles = (u: number) =>
       backgroundColor: colors.white,
     },
     controls: { flexDirection: "row", justifyContent: "center", gap: 40 * u },
-    // FigCraft R08
+    // FigCraft R07
     endedContent: {
       flexGrow: 1,
       alignItems: "center",

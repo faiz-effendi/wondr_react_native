@@ -27,7 +27,8 @@ export interface CallState {
   endedByMe: boolean;                 // this device's hang-up succeeded (CallerCall has no endedBy)
   answeredLocalAt: number | null;     // Date.now() when status first became ONGOING (timer base; avoids device clock skew)
   endedLocalAt: number | null;
-  consentPrompt: ConsentPromptEvent | null;
+  consentPrompt: ConsentPromptEvent | null;   // shown in the in-call fallback dialog
+  preConsent: ConsentDecision | null;         // answer given before queueing (R03), sent when the server asks
   cardBlocked: CardBlockedEvent | null;
   ticket: TicketCreatedEvent | null;
   errorMessage: string | null;        // Indonesian, already user-safe

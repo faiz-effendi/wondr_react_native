@@ -42,6 +42,7 @@ const initialState: CallState = {
   answeredLocalAt: null,
   endedLocalAt: null,
   consentPrompt: null,
+  preConsent: null,
   cardBlocked: null,
   ticket: null,
   errorMessage: null,
@@ -79,6 +80,8 @@ export class CallController {
   private authRetryUsed = false;
   /** The call socket dropped while the call was active; the next connect is a rejoin. */
   private signalingLost = false;
+  /** A `consent` request is pending; a re-sent prompt must not send the answer twice. */
+  private consentInFlight = false;
 
   private renewTimer: ReturnType<typeof setTimeout> | null = null;
   private pollTimer: ReturnType<typeof setInterval> | null = null;
@@ -103,17 +106,18 @@ export class CallController {
 
   // ---- public actions ------------------------------------------------------
 
-  startGuestCall = (reason: CallReason): Promise<void> => this.start(reason);
+  startGuestCall = (reason: CallReason, consent: ConsentDecision): Promise<void> => this.start(reason, consent);
 
-  startCustomerCall = (reason: CallReason, getToken: GetCustomerToken): Promise<void> => this.start(reason, getToken);
+  startCustomerCall = (reason: CallReason, getToken: GetCustomerToken, consent: ConsentDecision): Promise<void> =>
+    this.start(reason, consent, getToken);
 
-  private async start(callReason: CallReason, getCustomerToken?: GetCustomerToken): Promise<void> {
+  private async start(callReason: CallReason, consent: ConsentDecision, getCustomerToken?: GetCustomerToken): Promise<void> {
     if (this.starting || this.state.phase === 'starting' || this.state.phase === 'active') return;
     this.starting = true;
     this.releaseEverything(false);
     const gen = this.generation;
     this.cancelRequested = false;
-    this.state = { ...initialState, phase: 'starting', reason: callReason };
+    this.state = { ...initialState, phase: 'starting', reason: callReason, preConsent: consent };
     this.setState({});
 
     try {
@@ -230,21 +234,12 @@ export class CallController {
     this.setState({ speakerOn });
   };
 
+  /** Answer from the in-call fallback dialog. Consent never blocks the call, so a failed send is not shown. */
   answerConsent = async (decision: ConsentDecision): Promise<void> => {
-    const { consentPrompt, call } = this.state;
-    if (!consentPrompt || !call) return;
+    const { consentPrompt } = this.state;
+    if (!consentPrompt) return;
     this.setState({ consentPrompt: null });
-    try {
-      await this.signaling.request('consent', {
-        callUuid: call.uuid,
-        decision,
-        textVersion: consentPrompt.textVersion,
-        nonce: consentPrompt.nonce,
-        deviceInfo: `${Platform.OS} ${String(Platform.Version)}`,
-      });
-    } catch {
-      // Consent never blocks the call.
-    }
+    await this.submitConsent(consentPrompt, decision);
   };
 
   reset = (): void => {
@@ -301,7 +296,7 @@ export class CallController {
     this.socketUnsubscribers = [
       s.on<CallerCall>('call_state', call => this.applyCall(call)),
       s.on<QueuePositionEvent>('queue_position', ({ position }) => this.setState({ queuePosition: position })),
-      s.on<ConsentPromptEvent>('consent_prompt', prompt => this.setState({ consentPrompt: prompt })),
+      s.on<ConsentPromptEvent>('consent_prompt', prompt => this.handleConsentPrompt(prompt)),
       s.on('consent_recorded', () => this.setState({ consentPrompt: null })),
       s.on<PeerConnectionEvent>('peer_connection', event => this.handlePeerConnection(event)),
       s.on<CardBlockedEvent>('card_blocked', event => this.setState({ cardBlocked: event })),
@@ -312,6 +307,46 @@ export class CallController {
       s.onConnectionChange((connected, reason) => this.handleConnectionChange(connected, reason)),
       s.onConnectError((code, retryAfterSec) => void this.handleConnectError(code, retryAfterSec)),
     ];
+  }
+
+  /**
+   * The server asks once the call is ONGOING, and again after a rejoin while unanswered. The pre-queue answer (R03) is
+   * sent without a dialog, whatever text version the server sends (product decision: the R03 copy stays as designed).
+   * The server therefore records the answer against its own text version, not the R03 copy. The in-call dialog only
+   * asks when there is no pre-queue answer (a call resumed after an app restart) or sending fails.
+   */
+  private handleConsentPrompt(prompt: ConsentPromptEvent): void {
+    const { preConsent } = this.state;
+    if (!preConsent) {
+      this.setState({ consentPrompt: prompt });
+      return;
+    }
+    if (this.consentInFlight) return;
+    const gen = this.generation;
+    void this.submitConsent(prompt, preConsent).then(sent => {
+      if (!sent && gen === this.generation && this.state.phase === 'active') this.setState({ consentPrompt: prompt });
+    });
+  }
+
+  /** The only place that sends `consent`. Resolves false if it was not recorded. */
+  private async submitConsent(prompt: ConsentPromptEvent, decision: ConsentDecision): Promise<boolean> {
+    const { call } = this.state;
+    if (!call) return false;
+    this.consentInFlight = true;
+    try {
+      await this.signaling.request('consent', {
+        callUuid: call.uuid,
+        decision,
+        textVersion: prompt.textVersion,
+        nonce: prompt.nonce,
+        deviceInfo: `${Platform.OS} ${String(Platform.Version)}`,
+      });
+      return true;
+    } catch {
+      return false;
+    } finally {
+      this.consentInFlight = false;
+    }
   }
 
   /**
