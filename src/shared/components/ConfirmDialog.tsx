@@ -6,7 +6,7 @@ import useScreenStyles from "../hooks/useScreenStyles";
 import { colors } from "../theme/colors";
 import { font } from "../theme/fonts";
 
-// Same card as the recording-consent dialog (FigCraft R05), used here for 03h "Konfirmasi log out".
+// Same card as the recording-consent dialog (FigCraft R03), used here for 03h "Konfirmasi log out".
 const createStyles = (u: number) =>
   StyleSheet.create({
     scrim: {

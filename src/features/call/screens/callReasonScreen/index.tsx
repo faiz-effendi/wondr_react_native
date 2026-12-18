@@ -10,22 +10,28 @@ import { colors } from '@/shared/theme/colors';
 import { globalStyles } from '@/shared/theme/globalStyles';
 import type { CallReason } from '../../api/types';
 import { callReasonOptions } from '../../callReasons';
+import ConsentDialog from '../../components/ConsentDialog';
+import { PRE_CALL_CONSENT } from '../../consentText';
+import type { ConsentDecision } from '../../types';
 import ReasonOption from '../../components/ReasonOption';
 import { createStyles } from './styles';
 
 interface CallReasonScreenProps {
   onBack: () => void;
   backLabel: string;
-  onStart: (reason: CallReason) => void;
+  /** Called after the recording-consent dialog (R03); declining still places the call. */
+  onStart: (reason: CallReason, consent: ConsentDecision) => void;
 }
 
 export default function CallReasonScreen({ onBack, backLabel, onStart }: CallReasonScreenProps) {
   const { unit, styles } = useScreenStyles(createStyles);
   const insets = useSafeAreaInsets();
   const [reason, setReason] = useState<CallReason | null>(null);
+  const [askConsent, setAskConsent] = useState(false);
 
-  function handleStart() {
-    if (reason) onStart(reason);
+  function answer(consent: ConsentDecision) {
+    setAskConsent(false);
+    if (reason) onStart(reason, consent);
   }
 
   return (
@@ -45,8 +51,15 @@ export default function CallReasonScreen({ onBack, backLabel, onStart }: CallRea
           <WondrIcon name="information-outline" size={16 * unit} color={colors.muted} />
           <Text style={styles.noteText}>Panggilan dapat direkam untuk menjaga kualitas layanan.</Text>
         </View>
-        <PillButton label="Telepon Sekarang" icon="phone-outline" disabled={!reason} onPress={handleStart} />
+        <PillButton label="Telepon Sekarang" icon="phone-outline" disabled={!reason} onPress={() => setAskConsent(true)} />
       </View>
+      <ConsentDialog
+        visible={askConsent}
+        text={PRE_CALL_CONSENT.body}
+        onAccept={() => answer('GIVEN')}
+        onDecline={() => answer('DECLINED')}
+        onDismiss={() => setAskConsent(false)}
+      />
     </View>
   );
 }

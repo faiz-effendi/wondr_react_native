@@ -37,7 +37,7 @@ interface CallScreenProps {
   exitLabel: string;
 }
 
-/** Live call (FigCraft R06/R07) with the recording-consent dialog (R05), then the summary (R08). */
+/** Live call (FigCraft R05/R06), then the summary (R07/R08). The consent dialog here is only the fallback when the pre-queue answer cannot be sent. */
 export default function CallScreen({ onExit, returnPlace, exitLabel }: CallScreenProps) {
   const { unit, styles } = useScreenStyles(createStyles);
   const insets = useSafeAreaInsets();

@@ -43,7 +43,7 @@ interface CallWaitingScreenProps {
   exitLabel?: string;
 }
 
-/** Waiting for an agent (FigCraft R03) and the outcomes before one answers: busy (R09) and failed (R10). */
+/** Waiting for an agent (FigCraft R04) and the outcomes before one answers: busy (R10) and failed (R11). */
 export default function CallWaitingScreen({ onExit, onRetry, exitLabel = 'Kembali' }: CallWaitingScreenProps) {
   const { unit, styles } = useScreenStyles(createStyles);
   const insets = useSafeAreaInsets();
