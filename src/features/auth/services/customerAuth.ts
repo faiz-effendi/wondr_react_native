@@ -89,6 +89,7 @@ export class CustomerAuth {
   private refreshInFlight: Promise<CustomerSession> | null = null;
   /** A rotation that was still running when the session closed; biometric sign-in waits for it (see closeSession). */
   private rotationSettling: Promise<void> = Promise.resolve();
+  private biometricSignInSettling: Promise<void> = Promise.resolve();
   private vaultUpdate: Promise<void> = Promise.resolve();
   /** The last vault cleanup did not finish: the biometric key must not be used until it does. */
   private vaultCleanupPending = false;
@@ -160,17 +161,27 @@ export class CustomerAuth {
     }
   };
 
-  signInWithBiometrics = async (): Promise<void> => {
+  signInWithBiometrics = (signal?: AbortSignal): Promise<void> => {
+    const generation = this.generation;
+    const task = this.biometricSignInSettling.then(() => {
+      if (generation !== this.generation || signal?.aborted) throw sessionExpired();
+      return this.restoreBiometricSession(signal);
+    });
+    this.biometricSignInSettling = task.catch(() => undefined);
+    return task;
+  };
+
+  private async restoreBiometricSession(signal?: AbortSignal): Promise<void> {
     const generation = ++this.generation;
     // A rotation that ran across a lock rewrites the vault first; reading before it lands would send a revoked token.
     await this.rotationSettling;
     await this.vaultUpdate;
-    if (generation !== this.generation) throw sessionExpired();
+    if (generation !== this.generation || signal?.aborted) throw sessionExpired();
 
     // The key is used only while its marker is set and no cleanup is pending: a revoked token left behind by a failed
     // logout must never reach /refresh, where reusing it makes the server revoke every session of the customer.
     const marker = await SecureStore.getItemAsync(BIOMETRIC_MARKER);
-    if (generation !== this.generation) throw sessionExpired();
+    if (generation !== this.generation || signal?.aborted) throw sessionExpired();
     if (marker !== "1" || this.vaultCleanupPending) {
       await this.configureBiometrics(null).catch(() => undefined);
       throw sessionExpired();
@@ -178,13 +189,13 @@ export class CustomerAuth {
 
     // Exactly one prompt: the fingerprint gate, or (once, when migrating) the legacy item's own prompt.
     let token = await SecureStore.getItemAsync(SESSION_KEY, sessionOptions);
-    if (generation !== this.generation) throw sessionExpired();
+    if (generation !== this.generation || signal?.aborted) throw sessionExpired();
     if (token) {
       await verifyBiometric("Verifikasi biometrik untuk masuk");
     } else {
       token = await SecureStore.getItemAsync(LEGACY_KEY, legacyOptions);
     }
-    if (generation !== this.generation) throw sessionExpired();
+    if (generation !== this.generation || signal?.aborted) throw sessionExpired();
     if (!token) {
       await this.configureBiometrics(null);
       throw sessionExpired();
@@ -205,11 +216,12 @@ export class CustomerAuth {
       throw err;
     }
     if (generation !== this.generation) throw sessionExpired();
+    // The server may have rotated the token before the user left. Keep the vault current for the next sign-in.
     await this.configureBiometrics(session.refreshToken).catch(() => undefined);
-    if (generation !== this.generation) throw sessionExpired();
+    if (generation !== this.generation || signal?.aborted) throw sessionExpired();
     this.session = session;
     this.update({ signedIn: true });
-  };
+  }
 
   getAccessToken = async (rejectedToken?: string): Promise<string> => {
     const current = this.session;

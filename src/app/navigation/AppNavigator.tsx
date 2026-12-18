@@ -11,7 +11,7 @@ import { AccountDetailScreen, HomeScreen, PortfolioScreen, PromoDetailScreen } f
 import { CustomerAuth, LoginScreen, SignInScreen } from '@/features/auth';
 import { SplashScreen } from '@/features/splash';
 import { SupportScreen } from '@/features/support';
-import { ReportLookupScreen } from '@/features/report';
+import { ReportHistoryScreen, ReportLookupScreen } from '@/features/report';
 import { CardSettingsScreen } from '@/features/card';
 import type { CardIntent, CardStatus } from '@/shared/types';
 import type { ScreenName } from './screens';
@@ -28,6 +28,7 @@ const styles = StyleSheet.create({
   overlay: { ...StyleSheet.absoluteFill, backgroundColor: colors.white },
 });
 type CallOrigin = 'customer' | 'guest';
+type SupportOrigin = 'home' | 'welcome';
 /** Where the sign-in form returns to with its back button. */
 type SignInOrigin = 'login' | 'support';
 
@@ -40,15 +41,35 @@ export default function AppNavigator() {
   const [promoId, setPromoId] = useState('');
   const [auth] = useState(() => new CustomerAuth());
   const loggingOut = useRef(false);
+  const [supportOrigin, setSupportOrigin] = useState<SupportOrigin>('welcome');
   const [signInOrigin, setSignInOrigin] = useState<SignInOrigin>('login');
   const authState = useSyncExternalStore(auth.subscribe, auth.getSnapshot);
   const [fontsLoaded, fontError] = useFonts(fontAssets);
   const { state: callState, startGuestCall, startCustomerCall, cancel, hangUp, reset } = useCall();
   const callStatus = callState.call?.status;
   const callFinished = callState.phase === 'ended' || callState.phase === 'idle';
-  const returnPlace = callOrigin === 'customer' ? 'Beranda' : 'Bantuan';
   const needsSignIn = callOrigin === 'customer' && !authState.signedIn;
-  const exitLabel = needsSignIn ? 'Masuk kembali' : `Kembali ke ${returnPlace}`;
+  const exitLabel = needsSignIn ? 'Masuk kembali' : 'Kembali ke Bantuan';
+  const supportBackLabel = supportOrigin === 'home' && authState.signedIn ? 'Kembali ke beranda' : 'Kembali ke login';
+
+  const resetToWelcome = useCallback(() => {
+    reset();
+    setCardIntent(null);
+    setCardStatus('active');
+    setSupportOrigin('welcome');
+    setAccountId('');
+    setPromoId('');
+    setScreen(screens.login);
+  }, [reset]);
+
+  const requestReportSignIn = useCallback(() => {
+    if (auth.getSnapshot().signedIn) auth.lock();
+    resetToWelcome();
+    setSignInOrigin('login');
+    setScreen(screens.signIn);
+  }, [auth, resetToWelcome]);
+
+  const returnFromReports = useCallback(() => setScreen(screens.support), []);
 
   useEffect(() => {
     void auth.initialize();
@@ -72,23 +93,57 @@ export default function AppNavigator() {
     }
   }, [screen, callStatus, callState.answeredLocalAt]);
 
+  useEffect(() => {
+    if (authState.signedIn) return;
+    if (screen === screens.cardSettings) resetToWelcome();
+    if (screen === screens.reportHistory) requestReportSignIn();
+  }, [screen, authState.signedIn, resetToWelcome, requestReportSignIn]);
+
+  const leaveSupport = useCallback(() => {
+    if (supportOrigin === 'welcome') setScreen(screens.login);
+    else if (auth.getSnapshot().signedIn) setScreen(screens.home);
+    else resetToWelcome();
+  }, [auth, supportOrigin, resetToWelcome]);
+
   const leaveCall = useCallback(() => {
-    reset();
-    setScreen(callOrigin === 'guest' ? screens.support : auth.getSnapshot().signedIn ? screens.home : screens.login);
-  }, [auth, callOrigin, reset]);
+    if (callOrigin === 'customer' && !auth.getSnapshot().signedIn) {
+      resetToWelcome();
+    } else {
+      reset();
+      setScreen(screens.support);
+    }
+  }, [auth, callOrigin, reset, resetToWelcome]);
 
   const leaveCardSettings = useCallback(() => {
-    setScreen(auth.getSnapshot().signedIn ? screens.home : screens.support);
-  }, [auth]);
+    if (auth.getSnapshot().signedIn) {
+      setCardIntent(null);
+      setScreen(screens.home);
+    } else {
+      resetToWelcome();
+    }
+  }, [auth, resetToWelcome]);
 
-  function openCall(origin: CallOrigin) {
+  function openSupport(origin: SupportOrigin) {
+    setSupportOrigin(origin);
+    setScreen(screens.support);
+  }
+
+  function openCall() {
+    const origin = auth.getSnapshot().signedIn ? 'customer' : 'guest';
     setCallOrigin(origin);
     setScreen(screens.callReason);
   }
 
   function startCall(reason: CallReason) {
-    if (callOrigin === 'customer') void startCustomerCall(reason, auth.getAccessToken);
-    else void startGuestCall(reason);
+    if (callOrigin === 'customer') {
+      if (!auth.getSnapshot().signedIn) {
+        leaveCall();
+        return;
+      }
+      void startCustomerCall(reason, auth.getAccessToken);
+    } else {
+      void startGuestCall(reason);
+    }
     setScreen(screens.callWaiting);
   }
 
@@ -97,41 +152,36 @@ export default function AppNavigator() {
     setScreen(screens.signIn);
   }
 
+  function openReports() {
+    if (auth.getSnapshot().signedIn) setScreen(screens.reportHistory);
+    else if (authState.signedIn) requestReportSignIn();
+    else setScreen(screens.reportLookup);
+  }
+
+  function openCardSettings(intent: CardIntent) {
+    if (!auth.getSnapshot().signedIn) {
+      openSignIn('support');
+      return;
+    }
+    setCardIntent(intent);
+    setScreen(screens.cardSettings);
+  }
+
   function completeSignIn() {
     if (!auth.getSnapshot().signedIn) return;
     reset();
     setScreen(screens.home);
   }
 
-  /**
-   * Log out (after the 03h confirmation): the session closes in this tick, so Home cannot render again. CustomerAuth
-   * then clears the biometric marker and key and revokes the refresh token in the background (retried if offline).
-   * Android back from Home is different: it only locks (see the back handler below).
-   */
-  /**
-   * "Keluar" (after the "Keluar dari aplikasi?" confirmation from Android back on Home): the session closes in this tick
-   * but the biometric unlock stays, so signing in again can use the fingerprint. CustomerAuth.lock revokes the refresh
-   * token only when biometrics are off. Log out (below) is the full clean-up.
-   */
   function exitApp() {
-    reset();
-    setCardIntent(null);
-    setCardStatus('active');
-    setAccountId('');
-    setPromoId('');
-    setScreen(screens.login);
+    resetToWelcome();
     auth.lock();
   }
 
   function logOut() {
     if (loggingOut.current) return;
     loggingOut.current = true;
-    reset();
-    setCardIntent(null);
-    setCardStatus('active');
-    setAccountId('');
-    setPromoId('');
-    setScreen(screens.login);
+    resetToWelcome();
     auth.signOut()
       .catch(() => {
         Alert.alert(
@@ -168,21 +218,21 @@ export default function AppNavigator() {
         leaveCall();
       } else if (screen === screens.cardSettings) {
         leaveCardSettings();
-      } else if (homeOverlays.includes(screen)) {
-        setScreen(screens.home);
+      } else if (screen === screens.support) {
+        leaveSupport();
       } else {
-        setScreen(screens.login);
+        setScreen(screens.home);
       }
       return true;
     });
     return () => subscription.remove();
-  }, [screen, callFinished, callStatus, cancel, hangUp, leaveCall, leaveCardSettings, auth]);
+  }, [screen, callFinished, callStatus, cancel, hangUp, leaveCall, leaveCardSettings, leaveSupport]);
 
   return (
     <>
       <StatusBar style={screen === screens.splash ? 'light' : 'dark'} />
       {screen === screens.splash && <SplashScreen />}
-      {screen === screens.login && <LoginScreen onOpenSignIn={() => openSignIn('login')} onHelp={() => setScreen(screens.support)} />}
+      {screen === screens.login && <LoginScreen onOpenSignIn={() => openSignIn('login')} onHelp={() => openSupport('welcome')} />}
       {screen === screens.signIn && (
         <SignInScreen
           canEnableBiometrics={authState.canEnableBiometrics}
@@ -192,7 +242,7 @@ export default function AppNavigator() {
           onEnableBiometrics={auth.enableBiometrics}
           onDone={completeSignIn}
           onBack={() => setScreen(signInOrigin === 'support' ? screens.support : screens.login)}
-          onHelp={() => setScreen(screens.support)}
+          onHelp={() => openSupport('welcome')}
         />
       )}
       {authState.signedIn && (screen === screens.home || homeOverlays.includes(screen)) && (
@@ -200,7 +250,7 @@ export default function AppNavigator() {
           <View style={styles.fill} accessibilityElementsHidden={screen !== screens.home}
             importantForAccessibility={screen === screens.home ? 'auto' : 'no-hide-descendants'}>
             <HomeScreen
-              onOpenCustomerCall={() => openCall('customer')}
+              onOpenHelp={() => openSupport('home')}
               onLogout={logOut}
               onExit={exitApp}
               biometricsEnabled={authState.biometricsEnabled}
@@ -221,23 +271,28 @@ export default function AppNavigator() {
       )}
       {screen === screens.support && (
         <SupportScreen
+          signedIn={authState.signedIn}
           biometricsEnabled={authState.biometricsEnabled}
           onBiometricSignIn={auth.signInWithBiometrics}
           onSignInRequired={() => openSignIn('support')}
-          onBack={() => setScreen(screens.login)}
-          onOpenGuestCall={() => openCall('guest')}
-          onOpenReportLookup={() => setScreen(screens.reportLookup)}
-          onOpenCardSettings={intent => { setCardIntent(intent); setScreen(screens.cardSettings); }}
+          backLabel={supportBackLabel}
+          onBack={leaveSupport}
+          onOpenCall={openCall}
+          onOpenReports={openReports}
+          onOpenCardSettings={openCardSettings}
         />
       )}
-      {screen === screens.reportLookup && <ReportLookupScreen onBack={() => setScreen(screens.support)} />}
+      {screen === screens.reportLookup && <ReportLookupScreen onBack={returnFromReports} />}
+      {screen === screens.reportHistory && authState.signedIn && (
+        <ReportHistoryScreen getAccessToken={auth.getAccessToken} onBack={returnFromReports} onSessionExpired={requestReportSignIn} />
+      )}
       {screen === screens.callReason && <CallReasonScreen onBack={leaveCall} backLabel={exitLabel} onStart={startCall} />}
       {screen === screens.callWaiting && (
         <CallWaitingScreen onExit={leaveCall} onRetry={needsSignIn ? undefined : startCall}
           exitLabel={callOrigin === 'customer' ? exitLabel : undefined} />
       )}
-      {screen === screens.call && <CallScreen onExit={leaveCall} returnPlace={returnPlace} exitLabel={exitLabel} />}
-      {screen === screens.cardSettings && (
+      {screen === screens.call && <CallScreen onExit={leaveCall} returnPlace="Bantuan" exitLabel={exitLabel} />}
+      {screen === screens.cardSettings && authState.signedIn && (
         <CardSettingsScreen
           intent={cardIntent}
           cardStatus={cardStatus}

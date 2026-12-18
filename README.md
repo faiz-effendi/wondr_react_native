@@ -6,8 +6,8 @@ Fitur utama:
 
 - Login dengan nomor HP dan kata sandi akun training, dengan pilihan biometrik setelah diaktifkan.
 - Halaman **Bantuan** dengan layanan blokir kartu dan ganti PIN.
-- **Telepon CS** dari **Beranda** untuk pengguna yang sudah login dan dari **Bantuan** untuk tamu.
-- **Cek laporan** dari Bantuan dengan nomor laporan dan nomor HP yang dicatat CS.
+- **Telepon CS** dari **Bantuan** untuk nasabah dan tamu. Nasabah membuka Bantuan lewat **Help** di Beranda.
+- **Riwayat laporan** untuk nasabah dan **Cek laporan** untuk tamu dari Bantuan.
 
 ## Tech stack
 
@@ -144,14 +144,14 @@ Jika hasilnya `False`, jalankan ulang FigCraft dengan `--control 47800`. Jika me
 1. **Splash** tampil sekitar 1,3 detik setelah font siap, lalu membuka halaman sambutan **Login** (banner promo, pintasan, tombol **Login**, dan tombol **Bantuan**).
 2. Tombol **Login** membuka form **Masuk** di halaman sendiri. Pada login pertama, masukkan **Nomor HP** dan **Kata sandi** akun training. Tombol **Masuk** baru aktif setelah kedua kolom terisi. Aplikasi memanggil `POST /wondr/auth/login` di core-sim. Kegagalan tampil sebagai teks merah di bawah kolom kata sandi.
 3. Di perangkat yang mendukung biometrik, setelah login dengan kata sandi muncul langkah **Aktifkan biometrik** (**Nanti saja** untuk melewati; tombol kembali Android sama dengan **Nanti saja**). Saat masuk lagi, form menampilkan tombol **Masuk dengan biometrik** di bawah **Masuk**. Setelah autentikasi OS berhasil, aplikasi memanggil `POST /wondr/auth/refresh` untuk membuka sesi baru.
-4. **Beranda** menampilkan promo, top-up, dan QRIS. Shortcut **Telepon CS** ada di sebelah **Receipt**.
+4. **Beranda** menampilkan promo, top-up, dan QRIS. Shortcut **Help** di sebelah **Receipt** membuka **Bantuan**.
 5. Baris **Your transaction accounts** (Portofolio dan 2 rekening) dan **Promos for you** (5 promo) bisa digeser, dan titik di bawahnya mengikuti posisi geser. **See Portfolio** membuka **Portofolio**, kartu rekening membuka **Detail rekening** (saldo, riwayat transaksi), dan kartu promo membuka **Detail promo** (periode, tentang promo, syarat & ketentuan). Tombol kembali, termasuk tombol kembali Android, mengembalikan ke Beranda di posisi yang sama. Data rekening dan promo bersifat contoh, tanpa API.
 
 ### Telepon CS
 
 | Jalur | Cara mulai | Kembali setelah panggilan |
 |---|---|---|
-| Pengguna login | **Beranda → Telepon CS**. Aplikasi mengirim `POST /api/calls` dengan Customer JWT dan `{ callReason }`. | **Beranda**, atau **Login** jika sesi nasabah sudah berakhir. |
+| Pengguna login | **Beranda → Help → Bantuan → Telepon bebas pulsa**. Aplikasi mengirim `POST /api/calls` dengan Customer JWT dan `{ callReason }`. | **Bantuan**, atau **Login** jika sesi nasabah sudah berakhir. |
 | Tamu | **Login → Bantuan → Telepon bebas pulsa**. Aplikasi mengirim `POST /api/guest/session` dengan `{ deviceId }`, lalu memakai Guest JWT untuk `POST /api/calls`. | **Bantuan**. |
 
 1. Pilih **Pertanyaan umum**, **Kendala login**, **Blokir kartu**, atau **Laporan penipuan**. **Telepon Sekarang** meminta izin mikrofon sebelum membuat panggilan.
@@ -164,8 +164,10 @@ Pengujian panggilan membutuhkan izin mikrofon dan agen yang siap menerima di kon
 
 ### Bantuan dan laporan
 
-- **Blokir kartu di wondr** dan **Lupa / reset PIN** membuat pengguna login. Kalau login biometrik sudah aktif, aplikasi memakai login biometrik akun (sama dengan **Masuk dengan biometrik**), lalu membuka Pengaturan Kartu; tombol kembali dari sana menuju **Beranda** dengan sesi tersebut. Kalau biometrik belum aktif, atau token biometrik ditolak, aplikasi membuka form **Masuk** dan mengikuti alur login biasa (setelah berhasil ke Beranda; tombol kembali di form kembali ke Bantuan). Prompt yang dibatalkan atau koneksi bermasalah menampilkan pesan di Bantuan. Aksi kartu pada layar ini merupakan simulasi UI.
+- Tombol kembali dari **Bantuan** menuju **Beranda** saat dibuka lewat **Help** dengan sesi aktif. Dari jalur sebelum login, tombol kembali menuju halaman sambutan.
+- **Blokir kartu di wondr** dan **Lupa / reset PIN** langsung membuka **Pengaturan Kartu** saat sesi aktif. Jika pengguna belum login, biometrik yang berhasil membuka Pengaturan Kartu. Tanpa biometrik atau saat token biometrik ditolak, aplikasi membuka form **Masuk**. Login dari form tetap menuju Beranda setelah berhasil. Prompt yang dibatalkan atau koneksi bermasalah menampilkan pesan di Bantuan. Tombol kembali dari Pengaturan Kartu menuju Beranda. Aksi kartu pada layar ini merupakan simulasi UI.
 - **Cek laporan** memakai `POST /api/guest/tickets/lookup` dengan `{ ticketNumber, phone }`. Nomor HP harus cocok dengan nomor yang dicatat CS. Jika ditemukan, aplikasi menampilkan status, progres, detail, dan riwayat pembaruan publik. Tanggal target dan ringkasan penyelesaian tampil saat dikirim oleh API. [Rencana implementasi cek laporan](execution_plans/feat_voip/guest_report_history_execution_plan.md)
+- **Riwayat laporan** muncul di **Beranda → Help → Bantuan** saat sesi nasabah aktif. Aplikasi membaca daftar berhalaman dari `GET /api/me/tickets` dan detail laporan terpilih dari `GET /api/me/tickets/{ticketNo}` memakai Customer JWT. Detail menampilkan progres, status, dan pembaruan publik. Data laporan ada di memori layar dan dibuang saat pengguna kembali dari daftar atau sesi berakhir.
 
 ## Struktur proyek
 

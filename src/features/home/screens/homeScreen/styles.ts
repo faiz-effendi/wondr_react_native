@@ -41,13 +41,19 @@ export const createStyles = (u: number) =>
       gap: 5 * u,
       minHeight: 42 * u,
     },
-    profileActions: { flexDirection: "row", gap: 15 * u },
+    profileActions: { flexDirection: "row" },
     profileAction: {
       alignItems: "center",
       justifyContent: "center",
-      gap: 3.5 * u,
+      gap: u,
       minHeight: 44 * u,
-      minWidth: 44 * u,
+      width: 58 * u,
+    },
+    profileActionIcon: {
+      width: 24 * u,
+      height: 24 * u,
+      alignItems: "center",
+      justifyContent: "center",
     },
     notificationDot: {
       position: "absolute",

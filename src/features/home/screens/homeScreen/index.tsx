@@ -31,7 +31,7 @@ const shortcuts: Shortcut[] = [
 const dimensions = ['Insights', 'Transactions', 'Growth'];
 
 interface HeaderActions {
-  onOpenCustomerCall: () => void;
+  onOpenHelp: () => void;
   onLogout: () => void;
 }
 
@@ -49,7 +49,7 @@ interface HomeScreenProps extends HeaderActions {
 
 interface DashboardHeaderProps extends HeaderActions { top: number; unit: number; styles: Styles }
 
-function DashboardHeader({ top, unit, styles, onOpenCustomerCall, onLogout }: DashboardHeaderProps) {
+function DashboardHeader({ top, unit, styles, onOpenHelp, onLogout }: DashboardHeaderProps) {
   return (
     <View style={[styles.header, { paddingTop: top }]}>
       <View style={styles.headerRow}>
@@ -72,19 +72,21 @@ function DashboardHeader({ top, unit, styles, onOpenCustomerCall, onLogout }: Da
         </Button>
         <View style={styles.profileActions}>
           <Button label="Notifications" style={styles.profileAction}>
-            <View>
+            <View style={styles.profileActionIcon}>
               <WondrIcon name="bell-outline" size={22 * unit} />
               <View style={styles.notificationDot} />
             </View>
             <Text style={styles.caption}>Notifications</Text>
           </Button>
           <Button label="Receipt" style={styles.profileAction}>
-            <WondrIcon name="receipt-text-outline" size={22 * unit} />
+            <View style={styles.profileActionIcon}>
+              <WondrIcon name="receipt-text-outline" size={22 * unit} />
+            </View>
             <Text style={styles.caption}>Receipt</Text>
           </Button>
-          <Button label="Telepon CS" onPress={onOpenCustomerCall} style={styles.profileAction}>
-            <WondrIcon name="phone-outline" size={22 * unit} />
-            <Text style={styles.caption}>Telepon CS</Text>
+          <Button label="Help" onPress={onOpenHelp} style={styles.profileAction}>
+            <WondrIcon name="headset" size={24 * unit} />
+            <Text style={styles.caption}>Help</Text>
           </Button>
         </View>
       </View>
@@ -205,7 +207,7 @@ function TopUps({ unit, styles }: UnitStylesProps) {
 }
 
 export default function HomeScreen({
-  onOpenCustomerCall, onLogout, onExit, biometricsEnabled, backEnabled, onOpenAccount, onOpenPortfolio, onOpenPromo,
+  onOpenHelp, onLogout, onExit, biometricsEnabled, backEnabled, onOpenAccount, onOpenPortfolio, onOpenPromo,
 }: HomeScreenProps) {
   const { unit, styles } = useScreenStyles(createStyles);
   const insets = useSafeAreaInsets();
@@ -233,7 +235,7 @@ export default function HomeScreen({
         contentContainerStyle={{ paddingBottom: 26 * unit + qrButtonHeight + qrButtonBottom }}
       >
         <DashboardHeader styles={styles} unit={unit} top={Math.max(58 * unit, insets.top + 25 * unit)}
-          onOpenCustomerCall={onOpenCustomerCall} onLogout={() => setConfirmLogout(true)} />
+          onOpenHelp={onOpenHelp} onLogout={() => setConfirmLogout(true)} />
         <AccountSection styles={styles} unit={unit} onOpenAccount={onOpenAccount} onOpenPortfolio={onOpenPortfolio} />
         <View style={styles.picks}>
           <SectionHeading title="Your top picks" action="Edit" styles={styles} />

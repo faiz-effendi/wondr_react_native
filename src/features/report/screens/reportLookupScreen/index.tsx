@@ -10,44 +10,9 @@ import useScreenStyles from '@/shared/hooks/useScreenStyles';
 import { colors } from '@/shared/theme/colors';
 import { globalStyles } from '@/shared/theme/globalStyles';
 import { lookupReport } from '../../api';
-import type { ReportDetail, ReportEvent, ReportStatus } from '../../api';
+import type { ReportDetail } from '../../api';
+import ReportContents from '../../components/ReportContents';
 import { createStyles } from './styles';
-
-const categoryLabels = {
-  LOGIN_ISSUE: 'Kendala login',
-  CARD_REPLACEMENT: 'Penggantian kartu',
-  FRAUD_INVESTIGATION: 'Investigasi penipuan',
-  TRANSACTION_DISPUTE: 'Kendala transaksi',
-  GENERAL: 'Umum',
-} satisfies Record<ReportDetail['category'], string>;
-
-const statusLabels: Record<ReportStatus, string> = {
-  CREATED: 'Dibuat',
-  IN_PROGRESS: 'Diproses',
-  WAITING_CUSTOMER: 'Menunggu tanggapan',
-  COMPLETED: 'Selesai',
-  CANCELLED: 'Dibatalkan',
-};
-
-const dateFormat = new Intl.DateTimeFormat('id-ID', { timeZone: 'Asia/Jakarta', day: 'numeric', month: 'short', year: 'numeric' });
-const timeFormat = new Intl.DateTimeFormat('id-ID', { timeZone: 'Asia/Jakarta', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
-
-function formatDate(value: string) {
-  const date = new Date(value);
-  if (!Number.isFinite(date.getTime())) return '—';
-  return `${dateFormat.format(date)}, ${timeFormat.format(date).replace(':', '.')} WIB`;
-}
-
-function eventTitle(event: ReportEvent, previousStatus: ReportStatus | null) {
-  if (event.type === 'CREATED') return 'Laporan dibuat';
-  if (event.type === 'PUBLIC_UPDATE' && event.fromBank) return 'Pembaruan dari BNI';
-  if (event.type === 'STATUS_CHANGED' && event.status) {
-    if (event.status === 'IN_PROGRESS' && previousStatus === 'CREATED') return 'Laporan mulai diproses';
-    if (event.status === 'WAITING_CUSTOMER') return 'Menunggu tanggapan';
-    return `Laporan ${statusLabels[event.status].toLowerCase()}`;
-  }
-  return 'Pembaruan laporan';
-}
 
 type LookupError = { title: string; message: string; kind: 'invalid' | 'missing' | 'unavailable' | 'rateLimit' };
 
@@ -218,88 +183,5 @@ export default function ReportLookupScreen({ onBack }: ReportLookupScreenProps) 
         </ScrollView>
       </KeyboardAvoidingView>
     </View>
-  );
-}
-
-function ReportContents({ report }: { report: ReportDetail }) {
-  const { unit, styles } = useScreenStyles(createStyles);
-  const rows: [string, string][] = [
-    ['Kategori', categoryLabels[report.category]],
-    ['Dibuat', formatDate(report.createdAt)],
-    ['Pembaruan', formatDate(report.updatedAt)],
-  ];
-  if (report.slaDueAt) rows.push(['Target selesai', formatDate(report.slaDueAt)]);
-
-  const chronological = [...report.events].sort((a, b) => Date.parse(a.time) - Date.parse(b.time));
-  let previousStatus: ReportStatus | null = null;
-  const events = chronological.map((event, index) => {
-    const title = eventTitle(event, previousStatus);
-    previousStatus = event.status ?? previousStatus;
-    return { event, title, key: `${event.time}-${index}` };
-  }).reverse();
-  const steps = ['Dibuat', 'Diproses', report.stage === 3 ? report.stageLabel : 'Selesai'];
-
-  return (
-    <>
-      <View style={[styles.card, styles.progressCard]}>
-        <Text accessibilityRole="header" style={styles.subheading}>Progres penanganan</Text>
-        <View style={styles.steps}>
-          {steps.map((label, index) => {
-            const step = index + 1;
-            return (
-              <View key={label} style={styles.step} accessible accessibilityLabel={label} accessibilityState={{ selected: step === report.stage }}>
-                {step < 3 ? <View style={[styles.stepLine, step < report.stage && styles.stepLineActive]} /> : null}
-                <View style={[styles.stepDot, step <= report.stage && styles.stepActive]}>
-                  {step < report.stage ? <WondrIcon name="check" size={14 * unit} /> : <Text style={styles.stepNumber}>{step}</Text>}
-                </View>
-                <Text style={styles.small}>{label}</Text>
-              </View>
-            );
-          })}
-        </View>
-      </View>
-      <View style={styles.card}>
-        <View style={styles.cardHeader}>
-          <View style={styles.reportNumber}>
-            <WondrIcon name="ticket-confirmation-outline" size={21 * unit} />
-            <Text selectable style={styles.reportNumberText}>{report.ticketNumber}</Text>
-          </View>
-          <View style={styles.badge}><Text style={styles.badgeText}>{statusLabels[report.status]}</Text></View>
-        </View>
-        <Text accessibilityRole="header" style={styles.heading}>{report.subject}</Text>
-        {rows.map(([label, value]) => (
-          <View key={label} style={styles.infoRow}>
-            <Text style={styles.small}>{label}</Text>
-            <Text style={styles.value}>{value}</Text>
-          </View>
-        ))}
-      </View>
-      {report.resolutionNotes?.trim() ? (
-        <View style={styles.card}>
-          <Text accessibilityRole="header" style={styles.subheading}>Ringkasan penyelesaian</Text>
-          <Text style={styles.bodyText}>{report.resolutionNotes}</Text>
-        </View>
-      ) : null}
-      <Text accessibilityRole="header" style={styles.heading}>Riwayat pembaruan</Text>
-      <View style={[styles.card, styles.timeline]}>
-        {events.length === 0 ? <Text style={styles.bodyText}>Belum ada pembaruan untuk laporan ini.</Text> : null}
-        {events.map(({ event, title, key }, index) => {
-          const hasNext = index + 1 < events.length;
-          return (
-            <View key={key} style={styles.event}>
-              <View style={styles.eventMarker}>
-                {hasNext ? <View style={styles.eventLine} /> : null}
-                <View style={[styles.eventDot, index === 0 && styles.eventLatest]} />
-              </View>
-              <View style={[styles.eventBody, hasNext && styles.eventSpaced]}>
-                <Text style={styles.small}>{formatDate(event.time)}</Text>
-                <Text style={styles.eventTitle}>{title}</Text>
-                {event.message?.trim() ? <Text style={styles.bodyText}>{event.message}</Text> : null}
-              </View>
-            </View>
-          );
-        })}
-      </View>
-    </>
   );
 }

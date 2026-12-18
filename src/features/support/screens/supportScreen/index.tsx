@@ -1,5 +1,5 @@
 import type { CardIntent, Shortcut } from '@/shared/types';
-import { useRef, useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { Linking, ScrollView, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Button from '@/shared/components/Button';
@@ -19,50 +19,57 @@ const popularComplaints: Shortcut[] = [
 ];
 
 interface SupportScreenProps {
+  signedIn: boolean;
   /** Biometric sign-in is set up on this device (a refresh token waits in the vault). */
   biometricsEnabled: boolean;
   /** Customer sign-in with that token; rejects with a 401 ApiError when it is gone or refused. */
-  onBiometricSignIn: () => Promise<void>;
+  onBiometricSignIn: (signal: AbortSignal) => Promise<void>;
   /** Opens the sign-in form (no biometric sign-in, or it was refused). */
   onSignInRequired: () => void;
+  backLabel: string;
   onBack: () => void;
-  onOpenGuestCall: () => void;
-  onOpenReportLookup: () => void;
+  onOpenCall: () => void;
+  onOpenReports: () => void;
   onOpenCardSettings: (intent: CardIntent) => void;
 }
 
 export default function SupportScreen({
-  biometricsEnabled, onBiometricSignIn, onSignInRequired, onBack, onOpenGuestCall, onOpenReportLookup, onOpenCardSettings,
+  signedIn, biometricsEnabled, onBiometricSignIn, onSignInRequired, backLabel, onBack, onOpenCall, onOpenReports, onOpenCardSettings,
 }: SupportScreenProps) {
   const { unit, styles } = useScreenStyles(createStyles);
   const insets = useSafeAreaInsets();
   const [error, setError] = useState('');
   const [openingWhatsApp, setOpeningWhatsApp] = useState(false);
   const [query, setQuery] = useState('');
-  const busy = useRef(false);
+  const biometricRequest = useRef<AbortController | null>(null);
+  const reportLabel = signedIn ? 'Riwayat laporan' : 'Cek laporan';
 
-  /**
-   * Card services sign the customer in: biometric sign-in when it is set up, otherwise the sign-in form. After the card
-   * screen, back leads to Beranda with that session.
-   */
+  useLayoutEffect(() => () => biometricRequest.current?.abort(), []);
+
   async function handleCardService(intent: CardIntent) {
-    if (busy.current) return;
+    if (biometricRequest.current) return;
     setError('');
+    if (signedIn) {
+      onOpenCardSettings(intent);
+      return;
+    }
     if (!biometricsEnabled) {
       onSignInRequired();
       return;
     }
-    busy.current = true;
+    const request = new AbortController();
+    biometricRequest.current = request;
     try {
-      await onBiometricSignIn();
-      onOpenCardSettings(intent);
+      await onBiometricSignIn(request.signal);
+      if (!request.signal.aborted) onOpenCardSettings(intent);
     } catch (err) {
+      if (request.signal.aborted) return;
       // 401: the stored token is gone or was refused (CustomerAuth already cleared it), so sign in with the password.
       if (err instanceof ApiError && err.status === 401) onSignInRequired();
       else if (err instanceof ApiError && err.status === 0) setError('Koneksi internet bermasalah. Periksa jaringanmu lalu coba lagi.');
       else setError('Biometrik belum berhasil. Coba lagi atau masuk dengan kata sandi.');
     } finally {
-      busy.current = false;
+      biometricRequest.current = null;
     }
   }
 
@@ -82,9 +89,9 @@ export default function SupportScreen({
     <View style={globalStyles.screen}>
       <ScrollView contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 24 * unit }]} keyboardShouldPersistTaps="handled">
         <View style={[styles.header, { paddingTop: insets.top + 12 * unit }]}>
-          <Button label="Kembali ke login" onPress={onBack} style={styles.back}>
+          <Button label={backLabel} onPress={onBack} style={styles.back}>
             <WondrIcon name="arrow-left" size={24 * unit} />
-          </Button> 
+          </Button>
           <Text style={styles.title}>Hai, ada yang bisa kami bantu?</Text>
           <View style={styles.search}>
             <WondrIcon name="magnify" size={24 * unit} />
@@ -116,7 +123,7 @@ export default function SupportScreen({
 
           <Text style={[styles.sectionTitle, styles.helpTitle]}>Butuh bantuan lain?</Text>
           <View style={styles.options}>
-            <Button label="Telepon bebas pulsa" onPress={onOpenGuestCall} style={styles.option}>
+            <Button label="Telepon bebas pulsa" onPress={onOpenCall} style={styles.option}>
               <View style={[styles.optionIcon, styles.phoneIcon]}><WondrIcon name="phone-outline" size={26 * unit} /></View>
               <View style={styles.optionCopy}>
                 <Text style={styles.optionTitle}>Telepon bebas pulsa</Text>
@@ -134,15 +141,17 @@ export default function SupportScreen({
               <WondrIcon name="chevron-right" size={24 * unit} />
             </Button>
           </View>
-          <Text accessibilityRole="header" style={[styles.sectionTitle, styles.reportTitle]}>Riwayat laporan</Text>
+          <Text accessibilityRole="header" style={[styles.sectionTitle, styles.reportTitle]}>
+            {signedIn ? 'Laporan ke CS' : 'Riwayat laporan'}
+          </Text>
           <View style={styles.options}>
-            <Button label="Cek laporan" onPress={onOpenReportLookup} style={[styles.option, styles.reportOption]}>
-              <View style={[styles.optionIcon, styles.phoneIcon]}>
+            <Button label={reportLabel} onPress={onOpenReports} style={[styles.option, styles.reportOption]}>
+              <View style={[styles.optionIcon, styles.ticket]}>
                 <WondrIcon name="ticket-confirmation-outline" size={24 * unit} />
               </View>
               <View style={styles.optionCopy}>
-                <Text style={styles.optionTitle}>Cek laporan</Text>
-                <Text style={styles.optionDescription}>Lihat perkembangan laporan</Text>
+                <Text style={styles.optionTitle}>{reportLabel}</Text>
+                <Text style={styles.optionDescription}>{signedIn ? 'Lihat laporan di akunmu' : 'Lihat perkembangan laporan'}</Text>
               </View>
               <WondrIcon name="chevron-right" size={24 * unit} />
             </Button>

@@ -24,7 +24,7 @@ export const colors = {
   heroBorder: '#CFDFDE',
   outline: '#C8C8C8',
   track: '#F0F0F0',
-  lilac: '#E6DDFB',
+  lilac: '#BAA6E1',
   rose: '#FFDDE1',
   selected: '#EEFAF9',
   buttonBorder: '#7A7A7A',
