@@ -105,6 +105,7 @@ export const createStyles = (u: number) =>
     reportOption: { minHeight: 74 * u, paddingVertical: 13 * u },
     phoneIcon: { backgroundColor: colors.turquoise },
     whatsappIcon: { backgroundColor: colors.turquoise },
+    ticket: { backgroundColor: colors.orange },
     optionCopy: { flex: 1, gap: 5 * u },
     optionTitle: { fontFamily: font.demi, fontSize: 15 * u, color: colors.ink },
     optionDescription: {

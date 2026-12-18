@@ -8,6 +8,7 @@ export const screens = {
   promoDetail: 'promoDetail',
   support: 'support',
   reportLookup: 'reportLookup',
+  reportHistory: 'reportHistory',
   callReason: 'callReason',
   callWaiting: 'callWaiting',
   call: 'call',
