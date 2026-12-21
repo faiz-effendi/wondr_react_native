@@ -4,6 +4,7 @@ import useScreenStyles from '../../hooks/useScreenStyles';
 import { colors } from '../../theme/colors';
 import { font } from '../../theme/fonts';
 import type { IconName } from '../../types';
+import { pressedFeedback } from '../../theme/interaction';
 
 const createStyles = (u: number) => StyleSheet.create({
   tile: { width: 96 * u, alignItems: 'center', gap: 10 * u },
@@ -14,7 +15,6 @@ const createStyles = (u: number) => StyleSheet.create({
   active: { backgroundColor: colors.turquoise, borderColor: colors.turquoise },
   label: { fontFamily: font.demi, fontSize: 14 * u, lineHeight: 18 * u, color: colors.ink, textAlign: 'center' },
   disabled: { opacity: 0.45 },
-  pressed: { opacity: 0.7 },
 });
 
 interface ActionTileProps {
@@ -39,7 +39,7 @@ export default function ActionTile({ icon, label, accessibilityLabel, active, di
       accessibilityState={{ selected: active, disabled }}
       disabled={disabled}
       onPress={onPress}
-      style={({ pressed }) => [styles.tile, width !== undefined && { width }, disabled && styles.disabled, pressed && styles.pressed]}
+      style={({ pressed }) => [styles.tile, width !== undefined && { width }, disabled && styles.disabled, pressed && pressedFeedback]}
     >
       <View style={[styles.box, active && styles.active]}>
         <WondrIcon name={icon} size={28 * unit} color={active ? colors.ink : colors.tealIcon} />

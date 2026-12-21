@@ -4,11 +4,11 @@ import useScreenStyles from '../../hooks/useScreenStyles';
 import { colors } from '../../theme/colors';
 import { font } from '../../theme/fonts';
 import WondrIcon from '../atoms/WondrIcon';
+import { pressedFeedback } from '../../theme/interaction';
 
 const createStyles = (u: number) => StyleSheet.create({
   header: { minHeight: 52 * u, flexDirection: 'row', alignItems: 'center', gap: 12 * u, paddingHorizontal: 24 * u },
   title: { flexShrink: 1, fontFamily: font.bold, fontSize: 24 * u, lineHeight: 32 * u, color: colors.ink },
-  pressed: { opacity: 0.6 },
   right: { marginLeft: 'auto' },
 });
 
@@ -28,7 +28,7 @@ export default function ScreenHeader({ title, onBack, backLabel = 'Kembali', rig
   return (
     <View style={styles.header}>
       {onBack ? (
-        <Pressable accessibilityRole="button" accessibilityLabel={backLabel} hitSlop={12 * unit} onPress={onBack} style={({ pressed }) => pressed && styles.pressed}>
+        <Pressable accessibilityRole="button" accessibilityLabel={backLabel} hitSlop={12 * unit} onPress={onBack} style={({ pressed }) => pressed && pressedFeedback}>
           <WondrIcon name="arrow-left" size={24 * unit} />
         </Pressable>
       ) : null}

@@ -8,6 +8,7 @@ import { images } from '@/shared/theme/images';
 import useScreenStyles from '@/shared/hooks/useScreenStyles';
 import { globalStyles } from '@/shared/theme/globalStyles';
 import { createStyles } from './styles';
+import { BNI_LEGAL_TEXT } from '@/shared/constants/legal';
 
 const shortcuts: Shortcut[] = [
   { label: 'E-Wallet', icon: 'wallet-plus-outline', color: colors.turquoise },
@@ -38,7 +39,7 @@ function Promo({ unit, styles }: PromoProps) {
         <Text style={[globalStyles.text, styles.promoDescription]}>QRIS &amp; Kartu BNI</Text>
       </View>
       <Text style={styles.legal}>
-        {'BNI berizin dan diawasi oleh Otoritas Jasa Keuangan & Bank Indonesia |\nBNI merupakan peserta penjaminan LPS | bni.co.id | BNI Call 1500046'}
+        {BNI_LEGAL_TEXT}
       </Text>
     </Button>
   );

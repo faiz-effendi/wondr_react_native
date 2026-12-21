@@ -6,7 +6,7 @@ import useScreenStyles from "../../hooks/useScreenStyles";
 import { colors } from "../../theme/colors";
 import { font } from "../../theme/fonts";
 
-// Same card as the recording-consent dialog (FigCraft R03), used here for 03h "Konfirmasi log out".
+// Bottom confirmation card (FigCraft 03h). density="compact" is the recording-consent card (FigCraft R03).
 const createStyles = (u: number) =>
   StyleSheet.create({
     scrim: {
@@ -39,6 +39,9 @@ const createStyles = (u: number) =>
       marginTop: 8 * u,
     },
     actions: { marginTop: 24 * u, gap: 8 * u },
+    cardCompact: { paddingTop: 16 * u },
+    bodyCompact: { fontSize: 12 * u, lineHeight: 16 * u },
+    actionsCompact: { marginTop: 16 * u },
   });
 
 interface ConfirmDialogProps {
@@ -51,6 +54,10 @@ interface ConfirmDialogProps {
   onConfirm: () => void;
   /** Also runs for the Android back button. */
   onCancel: () => void;
+  /** 'compact' is the recording-consent card: 16 padding all round, 12/16 body, 16 above the buttons. */
+  density?: "regular" | "compact";
+  /** Android back. Defaults to onCancel. */
+  onRequestClose?: () => void;
 }
 
 /** Bottom card on a dimmed screen asking the user to confirm an action. */
@@ -63,7 +70,10 @@ export default function ConfirmDialog({
   cancelLabel = "Batal",
   onConfirm,
   onCancel,
+  density = "regular",
+  onRequestClose,
 }: ConfirmDialogProps) {
+  const compact = density === "compact";
   const { unit, styles } = useScreenStyles(createStyles);
   const insets = useSafeAreaInsets();
 
@@ -73,18 +83,24 @@ export default function ConfirmDialog({
       transparent
       animationType="fade"
       statusBarTranslucent
-      onRequestClose={onCancel}
+      onRequestClose={onRequestClose ?? onCancel}
     >
       <View style={styles.scrim}>
         <View
           accessibilityViewIsModal
-          style={[styles.card, { marginBottom: insets.bottom + 16 * unit }]}
+          style={[
+            styles.card,
+            compact && styles.cardCompact,
+            { marginBottom: insets.bottom + 16 * unit },
+          ]}
         >
           <Text accessibilityRole="header" style={styles.title}>
             {title}
           </Text>
-          <Text style={styles.body}>{message}</Text>
-          <View style={styles.actions}>
+          <Text style={[styles.body, compact && styles.bodyCompact]}>
+            {message}
+          </Text>
+          <View style={[styles.actions, compact && styles.actionsCompact]}>
             <PillButton
               label={confirmLabel}
               variant={confirmVariant}

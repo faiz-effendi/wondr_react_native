@@ -12,6 +12,7 @@ import type { CopyState } from "@/shared/hooks/useCopyToClipboard";
 import useScreenStyles from "@/shared/hooks/useScreenStyles";
 import { colors } from "@/shared/theme/colors";
 import { font } from "@/shared/theme/fonts";
+import { pressedFeedback } from "@/shared/theme/interaction";
 
 const createStyles = (u: number) =>
   StyleSheet.create({
@@ -74,7 +75,6 @@ const createStyles = (u: number) =>
       borderWidth: 1.5,
       borderColor: colors.dangerText,
     },
-    pressed: { opacity: 0.75, transform: [{ scale: 0.98 }] },
     buttonLabel: {
       fontFamily: font.demi,
       fontSize: 15 * u,
@@ -140,7 +140,7 @@ export default function TicketNumberCard({
         style={({ pressed }) => [
           styles.button,
           failed && styles.buttonFailed,
-          pressed && styles.pressed,
+          pressed && pressedFeedback,
         ]}
       >
         <WondrIcon

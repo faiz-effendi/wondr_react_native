@@ -1,10 +1,9 @@
 import type { CardFlow, PinStage, SheetStep } from '../../types';
 import type { CardIntent, CardStatus } from '@/shared/types';
-import type { Styles } from './styles';
 import { useState } from 'react';
 import { ActivityIndicator, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { BottomSheetModal, Button, PinInput, WondrIcon } from '@/shared/components';
+import { BottomSheetModal, Button, PillButton, PinInput, WondrIcon } from '@/shared/components';
 import DigitalCard from '../../components/DigitalCard';
 import MenuRow from '../../components/MenuRow';
 import { cardInfo, maskedCard } from '../../cardInfo';
@@ -18,24 +17,6 @@ import { createStyles } from './styles';
 
 const PROCESSING_MS = 1200;
 const maskedNumber = maskedCard(cardInfo.number);
-
-type SheetButtonVariant = 'primary' | 'secondary' | 'danger';
-
-interface SheetButtonProps {
-  label: string;
-  onPress: () => void;
-  variant?: SheetButtonVariant;
-  disabled?: boolean;
-  styles: Styles;
-}
-
-function SheetButton({ label, onPress, variant = 'primary', disabled, styles }: SheetButtonProps) {
-  return (
-    <Button label={label} onPress={disabled ? undefined : onPress} style={[styles.action, styles[variant], disabled && styles.disabledAction]}>
-      <Text style={[styles.actionText, variant === 'danger' && styles.dangerText]}>{label}</Text>
-    </Button>
-  );
-}
 
 interface CardSettingsScreenProps {
   intent: CardIntent | null;
@@ -125,8 +106,8 @@ export default function CardSettingsScreen({ intent, cardStatus, onBlocked, onUn
             />
           </View>
           <View style={styles.actions}>
-            <SheetButton label={isConfirmStage ? 'Kembali' : 'Batal'} variant="secondary" onPress={isConfirmStage ? backFromConfirm : closeSheet} styles={styles} />
-            <SheetButton label="Lanjut" onPress={submitPin} disabled={currentPin.length !== 6} styles={styles} />
+            <PillButton label={isConfirmStage ? 'Kembali' : 'Batal'} variant="secondary" onPress={isConfirmStage ? backFromConfirm : closeSheet} style={styles.sheetAction} />
+            <PillButton label="Lanjut" onPress={submitPin} disabled={currentPin.length !== 6} style={styles.sheetAction} />
           </View>
         </>
       );
@@ -147,8 +128,8 @@ export default function CardSettingsScreen({ intent, cardStatus, onBlocked, onUn
                 : `PIN kartu ${maskedNumber} akan diganti dengan PIN baru yang kamu buat.`}
           </Text>
           <View style={styles.actions}>
-            <SheetButton label="Batal" variant="secondary" onPress={closeSheet} styles={styles} />
-            <SheetButton label={block ? 'Ya, blokir' : unblock ? 'Ya, buka blokir' : 'Ya, ganti PIN'} variant={block ? 'danger' : 'primary'} onPress={startProcessing} styles={styles} />
+            <PillButton label="Batal" variant="secondary" onPress={closeSheet} style={styles.sheetAction} />
+            <PillButton label={block ? 'Ya, blokir' : unblock ? 'Ya, buka blokir' : 'Ya, ganti PIN'} variant={block ? 'danger' : 'primary'} onPress={startProcessing} style={styles.sheetAction} />
           </View>
         </>
       );
@@ -175,7 +156,7 @@ export default function CardSettingsScreen({ intent, cardStatus, onBlocked, onUn
               : 'Gunakan PIN baru untuk transaksi berikutnya.'}
         </Text>
         <View style={styles.actions}>
-          <SheetButton label="Selesai" onPress={closeSheet} styles={styles} />
+          <PillButton label="Selesai" onPress={closeSheet} style={styles.sheetAction} />
         </View>
       </>
     );

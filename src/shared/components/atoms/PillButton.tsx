@@ -5,6 +5,7 @@ import { colors } from '../../theme/colors';
 import { font } from '../../theme/fonts';
 import type { MciGlyphName } from '../../types';
 import WondrIcon from './WondrIcon';
+import { pressedFeedback } from '../../theme/interaction';
 
 export type PillButtonVariant = 'primary' | 'secondary' | 'danger';
 
@@ -15,7 +16,6 @@ const createStyles = (u: number) => StyleSheet.create({
   button: { minHeight: 48 * u, borderRadius: 24 * u, paddingHorizontal: 16 * u, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 * u },
   secondary: { borderWidth: 1, borderColor: colors.buttonBorder },
   disabled: { backgroundColor: colors.track, borderColor: colors.track },
-  pressed: { opacity: 0.75, transform: [{ scale: 0.98 }] },
   label: { fontFamily: font.demi, fontSize: 16 * u, lineHeight: 20 * u },
 });
 
@@ -45,7 +45,7 @@ export default function PillButton({ label, onPress, variant = 'primary', icon, 
         { backgroundColor: fills[variant] },
         variant === 'secondary' && styles.secondary,
         disabled && styles.disabled,
-        pressed && styles.pressed,
+        pressed && pressedFeedback,
         style,
       ]}
     >

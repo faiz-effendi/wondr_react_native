@@ -4,6 +4,7 @@ import useScreenStyles from '@/shared/hooks/useScreenStyles';
 import { colors } from '@/shared/theme/colors';
 import { font } from '@/shared/theme/fonts';
 import type { CallReasonOption } from '../callReasons';
+import { pressedFeedback } from '@/shared/theme/interaction';
 
 const createStyles = (u: number) => StyleSheet.create({
   option: {
@@ -21,7 +22,6 @@ const createStyles = (u: number) => StyleSheet.create({
   },
   radioOn: { borderColor: colors.tealIcon, backgroundColor: colors.tealIcon },
   dot: { width: 10 * u, height: 10 * u, borderRadius: 5 * u, backgroundColor: colors.white },
-  pressed: { opacity: 0.75 },
 });
 
 interface ReasonOptionProps {
@@ -39,7 +39,7 @@ export default function ReasonOption({ option, selected, onPress }: ReasonOption
       accessibilityLabel={`${option.label}. ${option.description}`}
       accessibilityState={{ checked: selected }}
       onPress={onPress}
-      style={({ pressed }) => [styles.option, selected && styles.selected, pressed && styles.pressed]}
+      style={({ pressed }) => [styles.option, selected && styles.selected, pressed && pressedFeedback]}
     >
       <View style={[styles.iconBox, { backgroundColor: option.tint }]}>
         <WondrIcon name={option.icon} size={24 * unit} />
