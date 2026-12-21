@@ -3,9 +3,7 @@ import { colors } from '@/shared/theme/colors';
 import { font } from '@/shared/theme/fonts';
 export const createStyles = (u: number) => StyleSheet.create({
   content: { flexGrow: 1, backgroundColor: colors.white },
-  header: { backgroundColor: colors.grey, paddingHorizontal: 24 * u, paddingBottom: 12 * u },
-  back: { width: 48 * u, height: 18 * u, justifyContent: 'center', marginLeft: -6 * u },
-  title: { fontFamily: font.bold, fontSize: 26 * u, lineHeight: 36 * u, color: colors.ink, marginTop: 24 * u },
+  header: { paddingBottom: 12 * u },
   cardWrap: { paddingHorizontal: 24 * u, marginTop: 24 * u },
   info: { marginHorizontal: 24 * u, marginTop: 16 * u, borderWidth: 1, borderColor: colors.divider, borderRadius: 22 * u, paddingHorizontal: 16 * u, backgroundColor: colors.white },
   infoRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 14 * u, gap: 12 * u },

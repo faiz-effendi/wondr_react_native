@@ -2,7 +2,7 @@ import type { CardIntent, Shortcut } from '@/shared/types';
 import { useState } from 'react';
 import { Linking, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Button, Divider, IconTile, InlineAlert, ListRow, SearchField, ShortcutTile, WondrIcon } from '@/shared/components';
+import { Divider, IconTile, InlineAlert, ListRow, ScreenHeader, SearchField, ShortcutTile } from '@/shared/components';
 import { colors } from '@/shared/theme/colors';
 import { getApiErrorMessage, isUnauthorized } from '@/lib/http/apiErrors';
 import useAbortableRequest from '@/shared/hooks/useAbortableRequest';
@@ -83,11 +83,13 @@ export default function SupportScreen({
   return (
     <View style={globalStyles.screen}>
       <ScrollView contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 24 * unit }]} keyboardShouldPersistTaps="handled">
-        <View style={[styles.header, { paddingTop: insets.top + 12 * unit }]}>
-          <Button label={backLabel} onPress={onBack} style={styles.back}>
-            <WondrIcon name="arrow-left" size={24 * unit} />
-          </Button>
-          <Text style={styles.title}>Hai, ada yang bisa kami bantu?</Text>
+        <ScreenHeader
+          variant="large"
+          title="Hai, ada yang bisa kami bantu?"
+          onBack={onBack}
+          backLabel={backLabel}
+          topInset={insets.top}
+        >
           <SearchField
             accessibilityLabel="Cari pertanyaan"
             value={query}
@@ -95,7 +97,7 @@ export default function SupportScreen({
             placeholder="Ketik pertanyaanmu"
             style={styles.search}
           />
-        </View>
+        </ScreenHeader>
 
         <View style={styles.body}>
           <View style={styles.sectionHeader}>

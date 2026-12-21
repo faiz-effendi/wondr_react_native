@@ -3,7 +3,7 @@ import type { CardIntent, CardStatus } from '@/shared/types';
 import { useState } from 'react';
 import { ActivityIndicator, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { BottomSheetModal, Button, Divider, PillButton, PinInput, WondrIcon } from '@/shared/components';
+import { BottomSheetModal, Divider, PillButton, PinInput, ScreenHeader, WondrIcon } from '@/shared/components';
 import DigitalCard from '../../components/DigitalCard';
 import MenuRow from '../../components/MenuRow';
 import { cardInfo, maskedCard } from '../../cardInfo';
@@ -171,12 +171,15 @@ export default function CardSettingsScreen({ intent, cardStatus, onBlocked, onUn
   return (
     <View style={globalStyles.screen}>
       <ScrollView contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 24 * unit }]}>
-        <View style={[styles.header, { paddingTop: insets.top + 12 * unit }]}>
-          <Button label="Kembali ke beranda" onPress={onBack} style={styles.back}>
-            <WondrIcon name="arrow-left" size={24 * unit} />
-          </Button>
-          <Text accessibilityRole="header" style={styles.title}>Pengaturan Kartu</Text>
-        </View>
+        <ScreenHeader
+          variant="large"
+          title="Pengaturan Kartu"
+          onBack={onBack}
+          backLabel="Kembali ke beranda"
+          topInset={insets.top}
+          backHeight={18}
+          style={styles.header}
+        />
 
         <View style={styles.cardWrap}><DigitalCard status={cardStatus} /></View>
 

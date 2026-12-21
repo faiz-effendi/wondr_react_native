@@ -5,24 +5,6 @@ import { font } from "@/shared/theme/fonts";
 export const createStyles = (u: number) =>
   StyleSheet.create({
     content: { flexGrow: 1, backgroundColor: colors.white },
-    header: {
-      backgroundColor: colors.grey,
-      paddingHorizontal: 24 * u,
-      paddingBottom: 24 * u,
-    },
-    back: {
-      width: 48 * u,
-      height: 28 * u,
-      justifyContent: "center",
-      marginLeft: -6 * u,
-    },
-    title: {
-      fontFamily: font.bold,
-      fontSize: 26 * u,
-      lineHeight: 36 * u,
-      color: colors.ink,
-      marginTop: 24 * u,
-    },
     search: { marginTop: 24 * u },
     body: { paddingTop: 32 * u },
     sectionHeader: {
