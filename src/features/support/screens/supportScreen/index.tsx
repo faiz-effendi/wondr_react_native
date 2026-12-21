@@ -1,10 +1,11 @@
 import type { CardIntent, Shortcut } from '@/shared/types';
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import { Linking, ScrollView, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Button, WondrIcon } from '@/shared/components';
 import { colors } from '@/shared/theme/colors';
 import { getApiErrorMessage, isUnauthorized } from '@/lib/http/apiErrors';
+import useAbortableRequest from '@/shared/hooks/useAbortableRequest';
 import useScreenStyles from '@/shared/hooks/useScreenStyles';
 import { globalStyles } from '@/shared/theme/globalStyles';
 import { noop } from '@/shared/utils/noop';
@@ -39,13 +40,11 @@ export default function SupportScreen({
   const [error, setError] = useState('');
   const [openingWhatsApp, setOpeningWhatsApp] = useState(false);
   const [query, setQuery] = useState('');
-  const biometricRequest = useRef<AbortController | null>(null);
+  const biometricRequest = useAbortableRequest();
   const reportLabel = signedIn ? 'Riwayat laporan' : 'Cek laporan';
 
-  useLayoutEffect(() => () => biometricRequest.current?.abort(), []);
-
   async function handleCardService(intent: CardIntent) {
-    if (biometricRequest.current) return;
+    if (biometricRequest.isActive()) return;
     setError('');
     if (signedIn) {
       onOpenCardSettings(intent);
@@ -55,18 +54,17 @@ export default function SupportScreen({
       onSignInRequired();
       return;
     }
-    const request = new AbortController();
-    biometricRequest.current = request;
+    const signal = biometricRequest.next();
     try {
-      await onBiometricSignIn(request.signal);
-      if (!request.signal.aborted) onOpenCardSettings(intent);
+      await onBiometricSignIn(signal);
+      if (!signal.aborted) onOpenCardSettings(intent);
     } catch (err) {
-      if (request.signal.aborted) return;
+      if (signal.aborted) return;
       // 401: the stored token is gone or was refused (CustomerAuth already cleared it), so sign in with the password.
       if (isUnauthorized(err)) onSignInRequired();
       else setError(getApiErrorMessage(err, { fallback: 'Biometrik belum berhasil. Coba lagi atau masuk dengan kata sandi.' }));
     } finally {
-      biometricRequest.current = null;
+      biometricRequest.done(signal);
     }
   }
 
