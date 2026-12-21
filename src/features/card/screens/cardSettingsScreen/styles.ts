@@ -11,7 +11,8 @@ export const createStyles = (u: number) => StyleSheet.create({
   infoRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 14 * u, gap: 12 * u },
   infoLabel: { fontFamily: font.regular, fontSize: 12 * u, color: colors.textSecondary },
   infoValue: { flexShrink: 1, fontFamily: font.demi, fontSize: 13 * u, color: colors.ink, textAlign: 'right' },
-  infoValueBlocked: { color: colors.dangerText },  sectionTitle: { fontFamily: font.bold, fontSize: 20 * u, color: colors.ink, marginTop: 32 * u, paddingHorizontal: 24 * u },
+  infoValueBlocked: { color: colors.dangerText },
+  sectionTitle: { fontFamily: font.bold, fontSize: 20 * u, color: colors.ink, marginTop: 32 * u, paddingHorizontal: 24 * u },
   menu: { marginHorizontal: 24 * u, marginTop: 16 * u, borderWidth: 1, borderColor: colors.divider, borderRadius: 22 * u, backgroundColor: colors.white, overflow: 'hidden' },
 
   sheetTitle: { fontFamily: font.bold, fontSize: 22 * u, lineHeight: 28 * u, color: colors.ink, textAlign: 'center' },

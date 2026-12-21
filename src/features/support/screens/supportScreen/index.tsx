@@ -1,8 +1,8 @@
 import type { CardIntent, Shortcut } from '@/shared/types';
 import { useState } from 'react';
-import { Linking, ScrollView, Text, TextInput, View } from 'react-native';
+import { Linking, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Button, Divider, WondrIcon } from '@/shared/components';
+import { Button, Divider, IconTile, InlineAlert, ListRow, SearchField, ShortcutTile, WondrIcon } from '@/shared/components';
 import { colors } from '@/shared/theme/colors';
 import { getApiErrorMessage, isUnauthorized } from '@/lib/http/apiErrors';
 import useAbortableRequest from '@/shared/hooks/useAbortableRequest';
@@ -88,17 +88,13 @@ export default function SupportScreen({
             <WondrIcon name="arrow-left" size={24 * unit} />
           </Button>
           <Text style={styles.title}>Hai, ada yang bisa kami bantu?</Text>
-          <View style={styles.search}>
-            <WondrIcon name="magnify" size={24 * unit} />
-            <TextInput
-              accessibilityLabel="Cari pertanyaan"
-              value={query}
-              onChangeText={setQuery}
-              placeholder="Ketik pertanyaanmu"
-              placeholderTextColor={colors.muted}
-              style={styles.searchInput}
-            />
-          </View>
+          <SearchField
+            accessibilityLabel="Cari pertanyaan"
+            value={query}
+            onChangeText={setQuery}
+            placeholder="Ketik pertanyaanmu"
+            style={styles.search}
+          />
         </View>
 
         <View style={styles.body}>
@@ -107,51 +103,49 @@ export default function SupportScreen({
           </View>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.shortcuts}>
             {popularComplaints.map(({ label, icon, color, intent }) => (
-              <Button key={label} label={label} onPress={intent ? () => handleCardService(intent) : noop} style={styles.shortcut}>
-                <View style={[styles.shortcutIcon, { backgroundColor: color }]}>
-                  <WondrIcon name={icon} size={30 * unit} />
-                </View>
-                <Text style={styles.shortcutLabel}>{label}</Text>
-              </Button>
+              <ShortcutTile
+                key={label}
+                icon={icon}
+                label={label}
+                color={color}
+                iconSize={30}
+                onPress={intent ? () => handleCardService(intent) : noop}
+                style={styles.shortcut}
+                labelStyle={styles.shortcutLabel}
+              />
             ))}
           </ScrollView>
 
           <Text style={[styles.sectionTitle, styles.helpTitle]}>Butuh bantuan lain?</Text>
           <View style={styles.options}>
-            <Button label="Telepon bebas pulsa" onPress={onOpenCall} style={styles.option}>
-              <View style={[styles.optionIcon, styles.phoneIcon]}><WondrIcon name="phone-outline" size={26 * unit} /></View>
-              <View style={styles.optionCopy}>
-                <Text style={styles.optionTitle}>Telepon bebas pulsa</Text>
-                <Text style={styles.optionDescription}>Hubungi CS lewat internet</Text>
-              </View>
-              <WondrIcon name="chevron-right" size={24 * unit} />
-            </Button>
+            <ListRow
+              title="Telepon bebas pulsa"
+              description="Hubungi CS lewat internet"
+              leading={<IconTile icon="phone-outline" size={46} iconSize={26} radius={16} background={colors.turquoise} />}
+              onPress={onOpenCall}
+            />
             <Divider />
-            <Button label="WhatsApp BNI" onPress={openingWhatsApp ? undefined : openWhatsApp} style={styles.option}>
-              <View style={[styles.optionIcon, styles.whatsappIcon]}><WondrIcon name="whatsapp" size={28 * unit} /></View>
-              <View style={styles.optionCopy}>
-                <Text style={styles.optionTitle}>CS WhatsApp Bot</Text>
-                <Text style={styles.optionDescription}>{openingWhatsApp ? 'Membuka WhatsApp…' : 'Chat dengan WhatsApp BNI'}</Text>
-              </View>
-              <WondrIcon name="chevron-right" size={24 * unit} />
-            </Button>
+            <ListRow
+              title="CS WhatsApp Bot"
+              description={openingWhatsApp ? 'Membuka WhatsApp…' : 'Chat dengan WhatsApp BNI'}
+              accessibilityLabel="WhatsApp BNI"
+              leading={<IconTile icon="whatsapp" size={46} iconSize={28} radius={16} background={colors.turquoise} />}
+              onPress={openingWhatsApp ? noop : openWhatsApp}
+            />
           </View>
           <Text accessibilityRole="header" style={[styles.sectionTitle, styles.reportTitle]}>
             {signedIn ? 'Laporan ke CS' : 'Riwayat laporan'}
           </Text>
           <View style={styles.options}>
-            <Button label={reportLabel} onPress={onOpenReports} style={[styles.option, styles.reportOption]}>
-              <View style={[styles.optionIcon, styles.ticket]}>
-                <WondrIcon name="ticket-confirmation-outline" size={24 * unit} />
-              </View>
-              <View style={styles.optionCopy}>
-                <Text style={styles.optionTitle}>{reportLabel}</Text>
-                <Text style={styles.optionDescription}>{signedIn ? 'Lihat laporan di akunmu' : 'Lihat perkembangan laporan'}</Text>
-              </View>
-              <WondrIcon name="chevron-right" size={24 * unit} />
-            </Button>
+            <ListRow
+              title={reportLabel}
+              description={signedIn ? 'Lihat laporan di akunmu' : 'Lihat perkembangan laporan'}
+              leading={<IconTile icon="ticket-confirmation-outline" size={46} iconSize={24} radius={16} background={colors.orange} />}
+              onPress={onOpenReports}
+              style={styles.reportOption}
+            />
           </View>
-          {!!error && <Text accessibilityRole="alert" style={styles.error}>{error}</Text>}
+          {!!error && <InlineAlert message={error} textStyle={styles.error} />}
         </View>
       </ScrollView>
     </View>

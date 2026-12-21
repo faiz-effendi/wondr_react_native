@@ -1,15 +1,14 @@
 import { useCallback, useRef, useState } from 'react';
 import type { ComponentRef } from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView, Text, TextInput, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, ScrollView, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { getApiErrorMessage, isApiError } from '@/lib/http/apiErrors';
-import { PillButton, ScreenHeader, WondrIcon } from '@/shared/components';
+import { HintCard, InlineAlert, PillButton, ScreenHeader, TextField } from '@/shared/components';
 import useScreenStyles from '@/shared/hooks/useScreenStyles';
 import useAbortableRequest from '@/shared/hooks/useAbortableRequest';
 import useAndroidBack from '@/shared/hooks/useAndroidBack';
 import useAsyncAction from '@/shared/hooks/useAsyncAction';
 import useCooldown from '@/shared/hooks/useCooldown';
-import { colors } from '@/shared/theme/colors';
 import { globalStyles } from '@/shared/theme/globalStyles';
 import { lookupReport } from '../../api';
 import type { ReportDetail } from '../../api';
@@ -94,57 +93,43 @@ export default function ReportLookupScreen({ onBack }: ReportLookupScreenProps) 
         <ScrollView key={report ? 'detail' : 'form'} contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 24 * unit }]} keyboardShouldPersistTaps="handled">
           {report ? <ReportContents report={report} /> : (
             <>
-              <View style={styles.hint}>
-                <View style={styles.iconTile}><WondrIcon name="ticket-confirmation-outline" size={24 * unit} /></View>
-                <Text style={styles.hintText}>Pakai nomor laporan yang kamu terima dari CS.</Text>
-              </View>
-              <View style={styles.field}>
-                <Text style={styles.label}>Nomor laporan</Text>
-                <TextInput
-                  ref={reportInput}
-                  accessibilityLabel="Nomor laporan"
-                  autoCapitalize="characters"
-                  autoCorrect={false}
-                  editable={!loading}
-                  maxLength={30}
-                  onChangeText={value => { setReportNumber(value); if (showFieldError) setError(null); }}
-                  onSubmitEditing={() => phoneInput.current?.focus()}
-                  placeholder="Contoh: TKT-20261210-0001"
-                  placeholderTextColor={colors.textSecondary}
-                  returnKeyType="next"
-                  selectTextOnFocus
-                  style={[styles.input, showFieldError && styles.inputError]}
-                  submitBehavior="submit"
-                  value={reportNumber}
-                />
-              </View>
-              <View style={styles.field}>
-                <Text style={styles.label}>Nomor HP</Text>
-                <TextInput
-                  ref={phoneInput}
-                  accessibilityLabel="Nomor HP"
-                  accessibilityHint="Pakai nomor HP yang dicatat CS saat laporan dibuat."
-                  autoComplete="off"
-                  autoCorrect={false}
-                  editable={!loading}
-                  keyboardType="phone-pad"
-                  maxLength={20}
-                  onChangeText={value => { setPhoneNumber(value); if (showFieldError) setError(null); }}
-                  onSubmitEditing={() => void search()}
-                  placeholder="Contoh: 08XXXXXXXXXX"
-                  placeholderTextColor={colors.textSecondary}
-                  returnKeyType="search"
-                  style={[styles.input, showFieldError && styles.inputError]}
-                  value={phoneNumber}
-                />
-                <Text style={styles.bodyText}>Pakai nomor HP yang dicatat CS saat laporan dibuat.</Text>
-              </View>
-              {error ? (
-                <View accessibilityRole="alert" accessibilityLiveRegion="polite" style={styles.alert}>
-                  <Text style={styles.alertTitle}>{error.title}</Text>
-                  <Text style={styles.alertBody}>{error.message}</Text>
-                </View>
-              ) : null}
+              <HintCard icon="ticket-confirmation-outline" text="Pakai nomor laporan yang kamu terima dari CS." />
+              <TextField
+                label="Nomor laporan"
+                inputRef={reportInput}
+                style={styles.field}
+                error={showFieldError}
+                autoCapitalize="characters"
+                autoCorrect={false}
+                editable={!loading}
+                maxLength={30}
+                onChangeText={value => { setReportNumber(value); if (showFieldError) setError(null); }}
+                onSubmitEditing={() => phoneInput.current?.focus()}
+                placeholder="Contoh: TKT-20261210-0001"
+                returnKeyType="next"
+                selectTextOnFocus
+                submitBehavior="submit"
+                value={reportNumber}
+              />
+              <TextField
+                label="Nomor HP"
+                inputRef={phoneInput}
+                style={styles.field}
+                error={showFieldError}
+                helperText="Pakai nomor HP yang dicatat CS saat laporan dibuat."
+                accessibilityHint="Pakai nomor HP yang dicatat CS saat laporan dibuat."
+                autoComplete="off"
+                autoCorrect={false}
+                editable={!loading}
+                keyboardType="phone-pad"
+                maxLength={20}
+                onChangeText={value => { setPhoneNumber(value); if (showFieldError) setError(null); }}
+                onSubmitEditing={() => void search()}
+                placeholder="Contoh: 08XXXXXXXXXX"
+                returnKeyType="search"
+                value={phoneNumber}
+              />
+              {error ? <InlineAlert appearance="box" title={error.title} message={error.message} /> : null}
               {error?.kind === 'missing' ? (
                 <PillButton label="Ubah nomor" onPress={editNumber} style={styles.button} />
               ) : (

@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 import type { StyleProp, ViewStyle } from "react-native";
-import {
+import {
   Pressable,
   StyleSheet,
   Text,

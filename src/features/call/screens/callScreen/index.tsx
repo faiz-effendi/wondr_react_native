@@ -1,6 +1,6 @@
 import { ScrollView, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { ActionTile, PillButton, ScreenHeader, StatusCard, WondrIcon } from "@/shared/components";
+import { ActionTile, InlineAlert, PillButton, ScreenHeader, StatusCard, WondrIcon } from "@/shared/components";
 import useElapsedSeconds from "@/shared/hooks/useElapsedSeconds";
 import useScreenStyles from "@/shared/hooks/useScreenStyles";
 import { colors } from "@/shared/theme/colors";
@@ -96,7 +96,7 @@ export default function CallScreen({ onExit, returnPlace, exitLabel }: CallScree
             ) : null}
           </InfoCard>
           {state.errorMessage ? (
-            <Text style={styles.endedError}>{state.errorMessage}</Text>
+            <InlineAlert announce={false} message={state.errorMessage} textStyle={styles.endedError} />
           ) : null}
         </ScrollView>
         <View

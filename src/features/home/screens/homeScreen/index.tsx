@@ -1,14 +1,14 @@
 import type { Shortcut } from "@/shared/types";
 import type { Styles } from "./styles";
 import { useState } from "react";
-import {
-  Image,
+import {
+  Image,
   ScrollView,
   Text,
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { Button, Brand, ConfirmDialog, HorizontalCarousel, ShortcutGrid, WondrIcon } from "@/shared/components";
+import { Brand, Button, ConfirmDialog, HorizontalCarousel, SectionHeading, ShortcutGrid, WondrIcon } from "@/shared/components";
 import { colors } from "@/shared/theme/colors";
 import { images } from "@/shared/theme/images";
 import useScreenStyles from "@/shared/hooks/useScreenStyles";
@@ -146,27 +146,6 @@ function DashboardHeader({
   );
 }
 
-interface SectionHeadingProps {
-  title: string;
-  action?: string;
-  styles: Styles;
-}
-
-function SectionHeading({ title, action, styles }: SectionHeadingProps) {
-  return (
-    <View style={styles.sectionHeading}>
-      <Text accessibilityRole="header" style={styles.heading}>
-        {title}
-      </Text>
-      {action && (
-        <Button label={`${action} ${title}`} style={styles.headingAction}>
-          <Text style={styles.link}>{action}</Text>
-        </Button>
-      )}
-    </View>
-  );
-}
-
 interface UnitStylesProps {
   unit: number;
   styles: Styles;
@@ -185,11 +164,7 @@ function AccountSection({
 }: AccountSectionProps) {
   return (
     <View style={styles.accounts}>
-      <SectionHeading
-        title="Your transaction accounts"
-        action="See All"
-        styles={styles}
-      />
+      <SectionHeading title="Your transaction accounts" actionLabel="See All" style={styles.sectionHeading} titleStyle={styles.heading} actionStyle={styles.headingAction} actionTextStyle={styles.link} />
       <View style={styles.cards}>
         <HorizontalCarousel
           itemWidths={[66 * unit, ...accounts.map(() => 250 * unit)]}
@@ -270,7 +245,7 @@ interface PromoSectionProps extends UnitStylesProps {
 function PromoSection({ unit, styles, onOpenPromo }: PromoSectionProps) {
   return (
     <View style={styles.promoSection}>
-      <SectionHeading title="Promos for you" action="See All" styles={styles} />
+      <SectionHeading title="Promos for you" actionLabel="See All" style={styles.sectionHeading} titleStyle={styles.heading} actionStyle={styles.headingAction} actionTextStyle={styles.link} />
       <View style={styles.promoRow}>
         <HorizontalCarousel
           itemWidths={promos.map(() => PROMO_WIDTH * unit)}
@@ -301,7 +276,7 @@ interface UnitStylesProps {
 function TopUps({ unit, styles }: UnitStylesProps) {
   return (
     <View style={styles.topUps}>
-      <SectionHeading title="Your top-ups" styles={styles} />
+      <SectionHeading title="Your top-ups" style={styles.sectionHeading} titleStyle={styles.heading} actionStyle={styles.headingAction} actionTextStyle={styles.link} />
       <View style={styles.topUpCards}>
         <Button label="GoPay, balance Rp3.962" style={styles.wallet}>
           <View style={styles.walletArtwork}>
@@ -377,11 +352,7 @@ export default function HomeScreen({
           onOpenPortfolio={onOpenPortfolio}
         />
         <View style={styles.picks}>
-          <SectionHeading
-            title="Your top picks"
-            action="Edit"
-            styles={styles}
-          />
+          <SectionHeading title="Your top picks" actionLabel="Edit" style={styles.sectionHeading} titleStyle={styles.heading} actionStyle={styles.headingAction} actionTextStyle={styles.link} />
           <View style={styles.picksGrid}>
             <ShortcutGrid items={shortcuts} />
           </View>

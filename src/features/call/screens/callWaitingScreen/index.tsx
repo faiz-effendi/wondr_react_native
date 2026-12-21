@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 import { ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { PillButton, ScreenHeader } from '@/shared/components';
+import { InlineAlert, PillButton, ScreenHeader } from '@/shared/components';
 import useScreenStyles from '@/shared/hooks/useScreenStyles';
 import { globalStyles } from '@/shared/theme/globalStyles';
 import type { CallReason } from '../../api/types';
@@ -83,7 +83,7 @@ export default function CallWaitingScreen({ onExit, onRetry, exitLabel = 'Kembal
         <View style={styles.illustrationWaiting}><CallIllustration variant="queue" /></View>
         <Text accessibilityRole="header" style={[styles.title, styles.titleWaiting]}>Menghubungkan ke CS…</Text>
         <Text style={styles.body}>Sebentar ya, kami sedang mencarikan CS terbaik untukmu.</Text>
-        {transientError ? <Text accessibilityRole="alert" style={styles.error}>{transientError}</Text> : null}
+        {transientError ? <InlineAlert message={transientError} textStyle={styles.error} /> : null}
         <InfoCard style={styles.info}>
           {reason ? <InfoRow label="Keperluan" value={callReasonLabel(reason)} /> : null}
           <InfoRow label="Biaya" value="Gratis" tone="success" />

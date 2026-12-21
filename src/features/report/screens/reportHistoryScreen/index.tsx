@@ -1,19 +1,21 @@
 import { useCallback, useState } from "react";
 import {
-  ActivityIndicator,
   FlatList,
   ScrollView,
-  Text,
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { PillButton, ScreenHeader, WondrIcon } from "@/shared/components";
+import {
+  EmptyState,
+  ErrorState,
+  LoadingState,
+  ScreenHeader,
+} from "@/shared/components";
 import useScreenStyles from "@/shared/hooks/useScreenStyles";
 import useAbortableRequest from "@/shared/hooks/useAbortableRequest";
 import useAndroidBack from "@/shared/hooks/useAndroidBack";
 import useLatestRef from "@/shared/hooks/useLatestRef";
 import usePaginatedList from "@/shared/hooks/usePaginatedList";
-import { colors } from "@/shared/theme/colors";
 import { globalStyles } from "@/shared/theme/globalStyles";
 import {
   getApiErrorMessage,
@@ -57,38 +59,6 @@ function getErrorMessage(error: unknown, detail: boolean): string {
 
 function canRetry(error: unknown, detail: boolean): boolean {
   return !(isApiError(error, 403) || (detail && isApiError(error, 404)));
-}
-
-function LoadingReport({ label }: { label: string }) {
-  const { styles } = useScreenStyles(createStyles);
-  return (
-    <View style={styles.feedback} accessibilityLiveRegion="polite">
-      <ActivityIndicator color={colors.tealIcon} />
-      <Text style={styles.message}>{label}</Text>
-    </View>
-  );
-}
-
-function ReportLoadError({
-  error,
-  detail = false,
-  onRetry,
-}: {
-  error: unknown;
-  detail?: boolean;
-  onRetry: () => void;
-}) {
-  const { styles } = useScreenStyles(createStyles);
-  return (
-    <View style={styles.feedback}>
-      <Text accessibilityRole="alert" style={styles.message}>
-        {getErrorMessage(error, detail)}
-      </Text>
-      {canRetry(error, detail) && (
-        <PillButton label="Coba lagi" variant="secondary" onPress={onRetry} />
-      )}
-    </View>
-  );
 }
 
 function ReportSeparator() {
@@ -177,29 +147,28 @@ export default function ReportHistoryScreen({
 
   const empty =
     list.status === "loading" ? (
-      <LoadingReport label="Memuat laporan…" />
+      <LoadingState label="Memuat laporan…" />
     ) : list.status === "error" ? (
-      <ReportLoadError error={list.error} onRetry={() => void load(1)} />
+      <ErrorState
+        message={getErrorMessage(list.error, false)}
+        onRetry={canRetry(list.error, false) ? () => void load(1) : undefined}
+      />
     ) : (
-      <View style={[styles.card, styles.emptyCard]}>
-        <View style={styles.iconTile}>
-          <WondrIcon name="ticket-confirmation-outline" size={24 * unit} />
-        </View>
-        <Text accessibilityRole="header" style={styles.emptyTitle}>
-          Belum ada laporan
-        </Text>
-        <Text style={styles.message}>
-          Laporan yang tercatat di akunmu akan muncul di sini.
-        </Text>
-      </View>
+      <EmptyState
+        icon="ticket-confirmation-outline"
+        title="Belum ada laporan"
+        message="Laporan yang tercatat di akunmu akan muncul di sini."
+      />
     );
   const footer =
     more.status === "loading" ? (
-      <LoadingReport label="Memuat laporan lainnya…" />
+      <LoadingState label="Memuat laporan lainnya…" />
     ) : more.status === "error" && nextPage !== null ? (
-      <ReportLoadError
-        error={more.error}
-        onRetry={() => void load(nextPage)}
+      <ErrorState
+        message={getErrorMessage(more.error, false)}
+        onRetry={
+          canRetry(more.error, false) ? () => void load(nextPage) : undefined
+        }
       />
     ) : undefined;
 
@@ -247,12 +216,15 @@ export default function ReportHistoryScreen({
             contentContainerStyle={[contentStyle, styles.detailContent]}
           >
             {detail.status === "loading" ? (
-              <LoadingReport label="Memuat detail laporan…" />
+              <LoadingState label="Memuat detail laporan…" />
             ) : detail.status === "error" ? (
-              <ReportLoadError
-                detail
-                error={detail.error}
-                onRetry={() => void openDetail(detail.ticketNumber)}
+              <ErrorState
+                message={getErrorMessage(detail.error, true)}
+                onRetry={
+                  canRetry(detail.error, true)
+                    ? () => void openDetail(detail.ticketNumber)
+                    : undefined
+                }
               />
             ) : (
               <ReportContents report={detail.data} customer />

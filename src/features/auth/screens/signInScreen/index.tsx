@@ -1,12 +1,11 @@
 import { useRef, useState } from 'react';
 import type { ComponentRef } from 'react';
-import { Keyboard, KeyboardAvoidingView, Platform, ScrollView, Text, TextInput, View } from 'react-native';
+import { Keyboard, KeyboardAvoidingView, Platform, ScrollView, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Button, PillButton, ScreenHeader, TextField, WondrIcon } from '@/shared/components';
+import { Button, HintCard, InlineAlert, PillButton, ScreenHeader, TextField, WondrIcon } from '@/shared/components';
 import useScreenStyles from '@/shared/hooks/useScreenStyles';
 import useAndroidBack from '@/shared/hooks/useAndroidBack';
 import useAsyncAction from '@/shared/hooks/useAsyncAction';
-import { colors } from '@/shared/theme/colors';
 import { globalStyles } from '@/shared/theme/globalStyles';
 import { getApiErrorMessage } from '@/lib/http/apiErrors';
 import type { CustomerCredentials } from '../../api/customerAuthApi';
@@ -89,10 +88,7 @@ export default function SignInScreen({
   }
 
   const errorMessage = error ? (
-    <View accessibilityRole="alert" accessibilityLiveRegion="polite" style={styles.error}>
-      <WondrIcon name="alert-circle-outline" size={16 * unit} color={colors.dangerText} />
-      <Text style={styles.errorText}>{error}</Text>
-    </View>
+    <InlineAlert icon message={error} style={styles.error} />
   ) : null;
 
   return (
@@ -110,10 +106,7 @@ export default function SignInScreen({
         <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}
           contentContainerStyle={[styles.content, { paddingBottom: showEnrollment ? 24 * unit : insets.bottom + 24 * unit }]}>
           {showEnrollment ? (
-            <View style={styles.hint}>
-              <View style={styles.iconTile}><WondrIcon name="fingerprint" size={24 * unit} /></View>
-              <Text style={styles.hintText}>Masuk lebih cepat dengan biometrik di perangkat ini.</Text>
-            </View>
+            <HintCard icon="fingerprint" text="Masuk lebih cepat dengan biometrik di perangkat ini." />
           ) : (
             <>
               <View style={styles.fields}>
