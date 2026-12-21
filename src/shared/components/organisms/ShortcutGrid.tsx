@@ -31,6 +31,6 @@ const createStyles = (u: number) => StyleSheet.create({
   grid: { flexDirection: 'row', flexWrap: 'wrap', rowGap: 16 * u, marginHorizontal: -4 * u },
   item: { width: '25%', alignItems: 'center', gap: 5 * u },
   icon: { width: 56 * u, height: 56 * u, borderRadius: 16 * u, alignItems: 'center', justifyContent: 'center' },
-  outline: { borderWidth: u, borderColor: '#C8C8C8', backgroundColor: colors.white },
+  outline: { borderWidth: u, borderColor: colors.outline, backgroundColor: colors.white },
   label: { color: colors.ink, fontFamily: font.demi, fontSize: 12 * u, lineHeight: 14.7 * u, textAlign: 'center' },
 });

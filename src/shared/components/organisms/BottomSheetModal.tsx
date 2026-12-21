@@ -9,7 +9,7 @@ const isIos = Platform.OS === 'ios';
 
 const createStyles = (u: number) => StyleSheet.create({
   root: { flex: 1, justifyContent: 'flex-end' },
-  backdrop: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(17,17,17,0.5)' },
+  backdrop: { ...StyleSheet.absoluteFill, backgroundColor: colors.sheetBackdrop },
   sheet: {
     width: '100%', maxWidth: 480, alignSelf: 'center', backgroundColor: colors.white,
     borderTopLeftRadius: 28 * u, borderTopRightRadius: 28 * u, paddingHorizontal: 24 * u, paddingTop: 12 * u,

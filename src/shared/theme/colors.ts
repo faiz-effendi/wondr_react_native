@@ -34,4 +34,7 @@ export const colors = {
   successBorder: '#A9D8AC',
   successTint: '#D3ECD4',
   successDark: '#2E7D32',
+  // Moved from components that hard-coded them (plan 01).
+  dotInactive: '#C6C6C6',
+  sheetBackdrop: 'rgba(17, 17, 17, 0.5)',
 };

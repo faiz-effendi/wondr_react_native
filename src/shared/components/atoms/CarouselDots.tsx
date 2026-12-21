@@ -20,7 +20,7 @@ export default function CarouselDots({ count, unit, active = 0, small = false }:
       {Array.from({ length: count }, (_, index) => (
         <View
           key={index}
-          style={{ height: size, width: size, borderRadius: size, backgroundColor: index === active ? colors.ink : '#C6C6C6' }}
+          style={{ height: size, width: size, borderRadius: size, backgroundColor: index === active ? colors.ink : colors.dotInactive }}
         />
       ))}
     </View>
