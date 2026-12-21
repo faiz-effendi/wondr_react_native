@@ -1,8 +1,8 @@
 import type { ReactNode } from 'react';
 import type { StyleProp, ViewStyle } from 'react-native';
 import { Pressable, StyleSheet } from 'react-native';
+import { noop } from '../../utils/noop';
 
-const noop = () => {};
 
 interface ButtonProps {
   children?: ReactNode;

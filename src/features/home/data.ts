@@ -5,13 +5,6 @@ import type { IconName } from '@/shared/types';
 
 /** Static demo data for the dashboard; there is no account or promo API behind these screens. */
 
-const rupiah = new Intl.NumberFormat('id-ID');
-
-/** 12450000 → "Rp12.450.000" (the sign is added by the caller). */
-export function formatRupiah(amount: number): string {
-  return `Rp${rupiah.format(Math.abs(amount))}`;
-}
-
 export interface Account {
   id: string;
   name: string;

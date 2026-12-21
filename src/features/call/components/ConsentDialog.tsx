@@ -4,9 +4,8 @@ import { PillButton } from '@/shared/components';
 import useScreenStyles from '@/shared/hooks/useScreenStyles';
 import { colors } from '@/shared/theme/colors';
 import { font } from '@/shared/theme/fonts';
+import { noop } from '@/shared/utils/noop';
 import { PRE_CALL_CONSENT } from '../consentText';
-
-const noop = () => {};
 
 // Spacing follows FigCraft R03: 16 padding all round, 8 between title and body, 16 above the buttons.
 const createStyles = (u: number) => StyleSheet.create({

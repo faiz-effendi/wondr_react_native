@@ -13,3 +13,8 @@ export function formatCardNumber(number: string, masked = true): string {
   if (!masked) return groups.join(' ');
   return groups.map((group, index) => (index === 1 || index === 2 ? '••••' : group)).join(' ');
 }
+
+/** "•••• 2468": the last four digits, as the card sheets show them. */
+export function maskedCard(number: string): string {
+  return `•••• ${number.slice(-4)}`;
+}

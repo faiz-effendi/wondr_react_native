@@ -5,6 +5,7 @@ import { ActionTile, PillButton, ScreenHeader, StatusCard, WondrIcon } from "@/s
 import useScreenStyles from "@/shared/hooks/useScreenStyles";
 import { colors } from "@/shared/theme/colors";
 import { globalStyles } from "@/shared/theme/globalStyles";
+import { formatDuration } from "@/shared/utils/format";
 import { callReasonLabel } from "../../callReasons";
 import { useCall } from "../../CallContext";
 import CallIllustration from "../../components/CallIllustration";
@@ -13,12 +14,6 @@ import { InfoCard, InfoRow } from "../../components/InfoCard";
 import TicketNumberCard from "../../components/TicketNumberCard";
 import type { MediaState } from "../../types";
 import { createStyles } from "./styles";
-
-function formatDuration(totalSeconds: number): string {
-  return [Math.floor(totalSeconds / 60), totalSeconds % 60]
-    .map((value) => String(value).padStart(2, "0"))
-    .join(":");
-}
 
 function mediaLabel(mediaState: MediaState): string {
   if (mediaState === "reconnecting") return "Menyambungkan ulang…";

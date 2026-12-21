@@ -7,9 +7,8 @@ import { colors } from '@/shared/theme/colors';
 import { ApiError } from '@/lib/http/httpClient';
 import useScreenStyles from '@/shared/hooks/useScreenStyles';
 import { globalStyles } from '@/shared/theme/globalStyles';
+import { noop } from '@/shared/utils/noop';
 import { createStyles } from './styles';
-
-const noop = () => {};
 
 const popularComplaints: Shortcut[] = [
   { label: 'Blokir kartu di wondr', icon: 'credit-card-lock-outline', color: colors.turquoise, intent: 'block' },

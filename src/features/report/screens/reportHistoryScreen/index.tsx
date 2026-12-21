@@ -30,11 +30,8 @@ import type {
 import ReportContents, {
   ReportCardHeader,
 } from "../../components/ReportContents";
-import {
-  categoryLabels,
-  formatDate,
-  statusLabels,
-} from "../../reportPresentation";
+import { formatDate } from "@/shared/utils/format";
+import { categoryLabels, statusLabels } from "../../reportPresentation";
 import { createStyles } from "./styles";
 
 const PAGE_SIZE = 20;

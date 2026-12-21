@@ -7,21 +7,15 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BottomSheetModal, Button, PinInput, WondrIcon } from '@/shared/components';
 import DigitalCard from '../../components/DigitalCard';
 import MenuRow from '../../components/MenuRow';
-import { cardInfo } from '../../cardInfo';
+import { cardInfo, maskedCard } from '../../cardInfo';
+import { validatePin } from '../../pinRules';
 import { colors } from '@/shared/theme/colors';
 import useScreenStyles from '@/shared/hooks/useScreenStyles';
 import { globalStyles } from '@/shared/theme/globalStyles';
 import { createStyles } from './styles';
 
 const PROCESSING_MS = 1200;
-const lastDigits = cardInfo.number.slice(-4);
-
-function validatePin(pin: string): string {
-  if (pin.length !== 6) return 'PIN harus 6 digit.';
-  if (/^(\d)\1+$/.test(pin)) return 'PIN tidak boleh angka yang sama semua.';
-  if ('0123456789'.includes(pin) || '9876543210'.includes(pin)) return 'PIN tidak boleh berurutan.';
-  return '';
-}
+const maskedNumber = maskedCard(cardInfo.number);
 
 type SheetButtonVariant = 'primary' | 'secondary' | 'danger';
 
@@ -119,7 +113,7 @@ export default function CardSettingsScreen({ intent, cardStatus, onBlocked, onUn
       return (
         <>
           <Text style={styles.sheetTitle}>{isConfirmStage ? 'Konfirmasi PIN Baru' : 'Buat PIN Baru'}</Text>
-          <Text style={styles.sheetText}>{isConfirmStage ? 'Masukkan ulang PIN baru kamu.' : 'Masukkan 6 digit PIN untuk kartu •••• ' + lastDigits + '.'}</Text>
+          <Text style={styles.sheetText}>{isConfirmStage ? 'Masukkan ulang PIN baru kamu.' : `Masukkan 6 digit PIN untuk kartu ${maskedNumber}.`}</Text>
           <View style={styles.sheetBody}>
             <PinInput
               key={pinStage}
@@ -146,10 +140,10 @@ export default function CardSettingsScreen({ intent, cardStatus, onBlocked, onUn
           <Text style={styles.sheetTitle}>{block ? 'Blokir kartu ini?' : unblock ? 'Buka blokir kartu ini?' : 'Konfirmasi ganti PIN?'}</Text>
           <Text style={styles.sheetText}>
             {block
-              ? `Kartu •••• ${lastDigits} tidak bisa dipakai untuk transaksi sampai blokir dibuka kembali.`
+              ? `Kartu ${maskedNumber} tidak bisa dipakai untuk transaksi sampai blokir dibuka kembali.`
               : unblock
-                ? `Kartu •••• ${lastDigits} akan bisa dipakai bertransaksi lagi.`
-                : `PIN kartu •••• ${lastDigits} akan diganti dengan PIN baru yang kamu buat.`}
+                ? `Kartu ${maskedNumber} akan bisa dipakai bertransaksi lagi.`
+                : `PIN kartu ${maskedNumber} akan diganti dengan PIN baru yang kamu buat.`}
           </Text>
           <View style={styles.actions}>
             <SheetButton label="Batal" variant="secondary" onPress={closeSheet} styles={styles} />
@@ -174,9 +168,9 @@ export default function CardSettingsScreen({ intent, cardStatus, onBlocked, onUn
         <Text style={styles.sheetTitle}>{flow === 'block' ? 'Kartu berhasil diblokir' : flow === 'unblock' ? 'Blokir kartu berhasil dibuka' : 'PIN kartu berhasil diganti'}</Text>
         <Text style={styles.sheetText}>
           {flow === 'block'
-            ? `Kartu •••• ${lastDigits} sudah tidak bisa dipakai bertransaksi.`
+            ? `Kartu ${maskedNumber} sudah tidak bisa dipakai bertransaksi.`
             : flow === 'unblock'
-              ? `Kartu •••• ${lastDigits} sudah bisa dipakai bertransaksi lagi.`
+              ? `Kartu ${maskedNumber} sudah bisa dipakai bertransaksi lagi.`
               : 'Gunakan PIN baru untuk transaksi berikutnya.'}
         </Text>
         <View style={styles.actions}>

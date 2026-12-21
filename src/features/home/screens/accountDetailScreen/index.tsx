@@ -5,7 +5,8 @@ import useScreenStyles from '@/shared/hooks/useScreenStyles';
 import { colors } from '@/shared/theme/colors';
 import { globalStyles } from '@/shared/theme/globalStyles';
 import EntryList from '../../components/EntryList';
-import { accountActions, accounts, formatRupiah, transactions } from '../../data';
+import { formatRupiah } from '@/shared/utils/format';
+import { accountActions, accounts, transactions } from '../../data';
 import { createStyles } from './styles';
 
 interface AccountDetailScreenProps {
