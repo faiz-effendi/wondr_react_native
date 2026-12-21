@@ -1,7 +1,6 @@
 import { useCallback, useState } from "react";
 import {
   FlatList,
-  ScrollView,
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -16,48 +15,21 @@ import useAbortableRequest from "@/shared/hooks/useAbortableRequest";
 import useAndroidBack from "@/shared/hooks/useAndroidBack";
 import useLatestRef from "@/shared/hooks/useLatestRef";
 import usePaginatedList from "@/shared/hooks/usePaginatedList";
-import {
-  getApiErrorMessage,
-  isApiError,
-  isUnauthorized,
-} from "@/lib/http/apiErrors";
+import { isUnauthorized } from "@/lib/http/apiErrors";
 import { getCustomerReport, listCustomerReports } from "../../api";
-import type {
-  GetReportAccessToken,
-  ReportDetail,
-  ReportSummary,
-} from "../../api";
-import ReportContents from "../../components/ReportContents";
+import type { GetReportAccessToken, ReportSummary } from "../../api";
+import ReportDetailOverlay from "../../components/ReportDetailOverlay";
 import ReportListItem from "../../components/ReportListItem";
+import { canRetry, getErrorMessage } from "../../reportErrors";
+import type { DetailState } from "../../reportErrors";
 import { createStyles } from "./styles";
 
 const PAGE_SIZE = 20;
-
-type DetailState = (
-  | { status: "loading" }
-  | { status: "ready"; data: ReportDetail }
-  | { status: "error"; error: unknown }
-) & { ticketNumber: string };
 
 interface ReportHistoryScreenProps {
   getAccessToken: GetReportAccessToken;
   onBack: () => void;
   onSessionExpired: () => void;
-}
-
-function getErrorMessage(error: unknown, detail: boolean): string {
-  return getApiErrorMessage(error, {
-    status: {
-      ...(detail ? { 404: "Laporan tidak ditemukan." } : {}),
-      403: "Akses laporan tidak tersedia.",
-      429: "Terlalu banyak permintaan. Coba lagi sebentar.",
-    },
-    fallback: "Laporan belum bisa dimuat. Coba lagi sebentar.",
-  });
-}
-
-function canRetry(error: unknown, detail: boolean): boolean {
-  return !(isApiError(error, 403) || (detail && isApiError(error, 404)));
 }
 
 function ReportSeparator() {
@@ -210,25 +182,11 @@ export default function ReportHistoryScreen({
           />
         </View>
         {detail && (
-          <ScrollView
-            style={styles.detailOverlay}
-            contentContainerStyle={[contentStyle, styles.detailContent]}
-          >
-            {detail.status === "loading" ? (
-              <LoadingState label="Memuat detail laporan…" />
-            ) : detail.status === "error" ? (
-              <ErrorState
-                message={getErrorMessage(detail.error, true)}
-                onRetry={
-                  canRetry(detail.error, true)
-                    ? () => void openDetail(detail.ticketNumber)
-                    : undefined
-                }
-              />
-            ) : (
-              <ReportContents report={detail.data} customer />
-            )}
-          </ScrollView>
+          <ReportDetailOverlay
+            detail={detail}
+            contentStyle={contentStyle}
+            onRetry={() => void openDetail(detail.ticketNumber)}
+          />
         )}
       </View>
     </ScreenTemplate>
