@@ -4,7 +4,7 @@ import { Linking, ScrollView, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Button, WondrIcon } from '@/shared/components';
 import { colors } from '@/shared/theme/colors';
-import { ApiError } from '@/lib/http/httpClient';
+import { getApiErrorMessage, isUnauthorized } from '@/lib/http/apiErrors';
 import useScreenStyles from '@/shared/hooks/useScreenStyles';
 import { globalStyles } from '@/shared/theme/globalStyles';
 import { noop } from '@/shared/utils/noop';
@@ -63,9 +63,8 @@ export default function SupportScreen({
     } catch (err) {
       if (request.signal.aborted) return;
       // 401: the stored token is gone or was refused (CustomerAuth already cleared it), so sign in with the password.
-      if (err instanceof ApiError && err.status === 401) onSignInRequired();
-      else if (err instanceof ApiError && err.status === 0) setError('Koneksi internet bermasalah. Periksa jaringanmu lalu coba lagi.');
-      else setError('Biometrik belum berhasil. Coba lagi atau masuk dengan kata sandi.');
+      if (isUnauthorized(err)) onSignInRequired();
+      else setError(getApiErrorMessage(err, { fallback: 'Biometrik belum berhasil. Coba lagi atau masuk dengan kata sandi.' }));
     } finally {
       biometricRequest.current = null;
     }

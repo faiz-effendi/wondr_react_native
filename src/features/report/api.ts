@@ -1,3 +1,4 @@
+import { isUnauthorized } from '@/lib/http/apiErrors';
 import { ApiError, apiRequest } from '@/lib/http/httpClient';
 
 const reportStatuses = ['CREATED', 'IN_PROGRESS', 'WAITING_CUSTOMER', 'COMPLETED', 'CANCELLED'] as const;
@@ -96,7 +97,7 @@ async function customerReportRequest(path: string, getAccessToken: GetReportAcce
   try {
     return await request(token);
   } catch (error) {
-    if (signal.aborted || !(error instanceof ApiError) || error.status !== 401) throw error;
+    if (signal.aborted || !isUnauthorized(error)) throw error;
     return request(await getAccessToken(token));
   }
 }

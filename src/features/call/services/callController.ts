@@ -2,7 +2,8 @@ import { Platform } from 'react-native';
 import { cancelCall, getQueuePosition, hangUpCall, renewCallSession, startCall } from '../api/callApi';
 import { toUserMessage } from '../api/errorMessages';
 import { startGuestSession } from '../api/guestApi';
-import { ApiError } from '@/lib/http/httpClient';
+import { isApiError } from '@/lib/http/apiErrors';
+import type { ApiError } from '@/lib/http/httpClient';
 import { TERMINAL_STATUSES } from '../api/types';
 import type { CallerCall, CallReason, CallSessionResponse, CallStatus, RealtimeSession } from '../api/types';
 import { getDeviceId } from '@/lib/device/deviceId';
@@ -134,7 +135,7 @@ export class CallController {
       let created = false;
       try {
         const response = await startCall(token, { callReason }).catch(async (err: unknown) => {
-          if (!getCustomerToken || !(err instanceof ApiError) || err.status !== 401
+          if (!getCustomerToken || !isApiError(err, 401)
             || gen !== this.generation || this.cancelRequested) throw err;
           const refreshedToken = await getCustomerToken(token);
           if (gen !== this.generation || this.cancelRequested) throw err;
@@ -160,7 +161,7 @@ export class CallController {
       this.adoptSession(result.call, result.session);
     } catch (err) {
       if (gen === this.generation && !this.cancelRequested) {
-        const errorMessage = getCustomerToken && err instanceof ApiError && err.status === 401
+        const errorMessage = getCustomerToken && isApiError(err, 401)
           ? 'Sesi login tidak dapat digunakan. Masuk kembali untuk menelepon CS.'
           : toUserMessage(err);
         this.setState({ phase: 'ended', errorMessage });
@@ -188,7 +189,7 @@ export class CallController {
     try {
       this.applyCall(await cancelCall(call.uuid, token));
     } catch (err) {
-      if (err instanceof ApiError && err.status === 409) await this.reconcile();
+      if (isApiError(err, 409)) await this.reconcile();
       else this.setState({ errorMessage: toUserMessage(err) });
     } finally {
       if (this.state.phase !== 'ended') this.setState({ ending: false });
@@ -205,7 +206,7 @@ export class CallController {
     try {
       this.applyCall(await hangUpCall(call.uuid, token));
     } catch (err) {
-      if (err instanceof ApiError && err.status === 409) {
+      if (isApiError(err, 409)) {
         this.setState({ endedByMe: false, ending: false });
         await this.reconcile();
         return;
@@ -252,7 +253,7 @@ export class CallController {
   // ---- session & signaling --------------------------------------------------
 
   private async tryRejoin(err: unknown, gen: number, getCustomerToken?: GetCustomerToken): Promise<CallSessionResponse | null> {
-    if (!(err instanceof ApiError) || err.status !== 409) return null;
+    if (!isApiError(err, 409)) return null;
     const activeUuid = readActiveCallUuid(err);
     if (!activeUuid) return null;
     if (getCustomerToken) {
@@ -531,7 +532,7 @@ export class CallController {
     const getCustomerToken = this.customerToken;
     try {
       const { call: fresh, session } = await renewCallSession(uuid, token).catch(async (err: unknown) => {
-        if (!getCustomerToken || !isCurrent() || !(err instanceof ApiError) || err.status !== 401) throw err;
+        if (!getCustomerToken || !isCurrent() || !isApiError(err, 401)) throw err;
         const customerToken = await getCustomerToken();
         if (!isCurrent()) throw err;
         return renewCallSession(uuid, customerToken);
@@ -545,7 +546,7 @@ export class CallController {
       this.applyCall(fresh);
       return true;
     } catch (err) {
-      if (isCurrent() && err instanceof ApiError && err.status === 409) await this.reconcile();
+      if (isCurrent() && isApiError(err, 409)) await this.reconcile();
       return false;
     }
   }

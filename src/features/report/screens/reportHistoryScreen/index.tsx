@@ -19,7 +19,11 @@ import { Button, PillButton, ScreenHeader, WondrIcon } from "@/shared/components
 import useScreenStyles from "@/shared/hooks/useScreenStyles";
 import { colors } from "@/shared/theme/colors";
 import { globalStyles } from "@/shared/theme/globalStyles";
-import { ApiError } from "@/lib/http/httpClient";
+import {
+  getApiErrorMessage,
+  isApiError,
+  isUnauthorized,
+} from "@/lib/http/apiErrors";
 import { getCustomerReport, listCustomerReports } from "../../api";
 import type {
   GetReportAccessToken,
@@ -52,21 +56,18 @@ interface ReportHistoryScreenProps {
 }
 
 function getErrorMessage(error: unknown, detail: boolean): string {
-  if (error instanceof ApiError) {
-    if (detail && error.status === 404) return "Laporan tidak ditemukan.";
-    if (error.status === 403) return "Akses laporan tidak tersedia.";
-    if (error.status === 0) return "Periksa koneksi internetmu lalu coba lagi.";
-    if (error.status === 429)
-      return "Terlalu banyak permintaan. Coba lagi sebentar.";
-  }
-  return "Laporan belum bisa dimuat. Coba lagi sebentar.";
+  return getApiErrorMessage(error, {
+    status: {
+      ...(detail ? { 404: "Laporan tidak ditemukan." } : {}),
+      403: "Akses laporan tidak tersedia.",
+      429: "Terlalu banyak permintaan. Coba lagi sebentar.",
+    },
+    fallback: "Laporan belum bisa dimuat. Coba lagi sebentar.",
+  });
 }
 
 function canRetry(error: unknown, detail: boolean): boolean {
-  return !(
-    error instanceof ApiError &&
-    (error.status === 403 || (detail && error.status === 404))
-  );
+  return !(isApiError(error, 403) || (detail && isApiError(error, 404)));
 }
 
 function mergeReports(
@@ -167,7 +168,7 @@ export default function ReportHistoryScreen({
         setPagination({ status: "idle" });
       } catch (error) {
         if (request.signal.aborted) return;
-        if (error instanceof ApiError && error.status === 401) {
+        if (isUnauthorized(error)) {
           cancelRequests();
           onSessionExpired();
         } else if (page === 1) setList({ status: "error", error });
@@ -199,7 +200,7 @@ export default function ReportHistoryScreen({
         setDetail({ ticketNumber, status: "ready", data });
     } catch (error) {
       if (request.signal.aborted) return;
-      if (error instanceof ApiError && error.status === 401) {
+      if (isUnauthorized(error)) {
         cancelRequests();
         onSessionExpired();
       } else setDetail({ ticketNumber, status: "error", error });

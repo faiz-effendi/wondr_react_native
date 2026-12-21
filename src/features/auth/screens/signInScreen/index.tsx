@@ -6,19 +6,20 @@ import { Button, PillButton, ScreenHeader, TextField, WondrIcon } from '@/shared
 import useScreenStyles from '@/shared/hooks/useScreenStyles';
 import { colors } from '@/shared/theme/colors';
 import { globalStyles } from '@/shared/theme/globalStyles';
-import { ApiError } from '@/lib/http/httpClient';
+import { getApiErrorMessage } from '@/lib/http/apiErrors';
 import type { CustomerCredentials } from '../../api/customerAuthApi';
 import { createStyles } from './styles';
 
 function signInError(err: unknown, biometric: boolean): string {
-  if (err instanceof ApiError) {
-    if (err.code === 'INVALID_CREDENTIALS') return 'Nomor HP atau kata sandi salah.';
-    if (err.status === 401) return 'Sesi berakhir. Masuk dengan nomor HP dan kata sandi.';
-    if (err.status === 0) return 'Koneksi internet bermasalah. Periksa jaringanmu lalu coba lagi.';
-    if (err.status === 429) return 'Terlalu banyak percobaan. Tunggu sebentar, lalu coba lagi.';
-    return 'Layanan login sedang bermasalah. Coba lagi sebentar lagi.';
-  }
-  return biometric ? 'Biometrik belum berhasil. Coba lagi atau masuk dengan kata sandi.' : 'Belum bisa masuk. Coba lagi.';
+  return getApiErrorMessage(err, {
+    codes: { INVALID_CREDENTIALS: 'Nomor HP atau kata sandi salah.' },
+    status: {
+      401: 'Sesi berakhir. Masuk dengan nomor HP dan kata sandi.',
+      429: 'Terlalu banyak percobaan. Tunggu sebentar, lalu coba lagi.',
+    },
+    fallback: 'Layanan login sedang bermasalah. Coba lagi sebentar lagi.',
+    unknown: biometric ? 'Biometrik belum berhasil. Coba lagi atau masuk dengan kata sandi.' : 'Belum bisa masuk. Coba lagi.',
+  });
 }
 
 interface SignInScreenProps {

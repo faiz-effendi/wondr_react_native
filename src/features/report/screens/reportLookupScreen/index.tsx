@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ComponentRef } from 'react';
 import { BackHandler, KeyboardAvoidingView, Platform, ScrollView, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { ApiError } from '@/lib/http/httpClient';
+import { getApiErrorMessage, isApiError } from '@/lib/http/apiErrors';
 import { PillButton, ScreenHeader, WondrIcon } from '@/shared/components';
 import useScreenStyles from '@/shared/hooks/useScreenStyles';
 import { colors } from '@/shared/theme/colors';
@@ -76,11 +76,11 @@ export default function ReportLookupScreen({ onBack }: ReportLookupScreenProps) 
       setReport(detail);
     } catch (err) {
       if (generation.current !== requestGeneration) return;
-      if (err instanceof ApiError && err.status === 404) {
+      if (isApiError(err, 404)) {
         setError({ kind: 'missing', title: 'Laporan tidak ditemukan', message: 'Periksa nomor laporan dan nomor HP, lalu coba lagi.' });
-      } else if (err instanceof ApiError && err.status === 400) {
+      } else if (isApiError(err, 400)) {
         setError({ kind: 'invalid', title: 'Data laporan belum sesuai', message: 'Periksa nomor laporan dan nomor HP, lalu coba lagi.' });
-      } else if (err instanceof ApiError && err.status === 429) {
+      } else if (isApiError(err, 429)) {
         setError({ kind: 'rateLimit', title: 'Terlalu banyak percobaan', message: 'Tunggu sebentar sebelum mencoba lagi.' });
         if (err.retryAfterSec && err.retryAfterSec > 0) {
           setRateLimited(true);
@@ -90,7 +90,7 @@ export default function ReportLookupScreen({ onBack }: ReportLookupScreenProps) 
         setError({
           kind: 'unavailable',
           title: 'Laporan belum bisa dicek',
-          message: err instanceof ApiError && err.status === 0 ? 'Periksa koneksi internet, lalu coba lagi.' : 'Tunggu sebentar, lalu coba lagi.',
+          message: getApiErrorMessage(err, { fallback: 'Tunggu sebentar, lalu coba lagi.' }),
         });
       }
     } finally {
