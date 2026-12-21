@@ -107,6 +107,7 @@ Sambungkan kembali kabel USB dan tekan **a** di terminal Metro untuk membuka ala
 | Perintah | Fungsi |
 |---|---|
 | `npm run typecheck` | Cek tipe TypeScript. Jalankan sebelum commit |
+| `npm test` | Menjalankan unit test (Jest, preset `jest-expo`) |
 | `npm run web` | Menjalankan target web Expo. Fitur VoIP dan login biometrik ditargetkan ke native |
 | `npx expo start --dev-client --clear` | Jalankan Metro sambil membersihkan cache, misalnya setelah memindah file |
 
@@ -195,9 +196,10 @@ src/
 │   │   ├── atoms/           # Button, PillButton, WondrIcon, Brand, PartnerMarks, CarouselDots
 │   │   ├── molecules/       # TextField, PinInput, ActionTile, StatusCard
 │   │   └── organisms/       # ScreenHeader, ConfirmDialog, BottomSheetModal, ShortcutGrid, HorizontalCarousel
-│   ├── hooks/               # useScreenStyles
+│   ├── hooks/               # useScreenStyles, useAndroidBack, useTimeout, useCooldown, useLatestRef, useCopyToClipboard, useElapsedSeconds, useKeyboardOverlap
 │   ├── theme/               # Warna, font, gambar, gaya global, spacing, radius, typography
-│   └── types/               # Tipe bersama (IconName, Shortcut, CardStatus, dll.)
+│   ├── types/               # Tipe bersama (IconName, Shortcut, CardStatus, dll.)
+│   └── utils/               # noop, formatter tanggal, durasi, dan rupiah
 ├── lib/                     # Infrastruktur
 │   ├── config/              # Alamat backend
 │   ├── http/                # Klien HTTP dan format respons API

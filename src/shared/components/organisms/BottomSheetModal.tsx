@@ -1,11 +1,10 @@
 import type { ComponentRef, ReactNode } from 'react';
 import { useEffect, useRef, useState } from 'react';
-import { Animated, Dimensions, Easing, Keyboard, Modal, Platform, Pressable, StyleSheet, View } from 'react-native';
+import { Animated, Easing, Keyboard, Modal, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors } from '../../theme/colors';
+import useKeyboardOverlap from '../../hooks/useKeyboardOverlap';
 import useScreenStyles from '../../hooks/useScreenStyles';
-
-const isIos = Platform.OS === 'ios';
 
 const createStyles = (u: number) => StyleSheet.create({
   root: { flex: 1, justifyContent: 'flex-end' },
@@ -28,7 +27,6 @@ export default function BottomSheetModal({ visible, onClose, dismissable = true,
   const { styles, unit } = useScreenStyles(createStyles);
   const insets = useSafeAreaInsets();
   const [mounted, setMounted] = useState(visible);
-  const [keyboardOverlap, setKeyboardOverlap] = useState(0);
   const progress = useRef(new Animated.Value(0)).current;
   const rootRef = useRef<ComponentRef<typeof View>>(null);
   const close = dismissable ? onClose : undefined;
@@ -44,28 +42,7 @@ export default function BottomSheetModal({ visible, onClose, dismissable = true,
       .start(({ finished }) => { if (finished) setMounted(false); });
   }, [visible, progress]);
 
-  useEffect(() => {
-    if (!mounted) return undefined;
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    const showEvent = isIos ? 'keyboardWillShow' : 'keyboardDidShow';
-    const hideEvent = isIos ? 'keyboardWillHide' : 'keyboardDidHide';
-    const show = Keyboard.addListener(showEvent, event => {
-      const keyboardTop = event.endCoordinates.screenY;
-      // Android may already resize the window, so measure what is really covered.
-      timer = setTimeout(() => {
-        rootRef.current?.measureInWindow((x, y, width, height) => {
-          const bottom = y + height;
-          const screenBottom = Dimensions.get('screen').height;
-          setKeyboardOverlap(Math.max(0, Math.min(bottom, screenBottom) - keyboardTop));
-        });
-      }, isIos ? 0 : 80);
-    });
-    const hide = Keyboard.addListener(hideEvent, () => {
-      clearTimeout(timer);
-      setKeyboardOverlap(0);
-    });
-    return () => { clearTimeout(timer); show.remove(); hide.remove(); };
-  }, [mounted]);
+  const keyboardOverlap = useKeyboardOverlap(rootRef, mounted);
 
   const bottomPadding = keyboardOverlap > 0 ? keyboardOverlap + 16 * unit : insets.bottom + 24 * unit;
 

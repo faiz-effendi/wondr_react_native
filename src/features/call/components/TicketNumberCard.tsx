@@ -1,14 +1,14 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect } from "react";
 import type { StyleProp, ViewStyle } from "react-native";
-import {
-  AccessibilityInfo,
+import {
   Pressable,
   StyleSheet,
   Text,
   View,
 } from "react-native";
-import * as Clipboard from "expo-clipboard";
 import { WondrIcon } from "@/shared/components";
+import useCopyToClipboard from "@/shared/hooks/useCopyToClipboard";
+import type { CopyState } from "@/shared/hooks/useCopyToClipboard";
 import useScreenStyles from "@/shared/hooks/useScreenStyles";
 import { colors } from "@/shared/theme/colors";
 import { font } from "@/shared/theme/fonts";
@@ -82,9 +82,6 @@ const createStyles = (u: number) =>
     },
   });
 
-type CopyState = "idle" | "copied" | "failed";
-
-const RESET_MS = 2000;
 const buttonLabels: Record<CopyState, string> = {
   idle: "Salin nomor laporan",
   copied: "Nomor laporan tersalin",
@@ -102,36 +99,14 @@ export default function TicketNumberCard({
   style,
 }: TicketNumberCardProps) {
   const { unit, styles } = useScreenStyles(createStyles);
-  const [copyState, setCopyState] = useState<CopyState>("idle");
-  const resetTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  const clearResetTimer = () => {
-    if (resetTimer.current !== null) clearTimeout(resetTimer.current);
-    resetTimer.current = null;
-  };
+  const { state: copyState, copy, reset } = useCopyToClipboard({
+    copiedMessage: "Nomor laporan disalin",
+    failedMessage: "Nomor laporan gagal disalin",
+  });
 
   useEffect(() => {
-    setCopyState("idle");
-    return clearResetTimer;
-  }, [ticketNumber]);
-
-  async function copy() {
-    let ok = false;
-    try {
-      ok = await Clipboard.setStringAsync(ticketNumber);
-    } catch {
-      ok = false;
-    }
-    clearResetTimer();
-    setCopyState(ok ? "copied" : "failed");
-    AccessibilityInfo.announceForAccessibility(
-      ok ? "Nomor laporan disalin" : "Nomor laporan gagal disalin",
-    );
-    resetTimer.current = setTimeout(() => {
-      resetTimer.current = null;
-      setCopyState("idle");
-    }, RESET_MS);
-  }
+    reset();
+  }, [ticketNumber, reset]);
 
   const failed = copyState === "failed";
   const ink = failed ? colors.dangerText : colors.white;
@@ -161,7 +136,7 @@ export default function TicketNumberCard({
         accessibilityRole="button"
         accessibilityLabel={`Salin nomor laporan ${ticketNumber}`}
         hitSlop={8 * unit}
-        onPress={() => void copy()}
+        onPress={() => void copy(ticketNumber)}
         style={({ pressed }) => [
           styles.button,
           failed && styles.buttonFailed,

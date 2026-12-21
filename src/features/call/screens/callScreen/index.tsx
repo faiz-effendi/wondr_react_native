@@ -1,7 +1,7 @@
-import { useEffect, useState } from "react";
-import { AppState, ScrollView, Text, View } from "react-native";
+import { ScrollView, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ActionTile, PillButton, ScreenHeader, StatusCard, WondrIcon } from "@/shared/components";
+import useElapsedSeconds from "@/shared/hooks/useElapsedSeconds";
 import useScreenStyles from "@/shared/hooks/useScreenStyles";
 import { colors } from "@/shared/theme/colors";
 import { globalStyles } from "@/shared/theme/globalStyles";
@@ -47,28 +47,7 @@ export default function CallScreen({ onExit, returnPlace, exitLabel }: CallScree
     consentPrompt,
   } = state;
   const finished = state.phase !== "active";
-  const [now, setNow] = useState(Date.now);
-
-  useEffect(() => {
-    if (finished) return undefined;
-    const tick = () => setNow(Date.now());
-    const interval = setInterval(tick, 1000);
-    const subscription = AppState.addEventListener("change", (appState) => {
-      if (appState === "active") tick();
-    });
-    return () => {
-      clearInterval(interval);
-      subscription.remove();
-    };
-  }, [finished]);
-
-  const elapsed =
-    answeredLocalAt === null
-      ? 0
-      : Math.max(
-          0,
-          Math.floor(((endedLocalAt ?? now) - answeredLocalAt) / 1000),
-        );
+  const elapsed = useElapsedSeconds(answeredLocalAt, endedLocalAt, !finished);
   const duration = formatDuration(elapsed);
   const reason = call?.callReason ?? state.reason;
   const reasonLabel = reason ? callReasonLabel(reason) : "Customer Service";
