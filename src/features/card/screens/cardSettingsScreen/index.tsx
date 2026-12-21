@@ -1,20 +1,19 @@
 import type { CardFlow, PinStage, SheetStep } from '../../types';
 import type { CardIntent, CardStatus } from '@/shared/types';
 import { useState } from 'react';
-import { ActivityIndicator, Text, View } from 'react-native';
-import { BottomSheetModal, Card, Divider, InfoRow, PillButton, PinInput, ScreenTemplate, SheetMessage } from '@/shared/components';
+import { View } from 'react-native';
+import { BottomSheetModal, ScreenTemplate } from '@/shared/components';
 import DigitalCard from '../../components/DigitalCard';
-import MenuRow from '../../components/MenuRow';
-import { cardInfo, maskedCard } from '../../cardInfo';
+import CardInfoPanel from '../../components/CardInfoPanel';
+import CardMenu from '../../components/CardMenu';
+import CardSheetContent from '../../components/CardSheetContent';
 import { validatePin } from '../../pinRules';
-import { colors } from '@/shared/theme/colors';
 import useLatestRef from '@/shared/hooks/useLatestRef';
 import useScreenStyles from '@/shared/hooks/useScreenStyles';
 import useTimeout from '@/shared/hooks/useTimeout';
 import { createStyles } from './styles';
 
 const PROCESSING_MS = 1200;
-const maskedNumber = maskedCard(cardInfo.number);
 
 interface CardSettingsScreenProps {
   intent: CardIntent | null;
@@ -84,91 +83,6 @@ export default function CardSettingsScreen({ intent, cardStatus, onBlocked, onUn
     setPinStage('new');
   }
 
-  const isConfirmStage = pinStage === 'confirm';
-  const currentPin = isConfirmStage ? confirmPin : pin;
-
-  function renderSheet() {
-    if (step === 'form') {
-      return (
-        <SheetMessage
-          title={isConfirmStage ? 'Konfirmasi PIN Baru' : 'Buat PIN Baru'}
-          message={isConfirmStage ? 'Masukkan ulang PIN baru kamu.' : `Masukkan 6 digit PIN untuk kartu ${maskedNumber}.`}
-          actions={
-            <>
-              <PillButton label={isConfirmStage ? 'Kembali' : 'Batal'} variant="secondary" onPress={isConfirmStage ? backFromConfirm : closeSheet} style={styles.sheetAction} />
-              <PillButton label="Lanjut" onPress={submitPin} disabled={currentPin.length !== 6} style={styles.sheetAction} />
-            </>
-          }
-        >
-          <PinInput
-            key={pinStage}
-            value={currentPin}
-            onChange={value => { setPinError(''); (isConfirmStage ? setConfirmPin : setPin)(value); }}
-            error={pinError}
-            label={isConfirmStage ? 'Konfirmasi PIN baru' : 'PIN baru'}
-          />
-        </SheetMessage>
-      );
-    }
-
-    if (step === 'verify') {
-      const block = flow === 'block';
-      const unblock = flow === 'unblock';
-      return (
-        <SheetMessage
-          icon={block ? 'alert-outline' : unblock ? 'credit-card-check-outline' : 'lock-reset'}
-          tone="warning"
-          title={block ? 'Blokir kartu ini?' : unblock ? 'Buka blokir kartu ini?' : 'Konfirmasi ganti PIN?'}
-          message={
-            block
-              ? `Kartu ${maskedNumber} tidak bisa dipakai untuk transaksi sampai blokir dibuka kembali.`
-              : unblock
-                ? `Kartu ${maskedNumber} akan bisa dipakai bertransaksi lagi.`
-                : `PIN kartu ${maskedNumber} akan diganti dengan PIN baru yang kamu buat.`
-          }
-          actions={
-            <>
-              <PillButton label="Batal" variant="secondary" onPress={closeSheet} style={styles.sheetAction} />
-              <PillButton label={block ? 'Ya, blokir' : unblock ? 'Ya, buka blokir' : 'Ya, ganti PIN'} variant={block ? 'danger' : 'primary'} onPress={startProcessing} style={styles.sheetAction} />
-            </>
-          }
-        />
-      );
-    }
-
-    if (step === 'processing') {
-      return (
-        <View style={styles.processing}>
-          <ActivityIndicator size="large" color={colors.ink} />
-          <Text style={styles.processingText}>Memproses…</Text>
-        </View>
-      );
-    }
-
-    return (
-      <SheetMessage
-        icon="check"
-        iconSize={40}
-        tone="success"
-        title={flow === 'block' ? 'Kartu berhasil diblokir' : flow === 'unblock' ? 'Blokir kartu berhasil dibuka' : 'PIN kartu berhasil diganti'}
-        message={
-          flow === 'block'
-            ? `Kartu ${maskedNumber} sudah tidak bisa dipakai bertransaksi.`
-            : flow === 'unblock'
-              ? `Kartu ${maskedNumber} sudah bisa dipakai bertransaksi lagi.`
-              : 'Gunakan PIN baru untuk transaksi berikutnya.'
-        }
-        actions={<PillButton label="Selesai" onPress={closeSheet} style={styles.sheetAction} />}
-      />
-    );
-  }
-
-  const infoRows = [
-    { label: 'Rekening', value: `${cardInfo.account} · ${cardInfo.accountNumber}` },
-    { label: 'Limit tarik tunai harian', value: cardInfo.dailyLimit },
-    { label: 'Status', value: blocked ? 'Diblokir' : 'Aktif', danger: blocked },
-  ];
-
   return (
     <ScreenTemplate
       title="Pengaturan Kartu"
@@ -181,49 +95,27 @@ export default function CardSettingsScreen({ intent, cardStatus, onBlocked, onUn
       contentContainerStyle={styles.content}
       overlay={
         <BottomSheetModal visible={sheetVisible} onClose={closeSheet} dismissable={step !== 'processing'}>
-          {renderSheet()}
+          <CardSheetContent
+            step={step}
+            flow={flow}
+            pinStage={pinStage}
+            pin={pin}
+            confirmPin={confirmPin}
+            pinError={pinError}
+            onPinChange={value => { setPinError(''); (pinStage === 'confirm' ? setConfirmPin : setPin)(value); }}
+            onSubmitPin={submitPin}
+            onBackFromConfirm={backFromConfirm}
+            onClose={closeSheet}
+            onConfirm={startProcessing}
+          />
         </BottomSheetModal>
       }
     >
       <View style={styles.cardWrap}><DigitalCard status={cardStatus} /></View>
 
-      <Card radius="panel" borderColor={colors.divider} style={styles.info}>
-        {infoRows.map(({ label, value, danger }, index) => (
-          <View key={label}>
-            {index > 0 && <Divider />}
-            <InfoRow
-              label={label}
-              value={value}
-              tone={danger ? 'danger' : 'default'}
-              style={styles.infoRow}
-              labelStyle={styles.infoLabel}
-              valueStyle={styles.infoValue}
-            />
-          </View>
-        ))}
-      </Card>
+      <CardInfoPanel blocked={blocked} />
 
-      <Text accessibilityRole="header" style={styles.sectionTitle}>Kelola kartu</Text>
-      <View style={styles.menu}>
-        <MenuRow
-          icon="lock-reset"
-          iconColor={colors.violet}
-          title="Ganti PIN Kartu"
-          description={blocked ? 'Kartu terblokir tidak bisa ganti PIN' : 'Ubah PIN 6 digit'}
-          disabled={blocked}
-          highlighted={highlight === 'changePin' && !blocked}
-          onPress={() => openFlow('changePin')}
-        />
-        <Divider />
-        <MenuRow
-          icon={blocked ? 'credit-card-check-outline' : 'credit-card-lock-outline'}
-          iconColor={colors.turquoise}
-          title={blocked ? 'Buka Blokir Kartu' : 'Blokir Kartu'}
-          description={blocked ? 'Aktifkan kembali kartu kamu' : 'Blokir sementara kartu'}
-          highlighted={highlight === 'block' && !blocked}
-          onPress={() => openFlow(blocked ? 'unblock' : 'block')}
-        />
-      </View>
+      <CardMenu blocked={blocked} highlight={highlight} onOpenFlow={openFlow} />
     </ScreenTemplate>
   );
 }
