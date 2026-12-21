@@ -1,10 +1,8 @@
 import type { Shortcut } from "@/shared/types";
 import type { Styles } from "./styles";
-import { useEffect, useState } from "react";
-import {
-  BackHandler,
-  Image,
-  Platform,
+import { useState } from "react";
+import {
+  Image,
   ScrollView,
   Text,
   View,
@@ -14,6 +12,7 @@ import { Button, Brand, ConfirmDialog, HorizontalCarousel, ShortcutGrid, WondrIc
 import { colors } from "@/shared/theme/colors";
 import { images } from "@/shared/theme/images";
 import useScreenStyles from "@/shared/hooks/useScreenStyles";
+import useAndroidBack from "@/shared/hooks/useAndroidBack";
 import { globalStyles } from "@/shared/theme/globalStyles";
 import PromoCard, { PROMO_WIDTH } from "../../components/PromoCard";
 import { accounts, promos } from "../../data";
@@ -351,17 +350,7 @@ export default function HomeScreen({
   // Android back asks "Keluar dari aplikasi?": leaving keeps biometric sign-in, unlike the Log out button above.
   const [confirmExit, setConfirmExit] = useState(false);
 
-  useEffect(() => {
-    if (Platform.OS !== "android" || !backEnabled) return undefined;
-    const subscription = BackHandler.addEventListener(
-      "hardwareBackPress",
-      () => {
-        setConfirmExit(true);
-        return true;
-      },
-    );
-    return () => subscription.remove();
-  }, [backEnabled]);
+  useAndroidBack(() => setConfirmExit(true), backEnabled);
   const qrButtonHeight = 48 * unit;
   const qrButtonBottom = 24 * unit + insets.bottom;
 

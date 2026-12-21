@@ -6,10 +6,8 @@ import {
   useState,
 } from "react";
 import {
-  ActivityIndicator,
-  BackHandler,
-  FlatList,
-  Platform,
+  ActivityIndicator,
+  FlatList,
   ScrollView,
   Text,
   View,
@@ -17,6 +15,7 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Button, PillButton, ScreenHeader, WondrIcon } from "@/shared/components";
 import useScreenStyles from "@/shared/hooks/useScreenStyles";
+import useAndroidBack from "@/shared/hooks/useAndroidBack";
 import { colors } from "@/shared/theme/colors";
 import { globalStyles } from "@/shared/theme/globalStyles";
 import {
@@ -221,14 +220,7 @@ export default function ReportHistoryScreen({
     }
   }, [showingDetail, cancelRequests, onBack]);
 
-  useEffect(() => {
-    if (Platform.OS !== "android") return;
-    const listener = BackHandler.addEventListener("hardwareBackPress", () => {
-      handleBack();
-      return true;
-    });
-    return () => listener.remove();
-  }, [handleBack]);
+  useAndroidBack(handleBack);
 
   const data = list.status === "ready" ? list.data : null;
   const nextPage =

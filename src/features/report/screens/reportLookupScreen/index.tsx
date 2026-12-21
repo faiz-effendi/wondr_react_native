@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ComponentRef } from 'react';
-import { BackHandler, KeyboardAvoidingView, Platform, ScrollView, Text, TextInput, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, ScrollView, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { getApiErrorMessage, isApiError } from '@/lib/http/apiErrors';
 import { PillButton, ScreenHeader, WondrIcon } from '@/shared/components';
 import useScreenStyles from '@/shared/hooks/useScreenStyles';
+import useAndroidBack from '@/shared/hooks/useAndroidBack';
+import useCooldown from '@/shared/hooks/useCooldown';
 import { colors } from '@/shared/theme/colors';
 import { globalStyles } from '@/shared/theme/globalStyles';
 import { lookupReport } from '../../api';
@@ -25,13 +27,12 @@ export default function ReportLookupScreen({ onBack }: ReportLookupScreenProps) 
   const phoneInput = useRef<ComponentRef<typeof TextInput>>(null);
   const generation = useRef(0);
   const busy = useRef(false);
-  const retryTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [reportNumber, setReportNumber] = useState('');
   const [phoneNumber, setPhoneNumber] = useState('');
   const [report, setReport] = useState<ReportDetail | null>(null);
   const [error, setError] = useState<LookupError | null>(null);
   const [loading, setLoading] = useState(false);
-  const [rateLimited, setRateLimited] = useState(false);
+  const rateLimit = useCooldown();
   const ticketNumber = reportNumber.trim();
   const phone = phoneNumber.trim();
   const canSearch = Boolean(ticketNumber && phone && ticketNumber.length <= 30 && phone.length <= 20);
@@ -46,22 +47,14 @@ export default function ReportLookupScreen({ onBack }: ReportLookupScreenProps) 
     onBack();
   }, [onBack, report]);
 
-  useEffect(() => {
-    if (Platform.OS !== 'android') return;
-    const listener = BackHandler.addEventListener('hardwareBackPress', () => {
-      handleBack();
-      return true;
-    });
-    return () => listener.remove();
-  }, [handleBack]);
+  useAndroidBack(handleBack);
 
   useEffect(() => () => {
     generation.current += 1;
-    if (retryTimer.current !== null) clearTimeout(retryTimer.current);
   }, []);
 
   async function search() {
-    if (busy.current || rateLimited || !canSearch) return;
+    if (busy.current || rateLimit.active || !canSearch) return;
     busy.current = true;
     const requestGeneration = ++generation.current;
     setLoading(true);
@@ -82,10 +75,7 @@ export default function ReportLookupScreen({ onBack }: ReportLookupScreenProps) 
         setError({ kind: 'invalid', title: 'Data laporan belum sesuai', message: 'Periksa nomor laporan dan nomor HP, lalu coba lagi.' });
       } else if (isApiError(err, 429)) {
         setError({ kind: 'rateLimit', title: 'Terlalu banyak percobaan', message: 'Tunggu sebentar sebelum mencoba lagi.' });
-        if (err.retryAfterSec && err.retryAfterSec > 0) {
-          setRateLimited(true);
-          retryTimer.current = setTimeout(() => { setRateLimited(false); retryTimer.current = null; }, err.retryAfterSec * 1000);
-        }
+        if (err.retryAfterSec && err.retryAfterSec > 0) rateLimit.start(err.retryAfterSec);
       } else {
         setError({
           kind: 'unavailable',
@@ -171,7 +161,7 @@ export default function ReportLookupScreen({ onBack }: ReportLookupScreenProps) 
               ) : (
                 <PillButton
                   label={loading ? 'Mencari laporan…' : error?.kind === 'unavailable' || error?.kind === 'rateLimit' ? 'Coba lagi' : 'Cek laporan'}
-                  disabled={!canSearch || loading || rateLimited}
+                  disabled={!canSearch || loading || rateLimit.active}
                   onPress={() => void search()}
                   style={styles.button}
                 />

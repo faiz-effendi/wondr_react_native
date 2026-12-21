@@ -3,6 +3,7 @@ import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { colors } from '../../theme/colors';
 import { font } from '../../theme/fonts';
 import useScreenStyles from '../../hooks/useScreenStyles';
+import useTimeout from '../../hooks/useTimeout';
 
 const LENGTH = 6;
 
@@ -31,12 +32,13 @@ interface PinInputProps {
 export default function PinInput({ value, onChange, error, autoFocus = true, label = 'PIN' }: PinInputProps) {
   const { styles } = useScreenStyles(createStyles);
   const inputRef = useRef<ComponentRef<typeof TextInput>>(null);
+  const timeout = useTimeout();
 
   useEffect(() => {
-    if (!autoFocus) return;
-    const timer = setTimeout(() => inputRef.current?.focus(), 350);
-    return () => clearTimeout(timer);
-  }, [autoFocus]);
+    if (!autoFocus) return undefined;
+    timeout.set(() => inputRef.current?.focus(), 350);
+    return timeout.clear;
+  }, [autoFocus, timeout]);
 
   return (
     <View style={styles.wrap}>

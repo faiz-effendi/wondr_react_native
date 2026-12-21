@@ -8,14 +8,13 @@ import {
 import {
   Alert,
   AppState,
-  BackHandler,
-  Platform,
   StyleSheet,
   View,
 } from "react-native";
 import { useFonts } from "expo-font";
 import { StatusBar } from "expo-status-bar";
 import { colors } from "@/shared/theme/colors";
+import useAndroidBack from "@/shared/hooks/useAndroidBack";
 import { fontAssets } from "@/shared/theme/fonts";
 import { screens } from "./screens";
 import {
@@ -245,66 +244,47 @@ export default function AppNavigator() {
       });
   }
 
-  useEffect(() => {
-    if (Platform.OS !== "android" || !backHandledScreens.includes(screen))
-      return;
-
-    const subscription = BackHandler.addEventListener(
-      "hardwareBackPress",
-      () => {
-        if (screen === screens.callWaiting) {
-          if (callFinished) {
-            leaveCall();
-          } else {
-            Alert.alert(
-              "Batalkan panggilan?",
-              "Kamu akan keluar dari antrian Customer Service.",
-              [
-                { text: "Lanjut menunggu", style: "cancel" },
-                {
-                  text: "Batalkan",
-                  style: "destructive",
-                  onPress: () => void cancel(),
-                },
-              ],
-            );
-          }
-        } else if (screen === screens.call) {
-          if (!callFinished && callStatus === "ONGOING") {
-            Alert.alert("Tutup panggilan?", "Panggilan akan diakhiri.", [
-              { text: "Lanjutkan", style: "cancel" },
-              {
-                text: "Tutup panggilan",
-                style: "destructive",
-                onPress: () => void hangUp(),
-              },
-            ]);
-          } else {
-            leaveCall();
-          }
-        } else if (screen === screens.callReason) {
-          leaveCall();
-        } else if (screen === screens.cardSettings) {
-          leaveCardSettings();
-        } else if (screen === screens.support) {
-          leaveSupport();
-        } else {
-          setScreen(screens.home);
-        }
-        return true;
-      },
-    );
-    return () => subscription.remove();
-  }, [
-    screen,
-    callFinished,
-    callStatus,
-    cancel,
-    hangUp,
-    leaveCall,
-    leaveCardSettings,
-    leaveSupport,
-  ]);
+  useAndroidBack(() => {
+    if (screen === screens.callWaiting) {
+      if (callFinished) {
+        leaveCall();
+      } else {
+        Alert.alert(
+          "Batalkan panggilan?",
+          "Kamu akan keluar dari antrian Customer Service.",
+          [
+            { text: "Lanjut menunggu", style: "cancel" },
+            {
+              text: "Batalkan",
+              style: "destructive",
+              onPress: () => void cancel(),
+            },
+          ],
+        );
+      }
+    } else if (screen === screens.call) {
+      if (!callFinished && callStatus === "ONGOING") {
+        Alert.alert("Tutup panggilan?", "Panggilan akan diakhiri.", [
+          { text: "Lanjutkan", style: "cancel" },
+          {
+            text: "Tutup panggilan",
+            style: "destructive",
+            onPress: () => void hangUp(),
+          },
+        ]);
+      } else {
+        leaveCall();
+      }
+    } else if (screen === screens.callReason) {
+      leaveCall();
+    } else if (screen === screens.cardSettings) {
+      leaveCardSettings();
+    } else if (screen === screens.support) {
+      leaveSupport();
+    } else {
+      setScreen(screens.home);
+    }
+  }, backHandledScreens.includes(screen));
 
   return (
     <>

@@ -1,7 +1,7 @@
 import type { CardFlow, PinStage, SheetStep } from '../../types';
 import type { CardIntent, CardStatus } from '@/shared/types';
 import type { Styles } from './styles';
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import { ActivityIndicator, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BottomSheetModal, Button, PinInput, WondrIcon } from '@/shared/components';
@@ -10,7 +10,9 @@ import MenuRow from '../../components/MenuRow';
 import { cardInfo, maskedCard } from '../../cardInfo';
 import { validatePin } from '../../pinRules';
 import { colors } from '@/shared/theme/colors';
+import useLatestRef from '@/shared/hooks/useLatestRef';
 import useScreenStyles from '@/shared/hooks/useScreenStyles';
+import useTimeout from '@/shared/hooks/useTimeout';
 import { globalStyles } from '@/shared/theme/globalStyles';
 import { createStyles } from './styles';
 
@@ -57,18 +59,17 @@ export default function CardSettingsScreen({ intent, cardStatus, onBlocked, onUn
   const [confirmPin, setConfirmPin] = useState('');
   const [pinError, setPinError] = useState('');
 
-  const statusRef = useRef({ onBlocked, onUnblocked });
-  statusRef.current = { onBlocked, onUnblocked };
+  const status = useLatestRef({ onBlocked, onUnblocked });
+  const processing = useTimeout();
 
-  useEffect(() => {
-    if (step !== 'processing') return;
-    const timer = setTimeout(() => {
-      if (flow === 'block') statusRef.current.onBlocked();
-      if (flow === 'unblock') statusRef.current.onUnblocked();
+  function startProcessing() {
+    setStep('processing');
+    processing.set(() => {
+      if (flow === 'block') status.current.onBlocked();
+      if (flow === 'unblock') status.current.onUnblocked();
       setStep('success');
     }, PROCESSING_MS);
-    return () => clearTimeout(timer);
-  }, [step, flow]);
+  }
 
   function openFlow(next: CardFlow) {
     setHighlight(null);
@@ -147,7 +148,7 @@ export default function CardSettingsScreen({ intent, cardStatus, onBlocked, onUn
           </Text>
           <View style={styles.actions}>
             <SheetButton label="Batal" variant="secondary" onPress={closeSheet} styles={styles} />
-            <SheetButton label={block ? 'Ya, blokir' : unblock ? 'Ya, buka blokir' : 'Ya, ganti PIN'} variant={block ? 'danger' : 'primary'} onPress={() => setStep('processing')} styles={styles} />
+            <SheetButton label={block ? 'Ya, blokir' : unblock ? 'Ya, buka blokir' : 'Ya, ganti PIN'} variant={block ? 'danger' : 'primary'} onPress={startProcessing} styles={styles} />
           </View>
         </>
       );

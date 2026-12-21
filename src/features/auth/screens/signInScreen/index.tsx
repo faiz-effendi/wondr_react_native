@@ -1,9 +1,10 @@
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import type { ComponentRef } from 'react';
-import { BackHandler, Keyboard, KeyboardAvoidingView, Platform, ScrollView, Text, TextInput, View } from 'react-native';
+import { Keyboard, KeyboardAvoidingView, Platform, ScrollView, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Button, PillButton, ScreenHeader, TextField, WondrIcon } from '@/shared/components';
 import useScreenStyles from '@/shared/hooks/useScreenStyles';
+import useAndroidBack from '@/shared/hooks/useAndroidBack';
 import { colors } from '@/shared/theme/colors';
 import { globalStyles } from '@/shared/theme/globalStyles';
 import { getApiErrorMessage } from '@/lib/http/apiErrors';
@@ -49,16 +50,11 @@ export default function SignInScreen({
   const passwordInput = useRef<ComponentRef<typeof TextInput>>(null);
 
   // Android back: leave the form, or skip the biometrics step. Ignored while a request is running.
-  useEffect(() => {
-    if (Platform.OS !== 'android') return undefined;
-    const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
-      if (busy.current) return true;
-      if (showEnrollment) onDone();
-      else onBack();
-      return true;
-    });
-    return () => subscription.remove();
-  }, [showEnrollment, onBack, onDone]);
+  useAndroidBack(() => {
+    if (busy.current) return;
+    if (showEnrollment) onDone();
+    else onBack();
+  });
 
   async function run(action: () => Promise<void>, onError: (error: unknown) => string) {
     if (busy.current) return;
