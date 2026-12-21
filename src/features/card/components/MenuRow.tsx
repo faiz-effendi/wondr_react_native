@@ -32,7 +32,13 @@ export default function MenuRow({ icon, iconColor, title, description, onPress, 
   const glowDone = useRef(false);
 
   useEffect(() => {
-    if (!highlighted || glowDone.current) return;
+    if (!highlighted) {
+      // The highlight can be switched off mid-animation (the row was tapped): fade out instead of freezing on screen.
+      const fadeOut = Animated.timing(glow, { toValue: 0, duration: 200, useNativeDriver: true });
+      fadeOut.start();
+      return () => fadeOut.stop();
+    }
+    if (glowDone.current) return;
     const animation = Animated.sequence([
       Animated.timing(glow, { toValue: 1, duration: 350, easing: Easing.out(Easing.quad), useNativeDriver: true }),
       Animated.delay(500),
