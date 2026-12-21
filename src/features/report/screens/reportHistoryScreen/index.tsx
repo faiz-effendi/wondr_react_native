@@ -1,13 +1,7 @@
+import { useState } from "react";
 import {
-  useCallback,
-  useEffect,
-  useLayoutEffect,
-  useRef,
-  useState,
-} from "react";
-import {
-  ActivityIndicator,
-  FlatList,
+  ActivityIndicator,
+  FlatList,
   ScrollView,
   Text,
   View,
@@ -15,7 +9,9 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Button, PillButton, ScreenHeader, WondrIcon } from "@/shared/components";
 import useScreenStyles from "@/shared/hooks/useScreenStyles";
+import useAbortableRequest from "@/shared/hooks/useAbortableRequest";
 import useAndroidBack from "@/shared/hooks/useAndroidBack";
+import usePaginatedList from "@/shared/hooks/usePaginatedList";
 import { colors } from "@/shared/theme/colors";
 import { globalStyles } from "@/shared/theme/globalStyles";
 import {
@@ -27,7 +23,6 @@ import { getCustomerReport, listCustomerReports } from "../../api";
 import type {
   GetReportAccessToken,
   ReportDetail,
-  ReportPage,
   ReportSummary,
 } from "../../api";
 import ReportContents, {
@@ -39,14 +34,11 @@ import { createStyles } from "./styles";
 
 const PAGE_SIZE = 20;
 
-type LoadState<T> =
+type DetailState = (
   | { status: "loading" }
-  | { status: "ready"; data: T }
-  | { status: "error"; error: unknown };
-type DetailState = LoadState<ReportDetail> & { ticketNumber: string };
-type PaginationState =
-  | { status: "idle" | "loading" }
-  | { status: "error"; error: unknown };
+  | { status: "ready"; data: ReportDetail }
+  | { status: "error"; error: unknown }
+) & { ticketNumber: string };
 
 interface ReportHistoryScreenProps {
   getAccessToken: GetReportAccessToken;
@@ -67,17 +59,6 @@ function getErrorMessage(error: unknown, detail: boolean): string {
 
 function canRetry(error: unknown, detail: boolean): boolean {
   return !(isApiError(error, 403) || (detail && isApiError(error, 404)));
-}
-
-function mergeReports(
-  previous: ReportSummary[],
-  incoming: ReportSummary[],
-): ReportSummary[] {
-  const reports = new Map(
-    previous.map((report) => [report.ticketNumber, report]),
-  );
-  for (const report of incoming) reports.set(report.ticketNumber, report);
-  return [...reports.values()];
 }
 
 function LoadingReport({ label }: { label: string }) {
@@ -119,116 +100,67 @@ export default function ReportHistoryScreen({
 }: ReportHistoryScreenProps) {
   const { unit, styles } = useScreenStyles(createStyles);
   const insets = useSafeAreaInsets();
-  const [list, setList] = useState<LoadState<ReportPage>>({
-    status: "loading",
-  });
-  const [pagination, setPagination] = useState<PaginationState>({
-    status: "idle",
-  });
   const [detail, setDetail] = useState<DetailState | null>(null);
-  const listRequest = useRef<AbortController | null>(null);
-  const detailRequest = useRef<AbortController | null>(null);
-  const lastLoadedPage = useRef(0);
-
-  const cancelRequests = useCallback(() => {
-    listRequest.current?.abort();
-    listRequest.current = null;
-    detailRequest.current?.abort();
-    detailRequest.current = null;
-  }, []);
-
-  const loadPage = useCallback(
-    async (page: number) => {
-      if (listRequest.current || page <= lastLoadedPage.current) return;
-      const request = new AbortController();
-      listRequest.current = request;
-      if (page === 1) setList({ status: "loading" });
-      else setPagination({ status: "loading" });
-
-      try {
-        const data = await listCustomerReports(
-          page,
-          PAGE_SIZE,
-          getAccessToken,
-          request.signal,
-        );
-        if (request.signal.aborted) return;
-        lastLoadedPage.current = data.page;
-        setList((previous) => ({
-          status: "ready",
-          data: {
-            ...data,
-            items: mergeReports(
-              previous.status === "ready" ? previous.data.items : [],
-              data.items,
-            ),
-          },
-        }));
-        setPagination({ status: "idle" });
-      } catch (error) {
-        if (request.signal.aborted) return;
-        if (isUnauthorized(error)) {
-          cancelRequests();
-          onSessionExpired();
-        } else if (page === 1) setList({ status: "error", error });
-        else setPagination({ status: "error", error });
-      } finally {
-        if (listRequest.current === request) listRequest.current = null;
-      }
+  const detailRequest = useAbortableRequest();
+  const {
+    list,
+    more,
+    nextPage,
+    load,
+    abort: abortList,
+  } = usePaginatedList<ReportSummary>({
+    fetchPage: (page, signal) =>
+      listCustomerReports(page, PAGE_SIZE, getAccessToken, signal),
+    getKey: (report) => report.ticketNumber,
+    onError: (error) => {
+      if (!isUnauthorized(error)) return false;
+      cancelRequests();
+      onSessionExpired();
+      return true;
     },
-    [getAccessToken, onSessionExpired, cancelRequests],
-  );
+  });
 
-  useLayoutEffect(() => cancelRequests, [cancelRequests]);
-  useEffect(() => {
-    void loadPage(1);
-  }, [loadPage]);
+  function cancelRequests() {
+    abortList();
+    detailRequest.abort();
+  }
 
   async function openDetail(ticketNumber: string) {
-    detailRequest.current?.abort();
-    const request = new AbortController();
-    detailRequest.current = request;
+    const signal = detailRequest.next();
     setDetail({ ticketNumber, status: "loading" });
     try {
       const data = await getCustomerReport(
         ticketNumber,
         getAccessToken,
-        request.signal,
+        signal,
       );
-      if (!request.signal.aborted)
+      if (!signal.aborted)
         setDetail({ ticketNumber, status: "ready", data });
     } catch (error) {
-      if (request.signal.aborted) return;
+      if (signal.aborted) return;
       if (isUnauthorized(error)) {
         cancelRequests();
         onSessionExpired();
       } else setDetail({ ticketNumber, status: "error", error });
     } finally {
-      if (detailRequest.current === request) detailRequest.current = null;
+      detailRequest.done(signal);
     }
   }
 
   const showingDetail = detail !== null;
-  const handleBack = useCallback(() => {
+  function handleBack() {
     if (showingDetail) {
-      detailRequest.current?.abort();
-      detailRequest.current = null;
+      detailRequest.abort();
       setDetail(null);
     } else {
       cancelRequests();
       onBack();
     }
-  }, [showingDetail, cancelRequests, onBack]);
+  }
 
   useAndroidBack(handleBack);
 
   const data = list.status === "ready" ? list.data : null;
-  const nextPage =
-    data !== null &&
-    data.items.length > 0 &&
-    data.page * data.pageSize < data.total
-      ? data.page + 1
-      : null;
   const contentStyle = [
     styles.content,
     { paddingBottom: insets.bottom + 24 * unit },
@@ -238,7 +170,7 @@ export default function ReportHistoryScreen({
     list.status === "loading" ? (
       <LoadingReport label="Memuat laporan…" />
     ) : list.status === "error" ? (
-      <ReportLoadError error={list.error} onRetry={() => void loadPage(1)} />
+      <ReportLoadError error={list.error} onRetry={() => void load(1)} />
     ) : (
       <View style={[styles.card, styles.emptyCard]}>
         <View style={styles.iconTile}>
@@ -253,12 +185,12 @@ export default function ReportHistoryScreen({
       </View>
     );
   const footer =
-    pagination.status === "loading" ? (
+    more.status === "loading" ? (
       <LoadingReport label="Memuat laporan lainnya…" />
-    ) : pagination.status === "error" && nextPage !== null ? (
+    ) : more.status === "error" && nextPage !== null ? (
       <ReportLoadError
-        error={pagination.error}
-        onRetry={() => void loadPage(nextPage)}
+        error={more.error}
+        onRetry={() => void load(nextPage)}
       />
     ) : undefined;
 
@@ -290,9 +222,9 @@ export default function ReportHistoryScreen({
             onEndReachedThreshold={0.3}
             onEndReached={
               nextPage !== null &&
-              pagination.status === "idle" &&
+              more.status === "idle" &&
               !showingDetail
-                ? () => void loadPage(nextPage)
+                ? () => void load(nextPage)
                 : undefined
             }
             renderItem={({ item }) => (
