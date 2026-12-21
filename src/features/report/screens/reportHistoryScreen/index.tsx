@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import {
   ActivityIndicator,
   FlatList,
@@ -7,10 +7,11 @@ import {
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { Button, PillButton, ScreenHeader, WondrIcon } from "@/shared/components";
+import { PillButton, ScreenHeader, WondrIcon } from "@/shared/components";
 import useScreenStyles from "@/shared/hooks/useScreenStyles";
 import useAbortableRequest from "@/shared/hooks/useAbortableRequest";
 import useAndroidBack from "@/shared/hooks/useAndroidBack";
+import useLatestRef from "@/shared/hooks/useLatestRef";
 import usePaginatedList from "@/shared/hooks/usePaginatedList";
 import { colors } from "@/shared/theme/colors";
 import { globalStyles } from "@/shared/theme/globalStyles";
@@ -25,11 +26,8 @@ import type {
   ReportDetail,
   ReportSummary,
 } from "../../api";
-import ReportContents, {
-  ReportCardHeader,
-} from "../../components/ReportContents";
-import { formatDate } from "@/shared/utils/format";
-import { categoryLabels, statusLabels } from "../../reportPresentation";
+import ReportContents from "../../components/ReportContents";
+import ReportListItem from "../../components/ReportListItem";
 import { createStyles } from "./styles";
 
 const PAGE_SIZE = 20;
@@ -93,6 +91,11 @@ function ReportLoadError({
   );
 }
 
+function ReportSeparator() {
+  const { styles } = useScreenStyles(createStyles);
+  return <View style={styles.separator} />;
+}
+
 export default function ReportHistoryScreen({
   getAccessToken,
   onBack,
@@ -146,6 +149,12 @@ export default function ReportHistoryScreen({
       detailRequest.done(signal);
     }
   }
+
+  const openDetailRef = useLatestRef(openDetail);
+  const handleOpen = useCallback(
+    (ticketNumber: string) => void openDetailRef.current(ticketNumber),
+    [openDetailRef],
+  );
 
   const showingDetail = detail !== null;
   function handleBack() {
@@ -216,7 +225,7 @@ export default function ReportHistoryScreen({
             data={data?.items}
             keyExtractor={(report) => report.ticketNumber}
             contentContainerStyle={contentStyle}
-            ItemSeparatorComponent={() => <View style={styles.separator} />}
+            ItemSeparatorComponent={ReportSeparator}
             ListEmptyComponent={empty}
             ListFooterComponent={footer}
             onEndReachedThreshold={0.3}
@@ -228,25 +237,7 @@ export default function ReportHistoryScreen({
                 : undefined
             }
             renderItem={({ item }) => (
-              <Button
-                label={`${item.subject}, ${item.ticketNumber}, ${statusLabels[item.status]}`}
-                onPress={() => void openDetail(item.ticketNumber)}
-                style={styles.card}
-              >
-                <ReportCardHeader report={item} customer compact />
-                <View style={styles.cardBody}>
-                  <View style={styles.cardCopy}>
-                    <Text style={styles.subject}>{item.subject}</Text>
-                    <Text style={styles.category}>
-                      {categoryLabels[item.category]}
-                    </Text>
-                  </View>
-                  <WondrIcon name="chevron-right" size={24 * unit} />
-                </View>
-                <Text style={styles.updated}>
-                  Diperbarui {formatDate(item.updatedAt)}
-                </Text>
-              </Button>
+              <ReportListItem report={item} onOpen={handleOpen} />
             )}
           />
         </View>

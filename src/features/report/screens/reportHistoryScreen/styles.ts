@@ -16,11 +16,6 @@ export const createStyles = (u: number) => StyleSheet.create({
     padding: 16 * u,
     gap: 10 * u,
   },
-  cardBody: { flexDirection: 'row', alignItems: 'center', gap: 8 * u },
-  cardCopy: { flex: 1 },
-  subject: { color: colors.ink, fontFamily: font.bold, fontSize: 18 * u, lineHeight: 24 * u },
-  category: { color: colors.textSecondary, fontFamily: font.regular, fontSize: 13 * u, lineHeight: 18 * u },
-  updated: { color: colors.textSecondary, fontFamily: font.demi, fontSize: 12 * u, lineHeight: 18 * u },
   emptyCard: { marginTop: 56 * u, paddingVertical: 24 * u, alignItems: 'center', gap: 12 * u },
   emptyTitle: { color: colors.ink, fontFamily: font.bold, textAlign: 'center', fontSize: 20 * u },
   iconTile: {
