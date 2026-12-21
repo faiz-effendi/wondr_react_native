@@ -1,9 +1,8 @@
 import type { CardFlow, PinStage, SheetStep } from '../../types';
 import type { CardIntent, CardStatus } from '@/shared/types';
 import { useState } from 'react';
-import { ActivityIndicator, ScrollView, Text, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { BottomSheetModal, Card, Divider, InfoRow, PillButton, PinInput, ScreenHeader, SheetMessage } from '@/shared/components';
+import { ActivityIndicator, Text, View } from 'react-native';
+import { BottomSheetModal, Card, Divider, InfoRow, PillButton, PinInput, ScreenTemplate, SheetMessage } from '@/shared/components';
 import DigitalCard from '../../components/DigitalCard';
 import MenuRow from '../../components/MenuRow';
 import { cardInfo, maskedCard } from '../../cardInfo';
@@ -12,7 +11,6 @@ import { colors } from '@/shared/theme/colors';
 import useLatestRef from '@/shared/hooks/useLatestRef';
 import useScreenStyles from '@/shared/hooks/useScreenStyles';
 import useTimeout from '@/shared/hooks/useTimeout';
-import { globalStyles } from '@/shared/theme/globalStyles';
 import { createStyles } from './styles';
 
 const PROCESSING_MS = 1200;
@@ -27,8 +25,7 @@ interface CardSettingsScreenProps {
 }
 
 export default function CardSettingsScreen({ intent, cardStatus, onBlocked, onUnblocked, onBack }: CardSettingsScreenProps) {
-  const { unit, styles } = useScreenStyles(createStyles);
-  const insets = useSafeAreaInsets();
+  const { styles } = useScreenStyles(createStyles);
   const blocked = cardStatus === 'blocked';
 
   const [highlight, setHighlight] = useState<CardIntent | null>(intent);
@@ -173,62 +170,60 @@ export default function CardSettingsScreen({ intent, cardStatus, onBlocked, onUn
   ];
 
   return (
-    <View style={globalStyles.screen}>
-      <ScrollView contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 24 * unit }]}>
-        <ScreenHeader
-          variant="large"
-          title="Pengaturan Kartu"
-          onBack={onBack}
-          backLabel="Kembali ke beranda"
-          topInset={insets.top}
-          backHeight={18}
-          style={styles.header}
+    <ScreenTemplate
+      title="Pengaturan Kartu"
+      onBack={onBack}
+      backLabel="Kembali ke beranda"
+      headerVariant="large"
+      headerPlacement="scroll"
+      headerBackHeight={18}
+      headerStyle={styles.header}
+      contentContainerStyle={styles.content}
+      overlay={
+        <BottomSheetModal visible={sheetVisible} onClose={closeSheet} dismissable={step !== 'processing'}>
+          {renderSheet()}
+        </BottomSheetModal>
+      }
+    >
+      <View style={styles.cardWrap}><DigitalCard status={cardStatus} /></View>
+
+      <Card radius="panel" borderColor={colors.divider} style={styles.info}>
+        {infoRows.map(({ label, value, danger }, index) => (
+          <View key={label}>
+            {index > 0 && <Divider />}
+            <InfoRow
+              label={label}
+              value={value}
+              tone={danger ? 'danger' : 'default'}
+              style={styles.infoRow}
+              labelStyle={styles.infoLabel}
+              valueStyle={styles.infoValue}
+            />
+          </View>
+        ))}
+      </Card>
+
+      <Text accessibilityRole="header" style={styles.sectionTitle}>Kelola kartu</Text>
+      <View style={styles.menu}>
+        <MenuRow
+          icon="lock-reset"
+          iconColor={colors.violet}
+          title="Ganti PIN Kartu"
+          description={blocked ? 'Kartu terblokir tidak bisa ganti PIN' : 'Ubah PIN 6 digit'}
+          disabled={blocked}
+          highlighted={highlight === 'changePin' && !blocked}
+          onPress={() => openFlow('changePin')}
         />
-
-        <View style={styles.cardWrap}><DigitalCard status={cardStatus} /></View>
-
-        <Card radius="panel" borderColor={colors.divider} style={styles.info}>
-          {infoRows.map(({ label, value, danger }, index) => (
-            <View key={label}>
-              {index > 0 && <Divider />}
-              <InfoRow
-                label={label}
-                value={value}
-                tone={danger ? 'danger' : 'default'}
-                style={styles.infoRow}
-                labelStyle={styles.infoLabel}
-                valueStyle={styles.infoValue}
-              />
-            </View>
-          ))}
-        </Card>
-
-        <Text accessibilityRole="header" style={styles.sectionTitle}>Kelola kartu</Text>
-        <View style={styles.menu}>
-          <MenuRow
-            icon="lock-reset"
-            iconColor={colors.violet}
-            title="Ganti PIN Kartu"
-            description={blocked ? 'Kartu terblokir tidak bisa ganti PIN' : 'Ubah PIN 6 digit'}
-            disabled={blocked}
-            highlighted={highlight === 'changePin' && !blocked}
-            onPress={() => openFlow('changePin')}
-          />
-          <Divider />
-          <MenuRow
-            icon={blocked ? 'credit-card-check-outline' : 'credit-card-lock-outline'}
-            iconColor={colors.turquoise}
-            title={blocked ? 'Buka Blokir Kartu' : 'Blokir Kartu'}
-            description={blocked ? 'Aktifkan kembali kartu kamu' : 'Blokir sementara kartu'}
-            highlighted={highlight === 'block' && !blocked}
-            onPress={() => openFlow(blocked ? 'unblock' : 'block')}
-          />
-        </View>
-      </ScrollView>
-
-      <BottomSheetModal visible={sheetVisible} onClose={closeSheet} dismissable={step !== 'processing'}>
-        {renderSheet()}
-      </BottomSheetModal>
-    </View>
+        <Divider />
+        <MenuRow
+          icon={blocked ? 'credit-card-check-outline' : 'credit-card-lock-outline'}
+          iconColor={colors.turquoise}
+          title={blocked ? 'Buka Blokir Kartu' : 'Blokir Kartu'}
+          description={blocked ? 'Aktifkan kembali kartu kamu' : 'Blokir sementara kartu'}
+          highlighted={highlight === 'block' && !blocked}
+          onPress={() => openFlow(blocked ? 'unblock' : 'block')}
+        />
+      </View>
+    </ScreenTemplate>
   );
 }

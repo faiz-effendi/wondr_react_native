@@ -9,14 +9,13 @@ import {
   EmptyState,
   ErrorState,
   LoadingState,
-  ScreenHeader,
+  ScreenTemplate,
 } from "@/shared/components";
 import useScreenStyles from "@/shared/hooks/useScreenStyles";
 import useAbortableRequest from "@/shared/hooks/useAbortableRequest";
 import useAndroidBack from "@/shared/hooks/useAndroidBack";
 import useLatestRef from "@/shared/hooks/useLatestRef";
 import usePaginatedList from "@/shared/hooks/usePaginatedList";
-import { globalStyles } from "@/shared/theme/globalStyles";
 import {
   getApiErrorMessage,
   isApiError,
@@ -173,14 +172,14 @@ export default function ReportHistoryScreen({
     ) : undefined;
 
   return (
-    <View style={[globalStyles.screen, { paddingTop: insets.top + 4 * unit }]}>
-      <ScreenHeader
-        title={showingDetail ? "Detail laporan" : "Riwayat laporan"}
-        onBack={handleBack}
-        backLabel={
-          showingDetail ? "Kembali ke riwayat laporan" : "Kembali ke Bantuan"
-        }
-      />
+    <ScreenTemplate
+      title={showingDetail ? "Detail laporan" : "Riwayat laporan"}
+      onBack={handleBack}
+      backLabel={
+        showingDetail ? "Kembali ke riwayat laporan" : "Kembali ke Bantuan"
+      }
+      body="none"
+    >
       <View style={styles.fill}>
         <View
           style={styles.fill}
@@ -232,6 +231,6 @@ export default function ReportHistoryScreen({
           </ScrollView>
         )}
       </View>
-    </View>
+    </ScreenTemplate>
   );
 }

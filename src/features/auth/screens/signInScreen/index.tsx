@@ -1,12 +1,10 @@
 import { useRef, useState } from 'react';
 import type { ComponentRef } from 'react';
-import { Keyboard, KeyboardAvoidingView, Platform, ScrollView, TextInput, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Button, HintCard, InlineAlert, PillButton, ScreenHeader, TextField, WondrIcon } from '@/shared/components';
+import { Keyboard, TextInput, View } from 'react-native';
+import { Button, HintCard, InlineAlert, PillButton, ScreenFooter, ScreenTemplate, TextField, WondrIcon } from '@/shared/components';
 import useScreenStyles from '@/shared/hooks/useScreenStyles';
 import useAndroidBack from '@/shared/hooks/useAndroidBack';
 import useAsyncAction from '@/shared/hooks/useAsyncAction';
-import { globalStyles } from '@/shared/theme/globalStyles';
 import { getApiErrorMessage } from '@/lib/http/apiErrors';
 import type { CustomerCredentials } from '../../api/customerAuthApi';
 import { createStyles } from './styles';
@@ -40,7 +38,6 @@ export default function SignInScreen({
   canEnableBiometrics, biometricsEnabled, onSignIn, onBiometricSignIn, onEnableBiometrics, onDone, onBack, onHelp,
 }: SignInScreenProps) {
   const { unit, styles } = useScreenStyles(createStyles);
-  const insets = useSafeAreaInsets();
   const [phone, setPhone] = useState('');
   const [password, setPassword] = useState('');
   const [showEnrollment, setShowEnrollment] = useState(false);
@@ -92,49 +89,46 @@ export default function SignInScreen({
   ) : null;
 
   return (
-    <View style={[globalStyles.screen, { paddingTop: insets.top + 4 * unit }]}>
-      <ScreenHeader
-        title={showEnrollment ? 'Aktifkan biometrik' : 'Masuk'}
-        onBack={showEnrollment ? undefined : () => { if (!busy.current) onBack(); }}
-        right={showEnrollment ? undefined : (
-          <Button label="Bantuan" onPress={() => { if (!busy.current) onHelp(); }} style={styles.help}>
-            <WondrIcon name="headset" size={20 * unit} />
-          </Button>
-        )}
-      />
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.keyboard}>
-        <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}
-          contentContainerStyle={[styles.content, { paddingBottom: showEnrollment ? 24 * unit : insets.bottom + 24 * unit }]}>
-          {showEnrollment ? (
-            <HintCard icon="fingerprint" text="Masuk lebih cepat dengan biometrik di perangkat ini." />
-          ) : (
-            <>
-              <View style={styles.fields}>
-                <TextField label="Nomor HP" accessibilityLabel="Nomor HP" autoComplete="tel" editable={!pending} keyboardType="phone-pad"
-                  maxLength={20} onChangeText={setPhone} onSubmitEditing={() => passwordInput.current?.focus()}
-                  placeholder="Contoh: 08XXXXXXXXXX" returnKeyType="next" value={phone} />
-                <TextField label="Kata sandi" accessibilityLabel="Kata sandi" inputRef={passwordInput} autoCapitalize="none"
-                  autoComplete="current-password" autoCorrect={false} editable={!pending} maxLength={72} onChangeText={setPassword}
-                  onSubmitEditing={handleCredentials} placeholder="Masukkan kata sandi" returnKeyType="go" secureTextEntry value={password} />
-              </View>
-              {errorMessage}
-              <PillButton label={pending ? 'Memverifikasi…' : 'Masuk'} disabled={pending || !phone.trim() || !password}
-                onPress={handleCredentials} style={styles.primary} />
-              {biometricsEnabled ? (
-                <PillButton label="Masuk dengan biometrik" icon="fingerprint" variant="secondary" disabled={pending}
-                  onPress={handleBiometrics} style={styles.secondary} />
-              ) : null}
-            </>
-          )}
-        </ScrollView>
-        {showEnrollment ? (
-          <View style={[styles.footer, { paddingBottom: insets.bottom + 16 * unit }]}>
-            {errorMessage}
-            <PillButton icon="fingerprint" label={pending ? 'Memverifikasi…' : 'Aktifkan biometrik'} disabled={pending} onPress={handleEnrollment} />
-            <PillButton label="Nanti saja" variant="secondary" disabled={pending} onPress={onDone} />
+    <ScreenTemplate
+      title={showEnrollment ? 'Aktifkan biometrik' : 'Masuk'}
+      onBack={showEnrollment ? undefined : () => { if (!busy.current) onBack(); }}
+      headerRight={showEnrollment ? undefined : (
+        <Button label="Bantuan" onPress={() => { if (!busy.current) onHelp(); }} style={styles.help}>
+          <WondrIcon name="headset" size={20 * unit} />
+        </Button>
+      )}
+      keyboardAvoiding
+      scrollProps={{ keyboardShouldPersistTaps: 'handled', showsVerticalScrollIndicator: false }}
+      contentContainerStyle={[styles.content, showEnrollment && { paddingBottom: 24 * unit }]}
+      footer={showEnrollment ? (
+        <ScreenFooter>
+          {errorMessage}
+          <PillButton icon="fingerprint" label={pending ? 'Memverifikasi…' : 'Aktifkan biometrik'} disabled={pending} onPress={handleEnrollment} />
+          <PillButton label="Nanti saja" variant="secondary" disabled={pending} onPress={onDone} />
+        </ScreenFooter>
+      ) : undefined}
+    >
+      {showEnrollment ? (
+        <HintCard icon="fingerprint" text="Masuk lebih cepat dengan biometrik di perangkat ini." />
+      ) : (
+        <>
+          <View style={styles.fields}>
+            <TextField label="Nomor HP" accessibilityLabel="Nomor HP" autoComplete="tel" editable={!pending} keyboardType="phone-pad"
+              maxLength={20} onChangeText={setPhone} onSubmitEditing={() => passwordInput.current?.focus()}
+              placeholder="Contoh: 08XXXXXXXXXX" returnKeyType="next" value={phone} />
+            <TextField label="Kata sandi" accessibilityLabel="Kata sandi" inputRef={passwordInput} autoCapitalize="none"
+              autoComplete="current-password" autoCorrect={false} editable={!pending} maxLength={72} onChangeText={setPassword}
+              onSubmitEditing={handleCredentials} placeholder="Masukkan kata sandi" returnKeyType="go" secureTextEntry value={password} />
           </View>
-        ) : null}
-      </KeyboardAvoidingView>
-    </View>
+          {errorMessage}
+          <PillButton label={pending ? 'Memverifikasi…' : 'Masuk'} disabled={pending || !phone.trim() || !password}
+            onPress={handleCredentials} style={styles.primary} />
+          {biometricsEnabled ? (
+            <PillButton label="Masuk dengan biometrik" icon="fingerprint" variant="secondary" disabled={pending}
+              onPress={handleBiometrics} style={styles.secondary} />
+          ) : null}
+        </>
+      )}
+    </ScreenTemplate>
   );
 }
