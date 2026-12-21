@@ -41,6 +41,7 @@ export const createStyles = (u: number) =>
       paddingTop: 20 * u,
       paddingBottom: 16 * u,
     },
+    endedIllustration: { marginTop: 0 },
     endedTitle: {
       fontFamily: font.bold,
       fontSize: 24 * u,

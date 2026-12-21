@@ -12,7 +12,6 @@ export const createStyles = (u: number) =>
     },
     // Illustration is 240x200 (FigCraft: 200x167); top margins trimmed so the title moves down only ~15.
     illustrationWaiting: { marginTop: 28 * u },
-    illustrationFailed: { marginTop: 44 * u },
     title: {
       fontFamily: font.bold,
       fontSize: 24 * u,
@@ -21,7 +20,6 @@ export const createStyles = (u: number) =>
       textAlign: "center",
     },
     titleWaiting: { marginTop: 26 * u },
-    titleFailed: { marginTop: 9 * u },
     body: {
       fontFamily: font.regular,
       fontSize: 16 * u,

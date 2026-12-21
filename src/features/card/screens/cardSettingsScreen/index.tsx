@@ -3,7 +3,7 @@ import type { CardIntent, CardStatus } from '@/shared/types';
 import { useState } from 'react';
 import { ActivityIndicator, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { BottomSheetModal, Card, Divider, InfoRow, PillButton, PinInput, ScreenHeader, WondrIcon } from '@/shared/components';
+import { BottomSheetModal, Card, Divider, InfoRow, PillButton, PinInput, ScreenHeader, SheetMessage } from '@/shared/components';
 import DigitalCard from '../../components/DigitalCard';
 import MenuRow from '../../components/MenuRow';
 import { cardInfo, maskedCard } from '../../cardInfo';
@@ -93,23 +93,24 @@ export default function CardSettingsScreen({ intent, cardStatus, onBlocked, onUn
   function renderSheet() {
     if (step === 'form') {
       return (
-        <>
-          <Text style={styles.sheetTitle}>{isConfirmStage ? 'Konfirmasi PIN Baru' : 'Buat PIN Baru'}</Text>
-          <Text style={styles.sheetText}>{isConfirmStage ? 'Masukkan ulang PIN baru kamu.' : `Masukkan 6 digit PIN untuk kartu ${maskedNumber}.`}</Text>
-          <View style={styles.sheetBody}>
-            <PinInput
-              key={pinStage}
-              value={currentPin}
-              onChange={value => { setPinError(''); (isConfirmStage ? setConfirmPin : setPin)(value); }}
-              error={pinError}
-              label={isConfirmStage ? 'Konfirmasi PIN baru' : 'PIN baru'}
-            />
-          </View>
-          <View style={styles.actions}>
-            <PillButton label={isConfirmStage ? 'Kembali' : 'Batal'} variant="secondary" onPress={isConfirmStage ? backFromConfirm : closeSheet} style={styles.sheetAction} />
-            <PillButton label="Lanjut" onPress={submitPin} disabled={currentPin.length !== 6} style={styles.sheetAction} />
-          </View>
-        </>
+        <SheetMessage
+          title={isConfirmStage ? 'Konfirmasi PIN Baru' : 'Buat PIN Baru'}
+          message={isConfirmStage ? 'Masukkan ulang PIN baru kamu.' : `Masukkan 6 digit PIN untuk kartu ${maskedNumber}.`}
+          actions={
+            <>
+              <PillButton label={isConfirmStage ? 'Kembali' : 'Batal'} variant="secondary" onPress={isConfirmStage ? backFromConfirm : closeSheet} style={styles.sheetAction} />
+              <PillButton label="Lanjut" onPress={submitPin} disabled={currentPin.length !== 6} style={styles.sheetAction} />
+            </>
+          }
+        >
+          <PinInput
+            key={pinStage}
+            value={currentPin}
+            onChange={value => { setPinError(''); (isConfirmStage ? setConfirmPin : setPin)(value); }}
+            error={pinError}
+            label={isConfirmStage ? 'Konfirmasi PIN baru' : 'PIN baru'}
+          />
+        </SheetMessage>
       );
     }
 
@@ -117,21 +118,24 @@ export default function CardSettingsScreen({ intent, cardStatus, onBlocked, onUn
       const block = flow === 'block';
       const unblock = flow === 'unblock';
       return (
-        <>
-          <View style={[styles.statusIcon, styles.warningIcon]}><WondrIcon name={block ? 'alert-outline' : unblock ? 'credit-card-check-outline' : 'lock-reset'} size={36 * unit} /></View>
-          <Text style={styles.sheetTitle}>{block ? 'Blokir kartu ini?' : unblock ? 'Buka blokir kartu ini?' : 'Konfirmasi ganti PIN?'}</Text>
-          <Text style={styles.sheetText}>
-            {block
+        <SheetMessage
+          icon={block ? 'alert-outline' : unblock ? 'credit-card-check-outline' : 'lock-reset'}
+          tone="warning"
+          title={block ? 'Blokir kartu ini?' : unblock ? 'Buka blokir kartu ini?' : 'Konfirmasi ganti PIN?'}
+          message={
+            block
               ? `Kartu ${maskedNumber} tidak bisa dipakai untuk transaksi sampai blokir dibuka kembali.`
               : unblock
                 ? `Kartu ${maskedNumber} akan bisa dipakai bertransaksi lagi.`
-                : `PIN kartu ${maskedNumber} akan diganti dengan PIN baru yang kamu buat.`}
-          </Text>
-          <View style={styles.actions}>
-            <PillButton label="Batal" variant="secondary" onPress={closeSheet} style={styles.sheetAction} />
-            <PillButton label={block ? 'Ya, blokir' : unblock ? 'Ya, buka blokir' : 'Ya, ganti PIN'} variant={block ? 'danger' : 'primary'} onPress={startProcessing} style={styles.sheetAction} />
-          </View>
-        </>
+                : `PIN kartu ${maskedNumber} akan diganti dengan PIN baru yang kamu buat.`
+          }
+          actions={
+            <>
+              <PillButton label="Batal" variant="secondary" onPress={closeSheet} style={styles.sheetAction} />
+              <PillButton label={block ? 'Ya, blokir' : unblock ? 'Ya, buka blokir' : 'Ya, ganti PIN'} variant={block ? 'danger' : 'primary'} onPress={startProcessing} style={styles.sheetAction} />
+            </>
+          }
+        />
       );
     }
 
@@ -145,20 +149,20 @@ export default function CardSettingsScreen({ intent, cardStatus, onBlocked, onUn
     }
 
     return (
-      <>
-        <View style={[styles.statusIcon, styles.successIcon]}><WondrIcon name="check" size={40 * unit} /></View>
-        <Text style={styles.sheetTitle}>{flow === 'block' ? 'Kartu berhasil diblokir' : flow === 'unblock' ? 'Blokir kartu berhasil dibuka' : 'PIN kartu berhasil diganti'}</Text>
-        <Text style={styles.sheetText}>
-          {flow === 'block'
+      <SheetMessage
+        icon="check"
+        iconSize={40}
+        tone="success"
+        title={flow === 'block' ? 'Kartu berhasil diblokir' : flow === 'unblock' ? 'Blokir kartu berhasil dibuka' : 'PIN kartu berhasil diganti'}
+        message={
+          flow === 'block'
             ? `Kartu ${maskedNumber} sudah tidak bisa dipakai bertransaksi.`
             : flow === 'unblock'
               ? `Kartu ${maskedNumber} sudah bisa dipakai bertransaksi lagi.`
-              : 'Gunakan PIN baru untuk transaksi berikutnya.'}
-        </Text>
-        <View style={styles.actions}>
-          <PillButton label="Selesai" onPress={closeSheet} style={styles.sheetAction} />
-        </View>
-      </>
+              : 'Gunakan PIN baru untuk transaksi berikutnya.'
+        }
+        actions={<PillButton label="Selesai" onPress={closeSheet} style={styles.sheetAction} />}
+      />
     );
   }
 

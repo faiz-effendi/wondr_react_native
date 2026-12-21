@@ -1,6 +1,6 @@
 import { ScrollView, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { ActionTile, Card, InfoRow, InlineAlert, PillButton, ScreenHeader, StatusCard, WondrIcon } from "@/shared/components";
+import { ActionTile, Card, InfoRow, InlineAlert, PillButton, ResultView, ScreenHeader, StatusCard, WondrIcon } from "@/shared/components";
 import useElapsedSeconds from "@/shared/hooks/useElapsedSeconds";
 import useScreenStyles from "@/shared/hooks/useScreenStyles";
 import { colors } from "@/shared/theme/colors";
@@ -59,44 +59,49 @@ export default function CallScreen({ onExit, returnPlace, exitLabel }: CallScree
       >
         <ScreenHeader title="Wondr call" />
         <ScrollView contentContainerStyle={styles.endedContent}>
-          <CallIllustration variant={dropped ? "failed" : "default"} />
-          <Text accessibilityRole="header" style={styles.endedTitle}>
-            {dropped ? "Panggilan terputus" : "Panggilan selesai"}
-          </Text>
-          <Text style={styles.endedBody}>
-            {dropped
-              ? `Koneksi ke CS terputus. Kamu bisa menelepon lagi dari ${returnPlace}.`
-              : "Terima kasih sudah menghubungi Customer Service BNI."}
-          </Text>
-          {ticket ? (
-            <>
-              <TicketNumberCard
-                ticketNumber={ticket.ticketNumber}
-                style={styles.endedTicket}
-              />
-              <View style={styles.endedTicketNote}>
-                <WondrIcon
-                  name="alert-circle-outline"
-                  size={16 * unit}
-                  color={colors.successDark}
+          <ResultView
+            announceBody={false}
+            illustration={<CallIllustration variant={dropped ? "failed" : "default"} />}
+            title={dropped ? "Panggilan terputus" : "Panggilan selesai"}
+            body={
+              dropped
+                ? `Koneksi ke CS terputus. Kamu bisa menelepon lagi dari ${returnPlace}.`
+                : "Terima kasih sudah menghubungi Customer Service BNI."
+            }
+            illustrationStyle={styles.endedIllustration}
+            titleStyle={styles.endedTitle}
+            bodyStyle={styles.endedBody}
+          >
+            {ticket ? (
+              <>
+                <TicketNumberCard
+                  ticketNumber={ticket.ticketNumber}
+                  style={styles.endedTicket}
                 />
-                <Text style={styles.endedTicketNoteText}>
-                  <Text style={styles.endedTicketNoteStrong}>Penting:</Text>{" "}
-                  Kamu butuh nomor ini untuk cek status laporan.
-                </Text>
-              </View>
-            </>
-          ) : null}
-          <Card style={styles.endedInfo}>
-            <InfoRow label="Durasi" value={duration} />
-            <InfoRow label="Keperluan" value={reasonLabel} />
-            {cardBlocked ? (
-              <InfoRow label="Status kartu" value="Diblokir" tone="danger" />
+                <View style={styles.endedTicketNote}>
+                  <WondrIcon
+                    name="alert-circle-outline"
+                    size={16 * unit}
+                    color={colors.successDark}
+                  />
+                  <Text style={styles.endedTicketNoteText}>
+                    <Text style={styles.endedTicketNoteStrong}>Penting:</Text>{" "}
+                    Kamu butuh nomor ini untuk cek status laporan.
+                  </Text>
+                </View>
+              </>
             ) : null}
-          </Card>
-          {state.errorMessage ? (
-            <InlineAlert announce={false} message={state.errorMessage} textStyle={styles.endedError} />
-          ) : null}
+            <Card style={styles.endedInfo}>
+              <InfoRow label="Durasi" value={duration} />
+              <InfoRow label="Keperluan" value={reasonLabel} />
+              {cardBlocked ? (
+                <InfoRow label="Status kartu" value="Diblokir" tone="danger" />
+              ) : null}
+            </Card>
+            {state.errorMessage ? (
+              <InlineAlert announce={false} message={state.errorMessage} textStyle={styles.endedError} />
+            ) : null}
+          </ResultView>
         </ScrollView>
         <View
           style={[

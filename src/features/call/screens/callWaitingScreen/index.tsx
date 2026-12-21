@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 import { ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Card, InfoRow, InlineAlert, PillButton, ScreenHeader } from '@/shared/components';
+import { Card, InfoRow, InlineAlert, PillButton, ResultView, ScreenHeader } from '@/shared/components';
 import useScreenStyles from '@/shared/hooks/useScreenStyles';
 import { globalStyles } from '@/shared/theme/globalStyles';
 import type { CallReason } from '../../api/types';
@@ -60,9 +60,7 @@ export default function CallWaitingScreen({ onExit, onRetry, exitLabel = 'Kembal
       <View style={[globalStyles.screen, { paddingTop: insets.top + 4 * unit }]}>
         <ScreenHeader title="Telepon CS" />
         <ScrollView contentContainerStyle={styles.content}>
-          <View style={styles.illustrationFailed}><CallIllustration variant={view.illustration} /></View>
-          <Text accessibilityRole="header" style={[styles.title, styles.titleFailed]}>{view.title}</Text>
-          <Text accessibilityRole="alert" style={styles.body}>{view.body}</Text>
+          <ResultView illustration={<CallIllustration variant={view.illustration} />} title={view.title} body={view.body} />
         </ScrollView>
         <View style={[styles.footer, { paddingBottom: insets.bottom + 16 * unit }]}>
           {reason && onRetry ? <PillButton label="Coba Lagi" onPress={() => onRetry(reason)} /> : null}
