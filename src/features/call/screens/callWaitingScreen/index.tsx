@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 import { ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { InlineAlert, PillButton, ScreenHeader } from '@/shared/components';
+import { Card, InfoRow, InlineAlert, PillButton, ScreenHeader } from '@/shared/components';
 import useScreenStyles from '@/shared/hooks/useScreenStyles';
 import { globalStyles } from '@/shared/theme/globalStyles';
 import type { CallReason } from '../../api/types';
@@ -9,7 +9,6 @@ import { callReasonLabel } from '../../callReasons';
 import { useCall } from '../../CallContext';
 import CallIllustration from '../../components/CallIllustration';
 import type { CallIllustrationVariant } from '../../components/CallIllustration';
-import { InfoCard, InfoRow } from '../../components/InfoCard';
 import type { CallState } from '../../types';
 import { createStyles } from './styles';
 
@@ -84,11 +83,11 @@ export default function CallWaitingScreen({ onExit, onRetry, exitLabel = 'Kembal
         <Text accessibilityRole="header" style={[styles.title, styles.titleWaiting]}>Menghubungkan ke CS…</Text>
         <Text style={styles.body}>Sebentar ya, kami sedang mencarikan CS terbaik untukmu.</Text>
         {transientError ? <InlineAlert message={transientError} textStyle={styles.error} /> : null}
-        <InfoCard style={styles.info}>
+        <Card style={styles.info}>
           {reason ? <InfoRow label="Keperluan" value={callReasonLabel(reason)} /> : null}
           <InfoRow label="Biaya" value="Gratis" tone="success" />
           {state.queuePosition !== null ? <InfoRow label="Antrian ke" value={String(state.queuePosition)} /> : null}
-        </InfoCard>
+        </Card>
       </ScrollView>
       <View style={[styles.footer, { paddingBottom: insets.bottom + 16 * unit }]}>
         <PillButton

@@ -40,7 +40,7 @@ export const createStyles = (u: number) =>
       marginTop: 10 * u,
       paddingHorizontal: 8 * u,
     },
-    info: { alignSelf: "stretch", marginTop: 42 * u },
+    info: { alignSelf: "stretch", marginTop: 42 * u, padding: 16 * u, gap: 12 * u },
     footer: {
       paddingHorizontal: 24 * u,
       paddingTop: 12 * u,

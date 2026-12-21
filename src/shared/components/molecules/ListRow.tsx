@@ -52,7 +52,11 @@ export default function ListRow({
     </>
   );
 
-  if (!onPress) return <View style={[styles.row, disabled && styles.disabled, style]}>{content}</View>;
+  if (!onPress) {
+    // Not pressable: with a label the row reads as one element, as a list item.
+    const a11y = accessibilityLabel ? { accessible: true, accessibilityLabel } : {};
+    return <View {...a11y} style={[styles.row, disabled && styles.disabled, style]}>{content}</View>;
+  }
   return (
     <Pressable
       accessibilityRole={accessibilityRole}

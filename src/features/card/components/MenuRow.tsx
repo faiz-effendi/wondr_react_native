@@ -1,9 +1,8 @@
 import type { IconName } from '@/shared/types';
 import { useEffect, useRef } from 'react';
-import { Animated, Easing, StyleSheet, Text, View } from 'react-native';
-import { Button, WondrIcon } from '@/shared/components';
+import { Animated, Easing, StyleSheet } from 'react-native';
+import { IconTile, ListRow } from '@/shared/components';
 import { colors } from '@/shared/theme/colors';
-import { font } from '@/shared/theme/fonts';
 import useScreenStyles from '@/shared/hooks/useScreenStyles';
 
 const createStyles = (u: number) => StyleSheet.create({
@@ -15,11 +14,6 @@ const createStyles = (u: number) => StyleSheet.create({
     ...StyleSheet.absoluteFill, borderRadius: 22 * u, borderWidth: 1.5 * u, borderColor: colors.lime,
     backgroundColor: 'rgba(222,241,99,0.22)', shadowColor: colors.lime, shadowOpacity: 0.9, shadowRadius: 12 * u, shadowOffset: { width: 0, height: 0 },
   },
-  disabled: { opacity: 0.45 },
-  icon: { width: 46 * u, height: 46 * u, borderRadius: 16 * u, alignItems: 'center', justifyContent: 'center' },
-  copy: { flex: 1, gap: 5 * u },
-  title: { fontFamily: font.demi, fontSize: 15 * u, color: colors.ink },
-  description: { fontFamily: font.regular, fontSize: 12 * u, color: colors.textSecondary },
 });
 
 interface MenuRowProps {
@@ -33,7 +27,7 @@ interface MenuRowProps {
 }
 
 export default function MenuRow({ icon, iconColor, title, description, onPress, disabled = false, highlighted = false }: MenuRowProps) {
-  const { unit, styles } = useScreenStyles(createStyles);
+  const { styles } = useScreenStyles(createStyles);
   const glow = useRef(new Animated.Value(0)).current;
   const glowDone = useRef(false);
 
@@ -49,14 +43,14 @@ export default function MenuRow({ icon, iconColor, title, description, onPress, 
   }, [highlighted, glow]);
 
   return (
-    <Button label={title} onPress={disabled ? undefined : onPress} style={[styles.row, disabled && styles.disabled]}>
-      <Animated.View pointerEvents="none" style={[styles.glow, { opacity: glow }]} />
-      <View style={[styles.icon, { backgroundColor: iconColor }]}><WondrIcon name={icon} size={26 * unit} /></View>
-      <View style={styles.copy}>
-        <Text style={styles.title}>{title}</Text>
-        <Text style={styles.description}>{description}</Text>
-      </View>
-      <WondrIcon name="chevron-right" size={24 * unit} />
-    </Button>
+    <ListRow
+      title={title}
+      description={description}
+      leading={<IconTile icon={icon} size={46} iconSize={26} radius={16} background={iconColor} />}
+      underlay={<Animated.View pointerEvents="none" style={[styles.glow, { opacity: glow }]} />}
+      onPress={onPress}
+      disabled={disabled}
+      style={styles.row}
+    />
   );
 }

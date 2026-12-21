@@ -1,6 +1,6 @@
 import { ScrollView, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { ActionTile, InlineAlert, PillButton, ScreenHeader, StatusCard, WondrIcon } from "@/shared/components";
+import { ActionTile, Card, InfoRow, InlineAlert, PillButton, ScreenHeader, StatusCard, WondrIcon } from "@/shared/components";
 import useElapsedSeconds from "@/shared/hooks/useElapsedSeconds";
 import useScreenStyles from "@/shared/hooks/useScreenStyles";
 import { colors } from "@/shared/theme/colors";
@@ -10,7 +10,6 @@ import { callReasonLabel } from "../../callReasons";
 import { useCall } from "../../CallContext";
 import CallIllustration from "../../components/CallIllustration";
 import ConsentDialog from "../../components/ConsentDialog";
-import { InfoCard, InfoRow } from "../../components/InfoCard";
 import TicketNumberCard from "../../components/TicketNumberCard";
 import type { MediaState } from "../../types";
 import { createStyles } from "./styles";
@@ -88,13 +87,13 @@ export default function CallScreen({ onExit, returnPlace, exitLabel }: CallScree
               </View>
             </>
           ) : null}
-          <InfoCard style={styles.endedInfo}>
+          <Card style={styles.endedInfo}>
             <InfoRow label="Durasi" value={duration} />
             <InfoRow label="Keperluan" value={reasonLabel} />
             {cardBlocked ? (
               <InfoRow label="Status kartu" value="Diblokir" tone="danger" />
             ) : null}
-          </InfoCard>
+          </Card>
           {state.errorMessage ? (
             <InlineAlert announce={false} message={state.errorMessage} textStyle={styles.endedError} />
           ) : null}
@@ -130,14 +129,14 @@ export default function CallScreen({ onExit, returnPlace, exitLabel }: CallScree
         <Text accessibilityRole="header" style={styles.sectionTitle}>
           Info panggilan
         </Text>
-        <InfoCard style={styles.info}>
+        <Card style={styles.info}>
           <InfoRow label="Agen" value="Customer Service BNI" />
           <InfoRow label="Keperluan" value={reasonLabel} />
           <InfoRow label="Biaya" value="Gratis" tone="success" />
           {cardBlocked ? (
             <InfoRow label="Status kartu" value="Diblokir" tone="danger" />
           ) : null}
-        </InfoCard>
+        </Card>
       </ScrollView>
       <View
         style={[styles.footer, { paddingBottom: insets.bottom + 16 * unit }]}

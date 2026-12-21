@@ -7,9 +7,9 @@ export const createStyles = (u: number) => StyleSheet.create({
   cardWrap: { paddingHorizontal: 24 * u, marginTop: 24 * u },
   info: { marginHorizontal: 24 * u, marginTop: 16 * u, borderWidth: 1, borderColor: colors.divider, borderRadius: 22 * u, paddingHorizontal: 16 * u, backgroundColor: colors.white },
   infoRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 14 * u, gap: 12 * u },
-  infoLabel: { fontFamily: font.regular, fontSize: 12 * u, color: colors.textSecondary },
-  infoValue: { flexShrink: 1, fontFamily: font.demi, fontSize: 13 * u, color: colors.ink, textAlign: 'right' },
-  infoValueBlocked: { color: colors.dangerText },
+  // InfoRow defaults to 22 line height; these rows have none.
+  infoLabel: { fontFamily: font.regular, fontSize: 12 * u, lineHeight: undefined, color: colors.textSecondary },
+  infoValue: { flexShrink: 1, fontFamily: font.demi, fontSize: 13 * u, lineHeight: undefined, textAlign: 'right' },
   sectionTitle: { fontFamily: font.bold, fontSize: 20 * u, color: colors.ink, marginTop: 32 * u, paddingHorizontal: 24 * u },
   menu: { marginHorizontal: 24 * u, marginTop: 16 * u, borderWidth: 1, borderColor: colors.divider, borderRadius: 22 * u, backgroundColor: colors.white, overflow: 'hidden' },
 
