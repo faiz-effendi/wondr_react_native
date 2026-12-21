@@ -2,7 +2,7 @@ import type { CardIntent, Shortcut } from '@/shared/types';
 import { useState } from 'react';
 import { Linking, ScrollView, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Button, WondrIcon } from '@/shared/components';
+import { Button, Divider, WondrIcon } from '@/shared/components';
 import { colors } from '@/shared/theme/colors';
 import { getApiErrorMessage, isUnauthorized } from '@/lib/http/apiErrors';
 import useAbortableRequest from '@/shared/hooks/useAbortableRequest';
@@ -126,7 +126,7 @@ export default function SupportScreen({
               </View>
               <WondrIcon name="chevron-right" size={24 * unit} />
             </Button>
-            <View style={styles.divider} />
+            <Divider />
             <Button label="WhatsApp BNI" onPress={openingWhatsApp ? undefined : openWhatsApp} style={styles.option}>
               <View style={[styles.optionIcon, styles.whatsappIcon]}><WondrIcon name="whatsapp" size={28 * unit} /></View>
               <View style={styles.optionCopy}>

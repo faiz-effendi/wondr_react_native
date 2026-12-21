@@ -1,5 +1,5 @@
 import { Text, View } from 'react-native';
-import { WondrIcon } from '@/shared/components';
+import { Badge, WondrIcon } from '@/shared/components';
 import useScreenStyles from '@/shared/hooks/useScreenStyles';
 import type { ReportDetail, ReportEvent, ReportStatus, ReportSummary } from '../api';
 import { formatDate } from '@/shared/utils/format';
@@ -32,11 +32,7 @@ export function ReportCardHeader({ report, customer = false, compact = false, se
         <WondrIcon name="ticket-confirmation-outline" size={(compact ? 20 : 21) * unit} />
         <Text selectable={selectable} style={styles.reportNumberText}>{report.ticketNumber}</Text>
       </View>
-      <View style={[styles.badge, completed && styles.badgeCompleted, compact && styles.badgeCompact]}>
-        <Text style={[styles.badgeText, completed && styles.badgeCompletedText, compact && styles.badgeCompactText]}>
-          {statusLabels[report.status]}
-        </Text>
-      </View>
+      <Badge label={statusLabels[report.status]} tone={completed ? 'success' : 'neutral'} size={compact ? 'compact' : 'regular'} />
     </View>
   );
 }

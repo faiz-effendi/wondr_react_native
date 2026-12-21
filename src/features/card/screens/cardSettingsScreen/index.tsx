@@ -3,7 +3,7 @@ import type { CardIntent, CardStatus } from '@/shared/types';
 import { useState } from 'react';
 import { ActivityIndicator, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { BottomSheetModal, Button, PillButton, PinInput, WondrIcon } from '@/shared/components';
+import { BottomSheetModal, Button, Divider, PillButton, PinInput, WondrIcon } from '@/shared/components';
 import DigitalCard from '../../components/DigitalCard';
 import MenuRow from '../../components/MenuRow';
 import { cardInfo, maskedCard } from '../../cardInfo';
@@ -183,7 +183,7 @@ export default function CardSettingsScreen({ intent, cardStatus, onBlocked, onUn
         <View style={styles.info}>
           {infoRows.map(({ label, value, danger }, index) => (
             <View key={label}>
-              {index > 0 && <View style={styles.divider} />}
+              {index > 0 && <Divider />}
               <View style={styles.infoRow}>
                 <Text style={styles.infoLabel}>{label}</Text>
                 <Text style={[styles.infoValue, danger && styles.infoValueBlocked]}>{value}</Text>
@@ -203,7 +203,7 @@ export default function CardSettingsScreen({ intent, cardStatus, onBlocked, onUn
             highlighted={highlight === 'changePin' && !blocked}
             onPress={() => openFlow('changePin')}
           />
-          <View style={styles.divider} />
+          <Divider />
           <MenuRow
             icon={blocked ? 'credit-card-check-outline' : 'credit-card-lock-outline'}
             iconColor={colors.turquoise}

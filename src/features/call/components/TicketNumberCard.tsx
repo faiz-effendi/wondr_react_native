@@ -6,7 +6,7 @@ import {
   Text,
   View,
 } from "react-native";
-import { WondrIcon } from "@/shared/components";
+import { IconTile, WondrIcon } from "@/shared/components";
 import useCopyToClipboard from "@/shared/hooks/useCopyToClipboard";
 import type { CopyState } from "@/shared/hooks/useCopyToClipboard";
 import useScreenStyles from "@/shared/hooks/useScreenStyles";
@@ -25,14 +25,6 @@ const createStyles = (u: number) =>
       backgroundColor: colors.successSurface,
     },
     header: { flexDirection: "row", alignItems: "center", gap: 10 * u },
-    iconTile: {
-      width: 40 * u,
-      height: 40 * u,
-      borderRadius: 14 * u,
-      alignItems: "center",
-      justifyContent: "center",
-      backgroundColor: colors.successTint,
-    },
     label: {
       flex: 1,
       fontFamily: font.demi,
@@ -114,13 +106,14 @@ export default function TicketNumberCard({
   return (
     <View accessibilityLiveRegion="polite" style={[styles.card, style]}>
       <View style={styles.header}>
-        <View style={styles.iconTile}>
-          <WondrIcon
-            name="ticket-confirmation-outline"
-            size={22 * unit}
-            color={colors.successDark}
-          />
-        </View>
+        <IconTile
+          icon="ticket-confirmation-outline"
+          size={40}
+          iconSize={22}
+          radius={14}
+          background={colors.successTint}
+          iconColor={colors.successDark}
+        />
         <Text style={styles.label}>Nomor laporan</Text>
       </View>
       <Text

@@ -112,9 +112,7 @@ export const createStyles = (u: number) =>
       fontFamily: font.regular,
       fontSize: 12 * u,
       color: colors.textSecondary,
-    },
-    divider: { height: 1, backgroundColor: colors.divider },
-    error: {
+    },    error: {
       fontFamily: font.regular,
       color: colors.dangerText,
       fontSize: 12 * u,

@@ -38,17 +38,6 @@ export function createReportDetailStyles(u: number) {
       fontFamily: font.demi,
       fontSize: 14 * u,
     },
-    badge: {
-      backgroundColor: colors.selected,
-      paddingHorizontal: 12 * u,
-      paddingVertical: 6 * u,
-      borderRadius: 16 * u,
-    },
-    badgeText: { color: colors.ink, fontFamily: font.bold, fontSize: 12 * u },
-    badgeCompleted: { backgroundColor: colors.successSurface },
-    badgeCompletedText: { color: colors.successDark },
-    badgeCompact: { paddingHorizontal: 12 * u, paddingVertical: 4 * u },
-    badgeCompactText: { fontSize: 10 * u },
     heading: {
       color: colors.ink,
       fontFamily: font.bold,
