@@ -1,14 +1,13 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import type { ComponentRef } from 'react';
-import { BackHandler, KeyboardAvoidingView, Platform, ScrollView, Text, TextInput, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { ApiError } from '@/lib/http/httpClient';
-import PillButton from '@/shared/components/PillButton';
-import ScreenHeader from '@/shared/components/ScreenHeader';
-import WondrIcon from '@/shared/components/WondrIcon';
+import { TextInput } from 'react-native';
+import { getApiErrorMessage, isApiError } from '@/lib/http/apiErrors';
+import { HintCard, InlineAlert, PillButton, ScreenTemplate, TextField } from '@/shared/components';
 import useScreenStyles from '@/shared/hooks/useScreenStyles';
-import { colors } from '@/shared/theme/colors';
-import { globalStyles } from '@/shared/theme/globalStyles';
+import useAbortableRequest from '@/shared/hooks/useAbortableRequest';
+import useAndroidBack from '@/shared/hooks/useAndroidBack';
+import useAsyncAction from '@/shared/hooks/useAsyncAction';
+import useCooldown from '@/shared/hooks/useCooldown';
 import { lookupReport } from '../../api';
 import type { ReportDetail } from '../../api';
 import ReportContents from '../../components/ReportContents';
@@ -21,19 +20,15 @@ interface ReportLookupScreenProps {
 }
 
 export default function ReportLookupScreen({ onBack }: ReportLookupScreenProps) {
-  const { unit, styles } = useScreenStyles(createStyles);
-  const insets = useSafeAreaInsets();
+  const { styles } = useScreenStyles(createStyles);
   const reportInput = useRef<ComponentRef<typeof TextInput>>(null);
   const phoneInput = useRef<ComponentRef<typeof TextInput>>(null);
-  const generation = useRef(0);
-  const busy = useRef(false);
-  const retryTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [reportNumber, setReportNumber] = useState('');
   const [phoneNumber, setPhoneNumber] = useState('');
   const [report, setReport] = useState<ReportDetail | null>(null);
-  const [error, setError] = useState<LookupError | null>(null);
-  const [loading, setLoading] = useState(false);
-  const [rateLimited, setRateLimited] = useState(false);
+  const { run, pending: loading, busy, error, setError } = useAsyncAction<LookupError>();
+  const request = useAbortableRequest();
+  const rateLimit = useCooldown();
   const ticketNumber = reportNumber.trim();
   const phone = phoneNumber.trim();
   const canSearch = Boolean(ticketNumber && phone && ticketNumber.length <= 30 && phone.length <= 20);
@@ -43,64 +38,42 @@ export default function ReportLookupScreen({ onBack }: ReportLookupScreenProps) 
       setReport(null);
       return;
     }
-    generation.current += 1;
+    request.abort();
     setPhoneNumber('');
     onBack();
   }, [onBack, report]);
 
-  useEffect(() => {
-    if (Platform.OS !== 'android') return;
-    const listener = BackHandler.addEventListener('hardwareBackPress', () => {
-      handleBack();
-      return true;
-    });
-    return () => listener.remove();
-  }, [handleBack]);
+  useAndroidBack(handleBack);
 
-  useEffect(() => () => {
-    generation.current += 1;
-    if (retryTimer.current !== null) clearTimeout(retryTimer.current);
-  }, []);
+  function toLookupError(err: unknown): LookupError {
+    if (isApiError(err, 404)) return { kind: 'missing', title: 'Laporan tidak ditemukan', message: 'Periksa nomor laporan dan nomor HP, lalu coba lagi.' };
+    if (isApiError(err, 400)) return { kind: 'invalid', title: 'Data laporan belum sesuai', message: 'Periksa nomor laporan dan nomor HP, lalu coba lagi.' };
+    if (isApiError(err, 429)) {
+      if (err.retryAfterSec && err.retryAfterSec > 0) rateLimit.start(err.retryAfterSec);
+      return { kind: 'rateLimit', title: 'Terlalu banyak percobaan', message: 'Tunggu sebentar sebelum mencoba lagi.' };
+    }
+    return { kind: 'unavailable', title: 'Laporan belum bisa dicek', message: getApiErrorMessage(err, { fallback: 'Tunggu sebentar, lalu coba lagi.' }) };
+  }
 
   async function search() {
-    if (busy.current || rateLimited || !canSearch) return;
-    busy.current = true;
-    const requestGeneration = ++generation.current;
-    setLoading(true);
-    setError(null);
+    if (busy.current || rateLimit.active || !canSearch) return;
     reportInput.current?.blur();
     phoneInput.current?.blur();
-    try {
-      const detail = await lookupReport(ticketNumber, phone);
-      if (generation.current !== requestGeneration) return;
-      setReportNumber('');
-      setPhoneNumber('');
-      setReport(detail);
-    } catch (err) {
-      if (generation.current !== requestGeneration) return;
-      if (err instanceof ApiError && err.status === 404) {
-        setError({ kind: 'missing', title: 'Laporan tidak ditemukan', message: 'Periksa nomor laporan dan nomor HP, lalu coba lagi.' });
-      } else if (err instanceof ApiError && err.status === 400) {
-        setError({ kind: 'invalid', title: 'Data laporan belum sesuai', message: 'Periksa nomor laporan dan nomor HP, lalu coba lagi.' });
-      } else if (err instanceof ApiError && err.status === 429) {
-        setError({ kind: 'rateLimit', title: 'Terlalu banyak percobaan', message: 'Tunggu sebentar sebelum mencoba lagi.' });
-        if (err.retryAfterSec && err.retryAfterSec > 0) {
-          setRateLimited(true);
-          retryTimer.current = setTimeout(() => { setRateLimited(false); retryTimer.current = null; }, err.retryAfterSec * 1000);
-        }
-      } else {
-        setError({
-          kind: 'unavailable',
-          title: 'Laporan belum bisa dicek',
-          message: err instanceof ApiError && err.status === 0 ? 'Periksa koneksi internet, lalu coba lagi.' : 'Tunggu sebentar, lalu coba lagi.',
-        });
+    await run(async () => {
+      const signal = request.next();
+      try {
+        const detail = await lookupReport(ticketNumber, phone);
+        if (signal.aborted) return;
+        setReportNumber('');
+        setPhoneNumber('');
+        setReport(detail);
+      } catch (err) {
+        if (signal.aborted) return; // left the screen: ignore, as the generation check did
+        throw err;
+      } finally {
+        request.done(signal);
       }
-    } finally {
-      if (generation.current === requestGeneration) {
-        busy.current = false;
-        setLoading(false);
-      }
-    }
+    }, toLookupError);
   }
 
   function editNumber() {
@@ -111,77 +84,65 @@ export default function ReportLookupScreen({ onBack }: ReportLookupScreenProps) 
   const showFieldError = error?.kind === 'invalid' || error?.kind === 'missing';
 
   return (
-    <View style={[globalStyles.screen, { paddingTop: insets.top + 4 * unit }]}>
-      <ScreenHeader title={report ? 'Detail laporan' : 'Cek laporan'} onBack={handleBack} />
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.keyboard}>
-        <ScrollView key={report ? 'detail' : 'form'} contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 24 * unit }]} keyboardShouldPersistTaps="handled">
-          {report ? <ReportContents report={report} /> : (
-            <>
-              <View style={styles.hint}>
-                <View style={styles.iconTile}><WondrIcon name="ticket-confirmation-outline" size={24 * unit} /></View>
-                <Text style={styles.hintText}>Pakai nomor laporan yang kamu terima dari CS.</Text>
-              </View>
-              <View style={styles.field}>
-                <Text style={styles.label}>Nomor laporan</Text>
-                <TextInput
-                  ref={reportInput}
-                  accessibilityLabel="Nomor laporan"
-                  autoCapitalize="characters"
-                  autoCorrect={false}
-                  editable={!loading}
-                  maxLength={30}
-                  onChangeText={value => { setReportNumber(value); if (showFieldError) setError(null); }}
-                  onSubmitEditing={() => phoneInput.current?.focus()}
-                  placeholder="Contoh: TKT-20261210-0001"
-                  placeholderTextColor={colors.textSecondary}
-                  returnKeyType="next"
-                  selectTextOnFocus
-                  style={[styles.input, showFieldError && styles.inputError]}
-                  submitBehavior="submit"
-                  value={reportNumber}
-                />
-              </View>
-              <View style={styles.field}>
-                <Text style={styles.label}>Nomor HP</Text>
-                <TextInput
-                  ref={phoneInput}
-                  accessibilityLabel="Nomor HP"
-                  accessibilityHint="Pakai nomor HP yang dicatat CS saat laporan dibuat."
-                  autoComplete="off"
-                  autoCorrect={false}
-                  editable={!loading}
-                  keyboardType="phone-pad"
-                  maxLength={20}
-                  onChangeText={value => { setPhoneNumber(value); if (showFieldError) setError(null); }}
-                  onSubmitEditing={() => void search()}
-                  placeholder="Contoh: 08XXXXXXXXXX"
-                  placeholderTextColor={colors.textSecondary}
-                  returnKeyType="search"
-                  style={[styles.input, showFieldError && styles.inputError]}
-                  value={phoneNumber}
-                />
-                <Text style={styles.bodyText}>Pakai nomor HP yang dicatat CS saat laporan dibuat.</Text>
-              </View>
-              {error ? (
-                <View accessibilityRole="alert" accessibilityLiveRegion="polite" style={styles.alert}>
-                  <Text style={styles.alertTitle}>{error.title}</Text>
-                  <Text style={styles.alertBody}>{error.message}</Text>
-                </View>
-              ) : null}
-              {error?.kind === 'missing' ? (
-                <PillButton label="Ubah nomor" onPress={editNumber} style={styles.button} />
-              ) : (
-                <PillButton
-                  label={loading ? 'Mencari laporan…' : error?.kind === 'unavailable' || error?.kind === 'rateLimit' ? 'Coba lagi' : 'Cek laporan'}
-                  disabled={!canSearch || loading || rateLimited}
-                  onPress={() => void search()}
-                  style={styles.button}
-                />
-              )}
-            </>
+    <ScreenTemplate
+      title={report ? 'Detail laporan' : 'Cek laporan'}
+      onBack={handleBack}
+      keyboardAvoiding
+      scrollKey={report ? 'detail' : 'form'}
+      scrollProps={{ keyboardShouldPersistTaps: 'handled' }}
+      contentContainerStyle={styles.content}
+    >
+      {report ? <ReportContents report={report} /> : (
+        <>
+          <HintCard icon="ticket-confirmation-outline" text="Pakai nomor laporan yang kamu terima dari CS." />
+          <TextField
+            label="Nomor laporan"
+            inputRef={reportInput}
+            style={styles.field}
+            error={showFieldError}
+            autoCapitalize="characters"
+            autoCorrect={false}
+            editable={!loading}
+            maxLength={30}
+            onChangeText={value => { setReportNumber(value); if (showFieldError) setError(null); }}
+            onSubmitEditing={() => phoneInput.current?.focus()}
+            placeholder="Contoh: TKT-20261210-0001"
+            returnKeyType="next"
+            selectTextOnFocus
+            submitBehavior="submit"
+            value={reportNumber}
+          />
+          <TextField
+            label="Nomor HP"
+            inputRef={phoneInput}
+            style={styles.field}
+            error={showFieldError}
+            helperText="Pakai nomor HP yang dicatat CS saat laporan dibuat."
+            accessibilityHint="Pakai nomor HP yang dicatat CS saat laporan dibuat."
+            autoComplete="off"
+            autoCorrect={false}
+            editable={!loading}
+            keyboardType="phone-pad"
+            maxLength={20}
+            onChangeText={value => { setPhoneNumber(value); if (showFieldError) setError(null); }}
+            onSubmitEditing={() => void search()}
+            placeholder="Contoh: 08XXXXXXXXXX"
+            returnKeyType="search"
+            value={phoneNumber}
+          />
+          {error ? <InlineAlert appearance="box" title={error.title} message={error.message} /> : null}
+          {error?.kind === 'missing' ? (
+            <PillButton label="Ubah nomor" onPress={editNumber} style={styles.button} />
+          ) : (
+            <PillButton
+              label={loading ? 'Mencari laporan…' : error?.kind === 'unavailable' || error?.kind === 'rateLimit' ? 'Coba lagi' : 'Cek laporan'}
+              disabled={!canSearch || loading || rateLimit.active}
+              onPress={() => void search()}
+              style={styles.button}
+            />
           )}
-        </ScrollView>
-      </KeyboardAvoidingView>
-    </View>
+        </>
+      )}
+    </ScreenTemplate>
   );
 }

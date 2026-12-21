@@ -1,8 +1,9 @@
 import { Text, View } from 'react-native';
-import WondrIcon from '@/shared/components/WondrIcon';
+import { Badge, StepProgress, Timeline, WondrIcon } from '@/shared/components';
 import useScreenStyles from '@/shared/hooks/useScreenStyles';
 import type { ReportDetail, ReportEvent, ReportStatus, ReportSummary } from '../api';
-import { categoryLabels, formatDate, statusLabels } from '../reportPresentation';
+import { formatDate } from '@/shared/utils/format';
+import { categoryLabels, statusLabels } from '../reportPresentation';
 import { createReportDetailStyles } from './reportDetailStyles';
 
 function eventTitle(event: ReportEvent, previousStatus: ReportStatus | null) {
@@ -31,17 +32,13 @@ export function ReportCardHeader({ report, customer = false, compact = false, se
         <WondrIcon name="ticket-confirmation-outline" size={(compact ? 20 : 21) * unit} />
         <Text selectable={selectable} style={styles.reportNumberText}>{report.ticketNumber}</Text>
       </View>
-      <View style={[styles.badge, completed && styles.badgeCompleted, compact && styles.badgeCompact]}>
-        <Text style={[styles.badgeText, completed && styles.badgeCompletedText, compact && styles.badgeCompactText]}>
-          {statusLabels[report.status]}
-        </Text>
-      </View>
+      <Badge label={statusLabels[report.status]} tone={completed ? 'success' : 'neutral'} size={compact ? 'compact' : 'regular'} />
     </View>
   );
 }
 
 export default function ReportContents({ report, customer = false }: { report: ReportDetail; customer?: boolean }) {
-  const { unit, styles } = useScreenStyles(createReportDetailStyles);
+  const { styles } = useScreenStyles(createReportDetailStyles);
   const rows: [string, string][] = [
     ['Kategori', categoryLabels[report.category]],
     ['Dibuat', formatDate(report.createdAt)],
@@ -54,7 +51,7 @@ export default function ReportContents({ report, customer = false }: { report: R
   const events = chronological.map((event, index) => {
     const title = eventTitle(event, previousStatus);
     previousStatus = event.status ?? previousStatus;
-    return { event, title, key: `${event.time}-${index}` };
+    return { key: `${event.time}-${index}`, time: formatDate(event.time), title, body: event.message?.trim() ? event.message : undefined };
   }).reverse();
   const steps = ['Dibuat', 'Diproses', report.stage === 3 ? report.stageLabel : 'Selesai'];
   const completed = customer && report.status === 'COMPLETED';
@@ -63,20 +60,7 @@ export default function ReportContents({ report, customer = false }: { report: R
     <>
       <View style={[styles.card, styles.progressCard]}>
         <Text accessibilityRole="header" style={styles.subheading}>Progres penanganan</Text>
-        <View style={styles.steps}>
-          {steps.map((label, index) => {
-            const step = index + 1;
-            return (
-              <View key={label} style={styles.step} accessible accessibilityLabel={label} accessibilityState={{ selected: step === report.stage }}>
-                {step < 3 ? <View style={[styles.stepLine, step < report.stage && styles.stepLineActive]} /> : null}
-                <View style={[styles.stepDot, step <= report.stage && styles.stepActive]}>
-                  {step < report.stage || completed ? <WondrIcon name="check" size={14 * unit} /> : <Text style={styles.stepNumber}>{step}</Text>}
-                </View>
-                <Text style={styles.small}>{label}</Text>
-              </View>
-            );
-          })}
-        </View>
+        <StepProgress steps={steps} current={report.stage} completed={completed} />
       </View>
       <View style={styles.card}>
         <ReportCardHeader report={report} customer={customer} selectable />
@@ -95,24 +79,8 @@ export default function ReportContents({ report, customer = false }: { report: R
         </View>
       ) : null}
       <Text accessibilityRole="header" style={styles.heading}>Riwayat pembaruan</Text>
-      <View style={[styles.card, styles.timeline]}>
-        {events.length === 0 ? <Text style={styles.bodyText}>Belum ada pembaruan untuk laporan ini.</Text> : null}
-        {events.map(({ event, title, key }, index) => {
-          const hasNext = index + 1 < events.length;
-          return (
-            <View key={key} style={styles.event}>
-              <View style={styles.eventMarker}>
-                {hasNext ? <View style={styles.eventLine} /> : null}
-                <View style={[styles.eventDot, index === 0 && styles.eventLatest]} />
-              </View>
-              <View style={[styles.eventBody, hasNext && styles.eventSpaced]}>
-                <Text style={styles.small}>{formatDate(event.time)}</Text>
-                <Text style={styles.eventTitle}>{title}</Text>
-                {event.message?.trim() ? <Text style={styles.bodyText}>{event.message}</Text> : null}
-              </View>
-            </View>
-          );
-        })}
+      <View style={styles.card}>
+        <Timeline items={events} emptyText="Belum ada pembaruan untuk laporan ini." />
       </View>
     </>
   );

@@ -1,8 +1,7 @@
 import type { CardStatus } from "@/shared/types";
 import { useState } from "react";
 import { Image, StyleSheet, Text, View } from "react-native";
-import Button from "@/shared/components/Button";
-import WondrIcon from "@/shared/components/WondrIcon";
+import { Badge, Button, WondrIcon } from "@/shared/components";
 import { cardInfo, formatCardNumber } from "../cardInfo";
 import { colors } from "@/shared/theme/colors";
 import { font } from "@/shared/theme/fonts";
@@ -129,17 +128,15 @@ export default function DigitalCard({ status }: DigitalCardProps) {
 
       <View style={styles.topRow}>
         <Image source={images.bni} resizeMode="contain" style={styles.logo} />
-        <View
+        <Badge
+          label={blocked ? "Diblokir" : "Aktif"}
           style={[
             styles.badge,
             { backgroundColor: colors.ink },
             blocked && styles.badgeBlocked,
           ]}
-        >
-          <Text style={[styles.badgeText, blocked && styles.badgeBlockedText]}>
-            {blocked ? "Diblokir" : "Aktif"}
-          </Text>
-        </View>
+          textStyle={[styles.badgeText, blocked && styles.badgeBlockedText]}
+        />
       </View>
 
       <View style={styles.chipRow}>

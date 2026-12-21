@@ -2,6 +2,7 @@ import * as LocalAuthentication from "expo-local-authentication";
 import type { LocalAuthenticationError } from "expo-local-authentication";
 import * as SecureStore from "expo-secure-store";
 import { ApiError } from "@/lib/http/httpClient";
+import { isUnauthorized } from "@/lib/http/apiErrors";
 import {
   loginCustomer,
   logoutCustomer,
@@ -20,7 +21,7 @@ import type {
  */
 const SESSION_KEY = "wondr.customer.session";
 const sessionOptions: SecureStore.SecureStoreOptions = {
-  keychainService: "wondr.customer.session",
+  keychainService: "wondr.customer.session",  
   keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY,
 };
 const BIOMETRIC_MARKER = "wondr.customer.biometricEnabled";
@@ -207,8 +208,7 @@ export class CustomerAuth {
     } catch (err) {
       if (
         generation === this.generation &&
-        err instanceof ApiError &&
-        err.status === 401
+        isUnauthorized(err)
       ) {
         await this.configureBiometrics(null);
         throw sessionExpired();
@@ -309,8 +309,7 @@ export class CustomerAuth {
     } catch (err) {
       if (
         generation === this.generation &&
-        err instanceof ApiError &&
-        err.status === 401
+        isUnauthorized(err)
       ) {
         // The server already refused this token: nothing to revoke.
         this.closeSession();

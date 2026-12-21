@@ -107,6 +107,7 @@ Sambungkan kembali kabel USB dan tekan **a** di terminal Metro untuk membuka ala
 | Perintah | Fungsi |
 |---|---|
 | `npm run typecheck` | Cek tipe TypeScript. Jalankan sebelum commit |
+| `npm test` | Menjalankan unit test (Jest, preset `jest-expo`) |
 | `npm run web` | Menjalankan target web Expo. Fitur VoIP dan login biometrik ditargetkan ke native |
 | `npx expo start --dev-client --clear` | Jalankan Metro sambil membersihkan cache, misalnya setelah memindah file |
 
@@ -182,19 +183,29 @@ src/
 │   ├── call/                # Telepon CS: layar, API, signaling, media
 │   │   ├── api/             # Endpoint REST panggilan dan sesi tamu
 │   │   ├── services/        # callController, signaling (Socket.IO), media (mediasoup), audio
-│   │   ├── components/      # InfoCard, ReasonOption, ConsentDialog, CallIllustration, TicketNumberCard
+│   │   ├── components/      # ReasonOption, ConsentDialog, CallIllustration, TicketNumberCard
 │   │   └── screens/         # callReasonScreen, callWaitingScreen, callScreen
 │   ├── card/                # Pengaturan kartu: blokir dan ganti PIN
+│   │   └── components/      # DigitalCard, MenuRow, CardInfoPanel, CardMenu, CardSheetContent
 │   ├── auth/                # Halaman sambutan, form masuk, login core-sim, refresh/logout, dan biometrik
+│   │   └── components/      # LoginPromo
 │   ├── home/                # Dashboard, detail rekening, portofolio, dan detail promo (data contoh di data.ts)
+│   │   └── components/      # DashboardHeader, AccountSection, AccountCard, PromoSection, PromoCard, TopUps, EntryList
 │   ├── support/             # Layar Bantuan
 │   ├── report/              # Form cek laporan, detail, dan riwayat pembaruan
+│   │   └── components/      # ReportContents, ReportListItem, ReportDetailOverlay
 │   └── splash/              # Layar pembuka
-├── shared/                  # Dipakai lebih dari satu fitur, tidak tahu soal fitur apa pun
-│   ├── components/          # Button, PillButton, ScreenHeader, TextField, HorizontalCarousel, StatusCard, ActionTile, BottomSheetModal, PinInput, WondrIcon, dll.
-│   ├── hooks/               # useScreenStyles
-│   ├── theme/               # Warna, font, gambar, dan gaya global
-│   └── types/               # Tipe bersama (IconName, Shortcut, CardStatus, dll.)
+├── shared/                  # UI generik dan utilitas; tidak tahu soal fitur apa pun
+│   ├── components/          # Komponen UI bertingkat (atomic design), di-re-export oleh index.ts
+│   │   ├── atoms/           # Button, PillButton, WondrIcon, AppText, IconTile, Badge, Card, Divider, Brand, PartnerMarks, CarouselDots
+│   │   ├── molecules/       # TextField, PinInput, ActionTile, StatusCard, ListRow, InfoRow, SectionHeading, InlineAlert, HintCard, ShortcutTile, SearchField, IconLabelButton, SegmentedControl, Loading/Error/EmptyState
+│   │   ├── organisms/       # ScreenHeader (termasuk varian besar), ConfirmDialog, BottomSheetModal, ShortcutGrid, HorizontalCarousel, StepProgress, Timeline, ResultView, SheetMessage
+│   │   └── templates/       # ScreenTemplate, ScreenFooter
+│   ├── hooks/               # useScreenStyles, useAndroidBack, useTimeout, useCooldown, useLatestRef, useCopyToClipboard, useElapsedSeconds, useKeyboardOverlap, useAsyncAction, useAbortableRequest, usePaginatedList
+│   ├── constants/           # Teks tetap bersama (teks legal BNI)
+│   ├── theme/               # Warna, font, gambar, gaya global, spacing, radius, typography
+│   ├── types/               # Tipe bersama (IconName, Shortcut, CardStatus, dll.)
+│   └── utils/               # noop, formatter tanggal, durasi, dan rupiah, serta penggabungan list
 ├── lib/                     # Infrastruktur
 │   ├── config/              # Alamat backend
 │   ├── http/                # Klien HTTP dan format respons API
@@ -204,14 +215,17 @@ src/
     └── images/              # Logo, ornamen, dan gambar promo
 ```
 
-Setiap layar adalah folder berisi `index.tsx` (komponen) dan `styles.ts` (fungsi `createStyles(u)` yang menyesuaikan ukuran dengan lebar layar).
+Setiap layar adalah folder berisi `index.tsx` (komponen) dan `styles.ts` (fungsi `createStyles(u)` yang menyesuaikan ukuran dengan lebar layar). Layar dengan header standar memakai `ScreenTemplate`, yang mengatur safe area, area scroll, keyboard, dan footer.
 
 ### Aturan import
 
 - Arah import selalu `app` → `features` → `shared` / `lib`. `shared` dan `lib` tidak boleh mengimpor `features`.
-- Import antar-folder tingkat atas memakai alias `@/`, misalnya `@/shared/components/Button`. Import di dalam folder yang sama memakai path relatif.
+- Import antar-folder tingkat atas memakai alias `@/`, misalnya `@/shared/theme/colors`. Import di dalam folder yang sama memakai path relatif.
 - Fitur lain hanya boleh diimpor lewat `index.ts` miliknya, misalnya `import { useCall } from '@/features/call'`. Di dalam fitur sendiri, jangan mengimpor `index.ts`, karena akan terjadi import melingkar.
-- Kode baru masuk ke `shared/` hanya kalau dipakai oleh dua fitur atau lebih. Fitur baru dibuat sebagai folder baru di `features/`.
+- Komponen UI generik masuk ke `shared/components` sesuai levelnya (`atoms`, `molecules`, `organisms`, `templates`), walaupun baru dipakai satu fitur. Komponen yang memakai tipe atau data fitur tetap di `features/<fitur>/components`. Aturan lengkapnya ada di `docs/atomic-component-structure.md`.
+- Layar dan komponen fitur mengimpor komponen shared lewat barrel: `import { PillButton, ScreenHeader } from '@/shared/components'`.
+- Di dalam `shared/components`, komponen hanya boleh mengimpor level yang sama atau lebih rendah, lewat path file langsung (`../atoms/Button`), bukan lewat barrel.
+- Kode non-UI baru masuk ke `shared/` hanya kalau dipakai oleh dua fitur atau lebih. Fitur baru dibuat sebagai folder baru di `features/`.
 
 ### Aturan TypeScript
 

@@ -1,5 +1,5 @@
-import { Pressable, StyleSheet, Text, View } from 'react-native';
-import WondrIcon from '@/shared/components/WondrIcon';
+import { StyleSheet, View } from 'react-native';
+import { IconTile, ListRow } from '@/shared/components';
 import useScreenStyles from '@/shared/hooks/useScreenStyles';
 import { colors } from '@/shared/theme/colors';
 import { font } from '@/shared/theme/fonts';
@@ -11,7 +11,6 @@ const createStyles = (u: number) => StyleSheet.create({
     flexDirection: 'row', alignItems: 'center', gap: 12 * u, paddingLeft: 12 * u, paddingRight: 16 * u, paddingVertical: 8 * u,
   },
   selected: { borderWidth: 2, borderColor: colors.tealIcon, backgroundColor: colors.selected, paddingLeft: 11 * u, paddingRight: 15 * u },
-  iconBox: { width: 44 * u, height: 44 * u, borderRadius: 14 * u, alignItems: 'center', justifyContent: 'center' },
   copy: { flex: 1, gap: 2 * u },
   title: { fontFamily: font.demi, fontSize: 15 * u, lineHeight: 19 * u, color: colors.ink },
   description: { fontFamily: font.regular, fontSize: 12 * u, lineHeight: 15 * u, color: colors.textSecondary },
@@ -21,7 +20,6 @@ const createStyles = (u: number) => StyleSheet.create({
   },
   radioOn: { borderColor: colors.tealIcon, backgroundColor: colors.tealIcon },
   dot: { width: 10 * u, height: 10 * u, borderRadius: 5 * u, backgroundColor: colors.white },
-  pressed: { opacity: 0.75 },
 });
 
 interface ReasonOptionProps {
@@ -31,26 +29,26 @@ interface ReasonOptionProps {
 }
 
 export default function ReasonOption({ option, selected, onPress }: ReasonOptionProps) {
-  const { unit, styles } = useScreenStyles(createStyles);
+  const { styles } = useScreenStyles(createStyles);
 
   return (
-    <Pressable
+    <ListRow
+      title={option.label}
+      description={option.description}
       accessibilityRole="radio"
       accessibilityLabel={`${option.label}. ${option.description}`}
       accessibilityState={{ checked: selected }}
       onPress={onPress}
-      style={({ pressed }) => [styles.option, selected && styles.selected, pressed && styles.pressed]}
-    >
-      <View style={[styles.iconBox, { backgroundColor: option.tint }]}>
-        <WondrIcon name={option.icon} size={24 * unit} />
-      </View>
-      <View style={styles.copy}>
-        <Text style={styles.title}>{option.label}</Text>
-        <Text style={styles.description}>{option.description}</Text>
-      </View>
-      <View style={[styles.radio, selected && styles.radioOn]}>
-        {selected ? <View style={styles.dot} /> : null}
-      </View>
-    </Pressable>
+      leading={<IconTile icon={option.icon} size={44} iconSize={24} radius={14} background={option.tint} />}
+      trailing={
+        <View style={[styles.radio, selected && styles.radioOn]}>
+          {selected ? <View style={styles.dot} /> : null}
+        </View>
+      }
+      style={[styles.option, selected && styles.selected]}
+      copyStyle={styles.copy}
+      titleStyle={styles.title}
+      descriptionStyle={styles.description}
+    />
   );
 }

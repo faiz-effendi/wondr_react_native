@@ -25,13 +25,7 @@ export const createStyles = (u: number) =>
       color: colors.ink,
       marginTop: 26 * u,
     },
-    info: { marginTop: 12 * u },
-    footer: {
-      paddingHorizontal: 24 * u,
-      paddingTop: 12 * u,
-      gap: 21 * u,
-      backgroundColor: colors.white,
-    },
+    info: { marginTop: 12 * u, padding: 16 * u, gap: 12 * u },
     controls: { flexDirection: "row", justifyContent: "center", gap: 40 * u },
     // FigCraft R07
     endedContent: {
@@ -41,6 +35,7 @@ export const createStyles = (u: number) =>
       paddingTop: 20 * u,
       paddingBottom: 16 * u,
     },
+    endedIllustration: { marginTop: 0 },
     endedTitle: {
       fontFamily: font.bold,
       fontSize: 24 * u,
@@ -75,7 +70,7 @@ export const createStyles = (u: number) =>
       color: colors.textSecondary,
     },
     endedTicketNoteStrong: { fontFamily: font.bold, color: colors.successDark },
-    endedInfo: { alignSelf: "stretch", marginTop: 24 * u },
+    endedInfo: { alignSelf: "stretch", marginTop: 24 * u, padding: 16 * u, gap: 12 * u },
     endedError: {
       fontFamily: font.regular,
       fontSize: 12 * u,
@@ -83,11 +78,6 @@ export const createStyles = (u: number) =>
       color: colors.dangerText,
       textAlign: "center",
       marginTop: 12 * u,
-    },
-    endedFooter: {
-      paddingHorizontal: 24 * u,
-      paddingTop: 12 * u,
-      backgroundColor: colors.white,
     },
   });
 

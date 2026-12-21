@@ -1,28 +1,16 @@
-import { useEffect, useState } from "react";
-import { AppState, ScrollView, Text, View } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
-import ActionTile from "@/shared/components/ActionTile";
-import PillButton from "@/shared/components/PillButton";
-import ScreenHeader from "@/shared/components/ScreenHeader";
-import StatusCard from "@/shared/components/StatusCard";
-import WondrIcon from "@/shared/components/WondrIcon";
+import { Text, View } from "react-native";
+import { ActionTile, Card, InfoRow, InlineAlert, PillButton, ResultView, ScreenFooter, ScreenTemplate, StatusCard, WondrIcon } from "@/shared/components";
+import useElapsedSeconds from "@/shared/hooks/useElapsedSeconds";
 import useScreenStyles from "@/shared/hooks/useScreenStyles";
 import { colors } from "@/shared/theme/colors";
-import { globalStyles } from "@/shared/theme/globalStyles";
+import { formatDuration } from "@/shared/utils/format";
 import { callReasonLabel } from "../../callReasons";
 import { useCall } from "../../CallContext";
 import CallIllustration from "../../components/CallIllustration";
 import ConsentDialog from "../../components/ConsentDialog";
-import { InfoCard, InfoRow } from "../../components/InfoCard";
 import TicketNumberCard from "../../components/TicketNumberCard";
 import type { MediaState } from "../../types";
 import { createStyles } from "./styles";
-
-function formatDuration(totalSeconds: number): string {
-  return [Math.floor(totalSeconds / 60), totalSeconds % 60]
-    .map((value) => String(value).padStart(2, "0"))
-    .join(":");
-}
 
 function mediaLabel(mediaState: MediaState): string {
   if (mediaState === "reconnecting") return "Menyambungkan ulang…";
@@ -40,7 +28,6 @@ interface CallScreenProps {
 /** Live call (FigCraft R05/R06), then the summary (R07/R08). The consent dialog here is only the fallback when the pre-queue answer cannot be sent. */
 export default function CallScreen({ onExit, returnPlace, exitLabel }: CallScreenProps) {
   const { unit, styles } = useScreenStyles(createStyles);
-  const insets = useSafeAreaInsets();
   const { state, hangUp, setMuted, toggleSpeaker, answerConsent } = useCall();
   const {
     call,
@@ -56,28 +43,7 @@ export default function CallScreen({ onExit, returnPlace, exitLabel }: CallScree
     consentPrompt,
   } = state;
   const finished = state.phase !== "active";
-  const [now, setNow] = useState(Date.now);
-
-  useEffect(() => {
-    if (finished) return undefined;
-    const tick = () => setNow(Date.now());
-    const interval = setInterval(tick, 1000);
-    const subscription = AppState.addEventListener("change", (appState) => {
-      if (appState === "active") tick();
-    });
-    return () => {
-      clearInterval(interval);
-      subscription.remove();
-    };
-  }, [finished]);
-
-  const elapsed =
-    answeredLocalAt === null
-      ? 0
-      : Math.max(
-          0,
-          Math.floor(((endedLocalAt ?? now) - answeredLocalAt) / 1000),
-        );
+  const elapsed = useElapsedSeconds(answeredLocalAt, endedLocalAt, !finished);
   const duration = formatDuration(elapsed);
   const reason = call?.callReason ?? state.reason;
   const reasonLabel = reason ? callReasonLabel(reason) : "Customer Service";
@@ -85,20 +51,28 @@ export default function CallScreen({ onExit, returnPlace, exitLabel }: CallScree
   if (finished) {
     const dropped = call?.status === "FAILED";
     return (
-      <View
-        style={[globalStyles.screen, { paddingTop: insets.top + 4 * unit }]}
+      <ScreenTemplate
+        title="Wondr call"
+        contentContainerStyle={styles.endedContent}
+        footer={
+          <ScreenFooter>
+            <PillButton label={exitLabel} onPress={onExit} />
+          </ScreenFooter>
+        }
       >
-        <ScreenHeader title="Wondr call" />
-        <ScrollView contentContainerStyle={styles.endedContent}>
-          <CallIllustration variant={dropped ? "failed" : "default"} />
-          <Text accessibilityRole="header" style={styles.endedTitle}>
-            {dropped ? "Panggilan terputus" : "Panggilan selesai"}
-          </Text>
-          <Text style={styles.endedBody}>
-            {dropped
+        <ResultView
+          announceBody={false}
+          illustration={<CallIllustration variant={dropped ? "failed" : "default"} />}
+          title={dropped ? "Panggilan terputus" : "Panggilan selesai"}
+          body={
+            dropped
               ? `Koneksi ke CS terputus. Kamu bisa menelepon lagi dari ${returnPlace}.`
-              : "Terima kasih sudah menghubungi Customer Service BNI."}
-          </Text>
+              : "Terima kasih sudah menghubungi Customer Service BNI."
+          }
+          illustrationStyle={styles.endedIllustration}
+          titleStyle={styles.endedTitle}
+          bodyStyle={styles.endedBody}
+        >
           {ticket ? (
             <>
               <TicketNumberCard
@@ -118,26 +92,18 @@ export default function CallScreen({ onExit, returnPlace, exitLabel }: CallScree
               </View>
             </>
           ) : null}
-          <InfoCard style={styles.endedInfo}>
+          <Card style={styles.endedInfo}>
             <InfoRow label="Durasi" value={duration} />
             <InfoRow label="Keperluan" value={reasonLabel} />
             {cardBlocked ? (
               <InfoRow label="Status kartu" value="Diblokir" tone="danger" />
             ) : null}
-          </InfoCard>
+          </Card>
           {state.errorMessage ? (
-            <Text style={styles.endedError}>{state.errorMessage}</Text>
+            <InlineAlert announce={false} message={state.errorMessage} textStyle={styles.endedError} />
           ) : null}
-        </ScrollView>
-        <View
-          style={[
-            styles.endedFooter,
-            { paddingBottom: insets.bottom + 16 * unit },
-          ]}
-        >
-          <PillButton label={exitLabel} onPress={onExit} />
-        </View>
-      </View>
+        </ResultView>
+      </ScreenTemplate>
     );
   }
 
@@ -148,62 +114,63 @@ export default function CallScreen({ onExit, returnPlace, exitLabel }: CallScree
   const muteDisabled = mediaState === "connecting";
 
   return (
-    <View style={[globalStyles.screen, { paddingTop: insets.top + 4 * unit }]}>
-      <ScreenHeader title="Telepon CS" />
-      <ScrollView contentContainerStyle={styles.content}>
-        <StatusCard label={mediaLabel(mediaState)} value={duration} />
-        {agentDisconnected ? (
-          <Text accessibilityRole="alert" style={styles.note}>
-            Koneksi CS terputus, menunggu tersambung kembali…
-          </Text>
-        ) : null}
-        <Text accessibilityRole="header" style={styles.sectionTitle}>
-          Info panggilan
-        </Text>
-        <InfoCard style={styles.info}>
-          <InfoRow label="Agen" value="Customer Service BNI" />
-          <InfoRow label="Keperluan" value={reasonLabel} />
-          <InfoRow label="Biaya" value="Gratis" tone="success" />
-          {cardBlocked ? (
-            <InfoRow label="Status kartu" value="Diblokir" tone="danger" />
-          ) : null}
-        </InfoCard>
-      </ScrollView>
-      <View
-        style={[styles.footer, { paddingBottom: insets.bottom + 16 * unit }]}
-      >
-        <View style={styles.controls}>
-          <ActionTile
-            icon={speakerOn ? "volume-high" : "volume-medium"}
-            label={speakerOn ? "Speaker aktif" : "Speaker"}
-            accessibilityLabel="Speaker"
-            active={speakerOn}
-            onPress={toggleSpeaker}
+    <ScreenTemplate
+      title="Telepon CS"
+      contentContainerStyle={styles.content}
+      footer={
+        <ScreenFooter gap={21}>
+          <View style={styles.controls}>
+            <ActionTile
+              icon={speakerOn ? "volume-high" : "volume-medium"}
+              label={speakerOn ? "Speaker aktif" : "Speaker"}
+              accessibilityLabel="Speaker"
+              active={speakerOn}
+              onPress={toggleSpeaker}
+            />
+            <ActionTile
+              icon={muted ? "microphone-off" : "microphone-outline"}
+              label={muted ? "Mikrofon mati" : "Bisukan"}
+              accessibilityLabel="Bisukan mikrofon"
+              active={muted}
+              disabled={muteDisabled}
+              onPress={() => setMuted(!muted)}
+            />
+          </View>
+          <PillButton
+            label={ending ? "Mengakhiri…" : "Akhiri Panggilan"}
+            variant="danger"
+            icon="phone-hangup"
+            disabled={ending}
+            onPress={() => void hangUp()}
           />
-          <ActionTile
-            icon={muted ? "microphone-off" : "microphone-outline"}
-            label={muted ? "Mikrofon mati" : "Bisukan"}
-            accessibilityLabel="Bisukan mikrofon"
-            active={muted}
-            disabled={muteDisabled}
-            onPress={() => setMuted(!muted)}
-          />
-        </View>
-        <PillButton
-          label={ending ? "Mengakhiri…" : "Akhiri Panggilan"}
-          variant="danger"
-          icon="phone-hangup"
-          disabled={ending}
-          onPress={() => void hangUp()}
+        </ScreenFooter>
+      }
+      overlay={
+        <ConsentDialog
+          visible={!!consentPrompt}
+          text={consentPrompt?.textBody ?? ""}
+          onAccept={() => void answerConsent("GIVEN")}
+          onDecline={() => void answerConsent("DECLINED")}
         />
-      </View>
-
-      <ConsentDialog
-        visible={!!consentPrompt}
-        text={consentPrompt?.textBody ?? ""}
-        onAccept={() => void answerConsent("GIVEN")}
-        onDecline={() => void answerConsent("DECLINED")}
-      />
-    </View>
+      }
+    >
+      <StatusCard label={mediaLabel(mediaState)} value={duration} />
+      {agentDisconnected ? (
+        <Text accessibilityRole="alert" style={styles.note}>
+          Koneksi CS terputus, menunggu tersambung kembali…
+        </Text>
+      ) : null}
+      <Text accessibilityRole="header" style={styles.sectionTitle}>
+        Info panggilan
+      </Text>
+      <Card style={styles.info}>
+        <InfoRow label="Agen" value="Customer Service BNI" />
+        <InfoRow label="Keperluan" value={reasonLabel} />
+        <InfoRow label="Biaya" value="Gratis" tone="success" />
+        {cardBlocked ? (
+          <InfoRow label="Status kartu" value="Diblokir" tone="danger" />
+        ) : null}
+      </Card>
+    </ScreenTemplate>
   );
 }

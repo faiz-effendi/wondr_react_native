@@ -1,17 +1,12 @@
 import type { Shortcut } from '@/shared/types';
-import type { Styles } from './styles';
 import { Image, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import Button from '@/shared/components/Button';
-import Brand from '@/shared/components/Brand';
-import CarouselDots from '@/shared/components/CarouselDots';
-import PartnerMarks from '@/shared/components/PartnerMarks';
-import ShortcutGrid from '@/shared/components/ShortcutGrid';
-import WondrIcon from '@/shared/components/WondrIcon';
+import { Button, Brand, CarouselDots, ShortcutGrid, WondrIcon } from '@/shared/components';
 import { colors } from '@/shared/theme/colors';
 import { images } from '@/shared/theme/images';
 import useScreenStyles from '@/shared/hooks/useScreenStyles';
 import { globalStyles } from '@/shared/theme/globalStyles';
+import LoginPromo from '../../components/LoginPromo';
 import { createStyles } from './styles';
 
 const shortcuts: Shortcut[] = [
@@ -20,34 +15,6 @@ const shortcuts: Shortcut[] = [
   { label: 'TapCash', icon: 'tapcash', color: colors.orange },
   { label: 'Mobile Tunai', icon: 'cellphone-arrow-down-variant', color: colors.turquoise },
 ];
-
-interface PromoProps { unit: number; styles: Styles }
-
-function Promo({ unit, styles }: PromoProps) {
-  return (
-    <Button label="Selalu Ada Cara Baru Rayain Akhir Tahunmu" style={styles.banner}>
-      <Image source={images.loginBanner} resizeMode="stretch" style={styles.artwork} />
-      <View style={styles.partners}><PartnerMarks unit={unit * 1.12} light /></View>
-      <View style={styles.display}>
-        <View style={styles.displayScreen}>
-          <Text style={styles.savingsLabel}>{'HEMAT\nHINGGA'}</Text>
-          <Text style={styles.savingsAmount}>Rp<Text style={styles.amount}>2,6</Text> Juta</Text>
-        </View>
-        <View style={styles.displayCaption}>
-          <Text style={styles.displayCaptionText}>dengan QRIS wondr &amp; Kartu BNI</Text>
-        </View>
-      </View>
-      <View style={styles.bannerCopy}>
-        <View style={styles.datePill}><Text style={styles.date}>25 Nov - 10 Jan</Text></View>
-        <Text style={styles.promoTitle}>{'Selalu Ada Cara\nBaru Rayain\nAkhir Tahunmu'}</Text>
-        <Text style={[globalStyles.text, styles.promoDescription]}>QRIS &amp; Kartu BNI</Text>
-      </View>
-      <Text style={styles.legal}>
-        {'BNI berizin dan diawasi oleh Otoritas Jasa Keuangan & Bank Indonesia |\nBNI merupakan peserta penjaminan LPS | bni.co.id | BNI Call 1500046'}
-      </Text>
-    </Button>
-  );
-}
 
 interface LoginScreenProps {
   /** Opens the sign-in form (SignInScreen). */
@@ -65,7 +32,7 @@ export default function LoginScreen({ onOpenSignIn, onHelp }: LoginScreenProps) 
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scroll}>
         <View style={[styles.content, { paddingBottom: insets.bottom + 24 * unit }]}>
           <Image source={images.loginBottom} resizeMode="stretch" style={styles.bottomArtwork} />
-          <Promo unit={unit} styles={styles} />
+          <LoginPromo />
           <View style={styles.dots}><CarouselDots count={5} unit={unit} /></View>
           <Button label="Bantuan" onPress={onHelp} style={styles.help}>
             <WondrIcon name="headset" size={23 * unit} />

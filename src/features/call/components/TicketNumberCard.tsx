@@ -1,17 +1,18 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect } from "react";
 import type { StyleProp, ViewStyle } from "react-native";
 import {
-  AccessibilityInfo,
   Pressable,
   StyleSheet,
   Text,
   View,
 } from "react-native";
-import * as Clipboard from "expo-clipboard";
-import WondrIcon from "@/shared/components/WondrIcon";
+import { IconTile, WondrIcon } from "@/shared/components";
+import useCopyToClipboard from "@/shared/hooks/useCopyToClipboard";
+import type { CopyState } from "@/shared/hooks/useCopyToClipboard";
 import useScreenStyles from "@/shared/hooks/useScreenStyles";
 import { colors } from "@/shared/theme/colors";
 import { font } from "@/shared/theme/fonts";
+import { pressedFeedback } from "@/shared/theme/interaction";
 
 const createStyles = (u: number) =>
   StyleSheet.create({
@@ -24,14 +25,6 @@ const createStyles = (u: number) =>
       backgroundColor: colors.successSurface,
     },
     header: { flexDirection: "row", alignItems: "center", gap: 10 * u },
-    iconTile: {
-      width: 40 * u,
-      height: 40 * u,
-      borderRadius: 14 * u,
-      alignItems: "center",
-      justifyContent: "center",
-      backgroundColor: colors.successTint,
-    },
     label: {
       flex: 1,
       fontFamily: font.demi,
@@ -74,7 +67,6 @@ const createStyles = (u: number) =>
       borderWidth: 1.5,
       borderColor: colors.dangerText,
     },
-    pressed: { opacity: 0.75, transform: [{ scale: 0.98 }] },
     buttonLabel: {
       fontFamily: font.demi,
       fontSize: 15 * u,
@@ -82,9 +74,6 @@ const createStyles = (u: number) =>
     },
   });
 
-type CopyState = "idle" | "copied" | "failed";
-
-const RESET_MS = 2000;
 const buttonLabels: Record<CopyState, string> = {
   idle: "Salin nomor laporan",
   copied: "Nomor laporan tersalin",
@@ -102,36 +91,14 @@ export default function TicketNumberCard({
   style,
 }: TicketNumberCardProps) {
   const { unit, styles } = useScreenStyles(createStyles);
-  const [copyState, setCopyState] = useState<CopyState>("idle");
-  const resetTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  const clearResetTimer = () => {
-    if (resetTimer.current !== null) clearTimeout(resetTimer.current);
-    resetTimer.current = null;
-  };
+  const { state: copyState, copy, reset } = useCopyToClipboard({
+    copiedMessage: "Nomor laporan disalin",
+    failedMessage: "Nomor laporan gagal disalin",
+  });
 
   useEffect(() => {
-    setCopyState("idle");
-    return clearResetTimer;
-  }, [ticketNumber]);
-
-  async function copy() {
-    let ok = false;
-    try {
-      ok = await Clipboard.setStringAsync(ticketNumber);
-    } catch {
-      ok = false;
-    }
-    clearResetTimer();
-    setCopyState(ok ? "copied" : "failed");
-    AccessibilityInfo.announceForAccessibility(
-      ok ? "Nomor laporan disalin" : "Nomor laporan gagal disalin",
-    );
-    resetTimer.current = setTimeout(() => {
-      resetTimer.current = null;
-      setCopyState("idle");
-    }, RESET_MS);
-  }
+    reset();
+  }, [ticketNumber, reset]);
 
   const failed = copyState === "failed";
   const ink = failed ? colors.dangerText : colors.white;
@@ -139,13 +106,14 @@ export default function TicketNumberCard({
   return (
     <View accessibilityLiveRegion="polite" style={[styles.card, style]}>
       <View style={styles.header}>
-        <View style={styles.iconTile}>
-          <WondrIcon
-            name="ticket-confirmation-outline"
-            size={22 * unit}
-            color={colors.successDark}
-          />
-        </View>
+        <IconTile
+          icon="ticket-confirmation-outline"
+          size={40}
+          iconSize={22}
+          radius={14}
+          background={colors.successTint}
+          iconColor={colors.successDark}
+        />
         <Text style={styles.label}>Nomor laporan</Text>
       </View>
       <Text
@@ -161,11 +129,11 @@ export default function TicketNumberCard({
         accessibilityRole="button"
         accessibilityLabel={`Salin nomor laporan ${ticketNumber}`}
         hitSlop={8 * unit}
-        onPress={() => void copy()}
+        onPress={() => void copy(ticketNumber)}
         style={({ pressed }) => [
           styles.button,
           failed && styles.buttonFailed,
-          pressed && styles.pressed,
+          pressed && pressedFeedback,
         ]}
       >
         <WondrIcon

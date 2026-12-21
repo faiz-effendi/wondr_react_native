@@ -1,10 +1,10 @@
 import { Image, StyleSheet, Text, View } from 'react-native';
-import Button from '@/shared/components/Button';
-import PartnerMarks from '@/shared/components/PartnerMarks';
+import { Button, PartnerMarks } from '@/shared/components';
 import useScreenStyles from '@/shared/hooks/useScreenStyles';
 import { colors } from '@/shared/theme/colors';
 import { font } from '@/shared/theme/fonts';
 import type { Promo } from '../data';
+import { BNI_LEGAL_TEXT } from '@/shared/constants/legal';
 
 export const PROMO_WIDTH = 300;
 export const PROMO_HEIGHT = 170;
@@ -52,7 +52,7 @@ export default function PromoCard({ promo, onPress }: PromoCardProps) {
         <Text style={styles.subtitle}>{promo.subtitle}</Text>
       </View>
       <Text style={styles.legal}>
-        {'BNI berizin dan diawasi oleh Otoritas Jasa Keuangan & Bank Indonesia |\nBNI merupakan peserta penjaminan LPS | bni.co.id | BNI Call 1500046'}
+        {BNI_LEGAL_TEXT}
       </Text>
     </>
   );

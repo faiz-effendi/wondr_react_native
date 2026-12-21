@@ -1,16 +1,12 @@
 import { useEffect } from 'react';
-import { ScrollView, Text, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import PillButton from '@/shared/components/PillButton';
-import ScreenHeader from '@/shared/components/ScreenHeader';
+import { Text, View } from 'react-native';
+import { Card, InfoRow, InlineAlert, PillButton, ResultView, ScreenFooter, ScreenTemplate } from '@/shared/components';
 import useScreenStyles from '@/shared/hooks/useScreenStyles';
-import { globalStyles } from '@/shared/theme/globalStyles';
 import type { CallReason } from '../../api/types';
 import { callReasonLabel } from '../../callReasons';
 import { useCall } from '../../CallContext';
 import CallIllustration from '../../components/CallIllustration';
 import type { CallIllustrationVariant } from '../../components/CallIllustration';
-import { InfoCard, InfoRow } from '../../components/InfoCard';
 import type { CallState } from '../../types';
 import { createStyles } from './styles';
 
@@ -45,8 +41,7 @@ interface CallWaitingScreenProps {
 
 /** Waiting for an agent (FigCraft R04) and the outcomes before one answers: busy (R10) and failed (R11). */
 export default function CallWaitingScreen({ onExit, onRetry, exitLabel = 'Kembali' }: CallWaitingScreenProps) {
-  const { unit, styles } = useScreenStyles(createStyles);
-  const insets = useSafeAreaInsets();
+  const { styles } = useScreenStyles(createStyles);
   const { state, cancel } = useCall();
   const view = describe(state);
   const reason = state.call?.callReason ?? state.reason;
@@ -59,18 +54,18 @@ export default function CallWaitingScreen({ onExit, onRetry, exitLabel = 'Kembal
 
   if (view.kind === 'failed') {
     return (
-      <View style={[globalStyles.screen, { paddingTop: insets.top + 4 * unit }]}>
-        <ScreenHeader title="Telepon CS" />
-        <ScrollView contentContainerStyle={styles.content}>
-          <View style={styles.illustrationFailed}><CallIllustration variant={view.illustration} /></View>
-          <Text accessibilityRole="header" style={[styles.title, styles.titleFailed]}>{view.title}</Text>
-          <Text accessibilityRole="alert" style={styles.body}>{view.body}</Text>
-        </ScrollView>
-        <View style={[styles.footer, { paddingBottom: insets.bottom + 16 * unit }]}>
-          {reason && onRetry ? <PillButton label="Coba Lagi" onPress={() => onRetry(reason)} /> : null}
-          <PillButton label={exitLabel} variant="secondary" onPress={onExit} />
-        </View>
-      </View>
+      <ScreenTemplate
+        title="Telepon CS"
+        contentContainerStyle={styles.content}
+        footer={
+          <ScreenFooter gap={8}>
+            {reason && onRetry ? <PillButton label="Coba Lagi" onPress={() => onRetry(reason)} /> : null}
+            <PillButton label={exitLabel} variant="secondary" onPress={onExit} />
+          </ScreenFooter>
+        }
+      >
+        <ResultView illustration={<CallIllustration variant={view.illustration} />} title={view.title} body={view.body} />
+      </ScreenTemplate>
     );
   }
 
@@ -78,27 +73,29 @@ export default function CallWaitingScreen({ onExit, onRetry, exitLabel = 'Kembal
   const transientError = state.errorMessage;
 
   return (
-    <View style={[globalStyles.screen, { paddingTop: insets.top + 4 * unit }]}>
-      <ScreenHeader title="Wondr call" />
-      <ScrollView contentContainerStyle={styles.content}>
-        <View style={styles.illustrationWaiting}><CallIllustration variant="queue" /></View>
-        <Text accessibilityRole="header" style={[styles.title, styles.titleWaiting]}>Menghubungkan ke CS…</Text>
-        <Text style={styles.body}>Sebentar ya, kami sedang mencarikan CS terbaik untukmu.</Text>
-        {transientError ? <Text accessibilityRole="alert" style={styles.error}>{transientError}</Text> : null}
-        <InfoCard style={styles.info}>
-          {reason ? <InfoRow label="Keperluan" value={callReasonLabel(reason)} /> : null}
-          <InfoRow label="Biaya" value="Gratis" tone="success" />
-          {state.queuePosition !== null ? <InfoRow label="Antrian ke" value={String(state.queuePosition)} /> : null}
-        </InfoCard>
-      </ScrollView>
-      <View style={[styles.footer, { paddingBottom: insets.bottom + 16 * unit }]}>
-        <PillButton
-          label={state.ending ? 'Membatalkan…' : 'Batalkan Panggilan'}
-          variant="secondary"
-          disabled={state.ending}
-          onPress={() => void cancel()}
-        />
-      </View>
-    </View>
+    <ScreenTemplate
+      title="Wondr call"
+      contentContainerStyle={styles.content}
+      footer={
+        <ScreenFooter gap={8}>
+          <PillButton
+            label={state.ending ? 'Membatalkan…' : 'Batalkan Panggilan'}
+            variant="secondary"
+            disabled={state.ending}
+            onPress={() => void cancel()}
+          />
+        </ScreenFooter>
+      }
+    >
+      <View style={styles.illustrationWaiting}><CallIllustration variant="queue" /></View>
+      <Text accessibilityRole="header" style={[styles.title, styles.titleWaiting]}>Menghubungkan ke CS…</Text>
+      <Text style={styles.body}>Sebentar ya, kami sedang mencarikan CS terbaik untukmu.</Text>
+      {transientError ? <InlineAlert message={transientError} textStyle={styles.error} /> : null}
+      <Card style={styles.info}>
+        {reason ? <InfoRow label="Keperluan" value={callReasonLabel(reason)} /> : null}
+        <InfoRow label="Biaya" value="Gratis" tone="success" />
+        {state.queuePosition !== null ? <InfoRow label="Antrian ke" value={String(state.queuePosition)} /> : null}
+      </Card>
+    </ScreenTemplate>
   );
 }
