@@ -190,10 +190,13 @@ src/
 │   ├── support/             # Layar Bantuan
 │   ├── report/              # Form cek laporan, detail, dan riwayat pembaruan
 │   └── splash/              # Layar pembuka
-├── shared/                  # Dipakai lebih dari satu fitur, tidak tahu soal fitur apa pun
-│   ├── components/          # Button, PillButton, ScreenHeader, TextField, HorizontalCarousel, StatusCard, ActionTile, BottomSheetModal, PinInput, WondrIcon, dll.
+├── shared/                  # UI generik dan utilitas; tidak tahu soal fitur apa pun
+│   ├── components/          # Komponen UI bertingkat (atomic design), di-re-export oleh index.ts
+│   │   ├── atoms/           # Button, PillButton, WondrIcon, Brand, PartnerMarks, CarouselDots
+│   │   ├── molecules/       # TextField, PinInput, ActionTile, StatusCard
+│   │   └── organisms/       # ScreenHeader, ConfirmDialog, BottomSheetModal, ShortcutGrid, HorizontalCarousel
 │   ├── hooks/               # useScreenStyles
-│   ├── theme/               # Warna, font, gambar, dan gaya global
+│   ├── theme/               # Warna, font, gambar, gaya global, spacing, radius, typography
 │   └── types/               # Tipe bersama (IconName, Shortcut, CardStatus, dll.)
 ├── lib/                     # Infrastruktur
 │   ├── config/              # Alamat backend
@@ -209,9 +212,12 @@ Setiap layar adalah folder berisi `index.tsx` (komponen) dan `styles.ts` (fungsi
 ### Aturan import
 
 - Arah import selalu `app` → `features` → `shared` / `lib`. `shared` dan `lib` tidak boleh mengimpor `features`.
-- Import antar-folder tingkat atas memakai alias `@/`, misalnya `@/shared/components/Button`. Import di dalam folder yang sama memakai path relatif.
+- Import antar-folder tingkat atas memakai alias `@/`, misalnya `@/shared/theme/colors`. Import di dalam folder yang sama memakai path relatif.
 - Fitur lain hanya boleh diimpor lewat `index.ts` miliknya, misalnya `import { useCall } from '@/features/call'`. Di dalam fitur sendiri, jangan mengimpor `index.ts`, karena akan terjadi import melingkar.
-- Kode baru masuk ke `shared/` hanya kalau dipakai oleh dua fitur atau lebih. Fitur baru dibuat sebagai folder baru di `features/`.
+- Komponen UI generik masuk ke `shared/components` sesuai levelnya (`atoms`, `molecules`, `organisms`, `templates`), walaupun baru dipakai satu fitur. Komponen yang memakai tipe atau data fitur tetap di `features/<fitur>/components`. Aturan lengkapnya ada di `docs/atomic-component-structure.md`.
+- Layar dan komponen fitur mengimpor komponen shared lewat barrel: `import { PillButton, ScreenHeader } from '@/shared/components'`.
+- Di dalam `shared/components`, komponen hanya boleh mengimpor level yang sama atau lebih rendah, lewat path file langsung (`../atoms/Button`), bukan lewat barrel.
+- Kode non-UI baru masuk ke `shared/` hanya kalau dipakai oleh dua fitur atau lebih. Fitur baru dibuat sebagai folder baru di `features/`.
 
 ### Aturan TypeScript
 
