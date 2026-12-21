@@ -183,7 +183,7 @@ src/
 │   ├── call/                # Telepon CS: layar, API, signaling, media
 │   │   ├── api/             # Endpoint REST panggilan dan sesi tamu
 │   │   ├── services/        # callController, signaling (Socket.IO), media (mediasoup), audio
-│   │   ├── components/      # InfoCard, ReasonOption, ConsentDialog, CallIllustration, TicketNumberCard
+│   │   ├── components/      # ReasonOption, ConsentDialog, CallIllustration, TicketNumberCard
 │   │   └── screens/         # callReasonScreen, callWaitingScreen, callScreen
 │   ├── card/                # Pengaturan kartu: blokir dan ganti PIN
 │   ├── auth/                # Halaman sambutan, form masuk, login core-sim, refresh/logout, dan biometrik
@@ -193,10 +193,11 @@ src/
 │   └── splash/              # Layar pembuka
 ├── shared/                  # UI generik dan utilitas; tidak tahu soal fitur apa pun
 │   ├── components/          # Komponen UI bertingkat (atomic design), di-re-export oleh index.ts
-│   │   ├── atoms/           # Button, PillButton, WondrIcon, Brand, PartnerMarks, CarouselDots
-│   │   ├── molecules/       # TextField, PinInput, ActionTile, StatusCard
-│   │   └── organisms/       # ScreenHeader, ConfirmDialog, BottomSheetModal, ShortcutGrid, HorizontalCarousel
+│   │   ├── atoms/           # Button, PillButton, WondrIcon, AppText, IconTile, Badge, Card, Divider, Brand, PartnerMarks, CarouselDots
+│   │   ├── molecules/       # TextField, PinInput, ActionTile, StatusCard, ListRow, InfoRow, SectionHeading, InlineAlert, HintCard, ShortcutTile, SearchField, Loading/Error/EmptyState
+│   │   └── organisms/       # ScreenHeader (termasuk varian besar), ConfirmDialog, BottomSheetModal, ShortcutGrid, HorizontalCarousel
 │   ├── hooks/               # useScreenStyles, useAndroidBack, useTimeout, useCooldown, useLatestRef, useCopyToClipboard, useElapsedSeconds, useKeyboardOverlap, useAsyncAction, useAbortableRequest, usePaginatedList
+│   ├── constants/           # Teks tetap bersama (teks legal BNI)
 │   ├── theme/               # Warna, font, gambar, gaya global, spacing, radius, typography
 │   ├── types/               # Tipe bersama (IconName, Shortcut, CardStatus, dll.)
 │   └── utils/               # noop, formatter tanggal, durasi, dan rupiah, serta penggabungan list
