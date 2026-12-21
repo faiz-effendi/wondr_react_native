@@ -1,5 +1,5 @@
 import { Text, View } from 'react-native';
-import WondrIcon from '@/shared/components/WondrIcon';
+import { WondrIcon } from '@/shared/components';
 import useScreenStyles from '@/shared/hooks/useScreenStyles';
 import type { ReportDetail, ReportEvent, ReportStatus, ReportSummary } from '../api';
 import { categoryLabels, formatDate, statusLabels } from '../reportPresentation';

@@ -1,8 +1,7 @@
 import { useEffect } from 'react';
 import { ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import PillButton from '@/shared/components/PillButton';
-import ScreenHeader from '@/shared/components/ScreenHeader';
+import { PillButton, ScreenHeader } from '@/shared/components';
 import useScreenStyles from '@/shared/hooks/useScreenStyles';
 import { globalStyles } from '@/shared/theme/globalStyles';
 import type { CallReason } from '../../api/types';

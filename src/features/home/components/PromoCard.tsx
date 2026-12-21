@@ -1,6 +1,5 @@
 import { Image, StyleSheet, Text, View } from 'react-native';
-import Button from '@/shared/components/Button';
-import PartnerMarks from '@/shared/components/PartnerMarks';
+import { Button, PartnerMarks } from '@/shared/components';
 import useScreenStyles from '@/shared/hooks/useScreenStyles';
 import { colors } from '@/shared/theme/colors';
 import { font } from '@/shared/theme/fonts';

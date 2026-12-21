@@ -1,5 +1,5 @@
 import { View } from 'react-native';
-import { colors } from '../theme/colors';
+import { colors } from '../../theme/colors';
 
 interface CarouselDotsProps {
   count: number;

@@ -10,12 +10,7 @@ import {
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import Button from "@/shared/components/Button";
-import Brand from "@/shared/components/Brand";
-import ConfirmDialog from "@/shared/components/ConfirmDialog";
-import HorizontalCarousel from "@/shared/components/HorizontalCarousel";
-import ShortcutGrid from "@/shared/components/ShortcutGrid";
-import WondrIcon from "@/shared/components/WondrIcon";
+import { Button, Brand, ConfirmDialog, HorizontalCarousel, ShortcutGrid, WondrIcon } from "@/shared/components";
 import { colors } from "@/shared/theme/colors";
 import { images } from "@/shared/theme/images";
 import useScreenStyles from "@/shared/hooks/useScreenStyles";

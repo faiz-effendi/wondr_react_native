@@ -1,10 +1,10 @@
 import { Modal, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import PillButton from "./PillButton";
-import type { PillButtonVariant } from "./PillButton";
-import useScreenStyles from "../hooks/useScreenStyles";
-import { colors } from "../theme/colors";
-import { font } from "../theme/fonts";
+import PillButton from "../atoms/PillButton";
+import type { PillButtonVariant } from "../atoms/PillButton";
+import useScreenStyles from "../../hooks/useScreenStyles";
+import { colors } from "../../theme/colors";
+import { font } from "../../theme/fonts";
 
 // Same card as the recording-consent dialog (FigCraft R03), used here for 03h "Konfirmasi log out".
 const createStyles = (u: number) =>

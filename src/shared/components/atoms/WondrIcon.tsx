@@ -1,8 +1,8 @@
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { Image, View } from 'react-native';
-import { colors } from '../theme/colors';
-import { images } from '../theme/images';
-import type { ArtworkIconName, IconName } from '../types';
+import { colors } from '../../theme/colors';
+import { images } from '../../theme/images';
+import type { ArtworkIconName, IconName } from '../../types';
 
 interface QrisProps {
   size: number;

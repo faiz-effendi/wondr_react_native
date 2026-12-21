@@ -8,7 +8,7 @@ import {
   View,
 } from "react-native";
 import * as Clipboard from "expo-clipboard";
-import WondrIcon from "@/shared/components/WondrIcon";
+import { WondrIcon } from "@/shared/components";
 import useScreenStyles from "@/shared/hooks/useScreenStyles";
 import { colors } from "@/shared/theme/colors";
 import { font } from "@/shared/theme/fonts";

@@ -1,7 +1,6 @@
 import { ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import ScreenHeader from '@/shared/components/ScreenHeader';
-import StatusCard from '@/shared/components/StatusCard';
+import { ScreenHeader, StatusCard } from '@/shared/components';
 import useScreenStyles from '@/shared/hooks/useScreenStyles';
 import { globalStyles } from '@/shared/theme/globalStyles';
 import EntryList from '../../components/EntryList';

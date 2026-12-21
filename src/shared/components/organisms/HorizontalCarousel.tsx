@@ -2,7 +2,7 @@ import { Children, useState } from 'react';
 import type { ReactNode } from 'react';
 import type { NativeScrollEvent, NativeSyntheticEvent } from 'react-native';
 import { ScrollView, View } from 'react-native';
-import CarouselDots from './CarouselDots';
+import CarouselDots from '../atoms/CarouselDots';
 
 interface HorizontalCarouselProps {
   children: ReactNode;

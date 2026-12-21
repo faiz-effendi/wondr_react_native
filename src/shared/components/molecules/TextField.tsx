@@ -1,9 +1,9 @@
 import type { ComponentRef, Ref } from 'react';
 import type { TextInputProps } from 'react-native';
 import { StyleSheet, Text, TextInput, View } from 'react-native';
-import useScreenStyles from '../hooks/useScreenStyles';
-import { colors } from '../theme/colors';
-import { font } from '../theme/fonts';
+import useScreenStyles from '../../hooks/useScreenStyles';
+import { colors } from '../../theme/colors';
+import { font } from '../../theme/fonts';
 
 const createStyles = (u: number) => StyleSheet.create({
   field: { gap: 8 * u },

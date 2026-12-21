@@ -15,10 +15,7 @@ import {
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import Button from "@/shared/components/Button";
-import PillButton from "@/shared/components/PillButton";
-import ScreenHeader from "@/shared/components/ScreenHeader";
-import WondrIcon from "@/shared/components/WondrIcon";
+import { Button, PillButton, ScreenHeader, WondrIcon } from "@/shared/components";
 import useScreenStyles from "@/shared/hooks/useScreenStyles";
 import { colors } from "@/shared/theme/colors";
 import { globalStyles } from "@/shared/theme/globalStyles";

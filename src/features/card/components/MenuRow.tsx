@@ -1,8 +1,7 @@
 import type { IconName } from '@/shared/types';
 import { useEffect, useRef } from 'react';
 import { Animated, Easing, StyleSheet, Text, View } from 'react-native';
-import Button from '@/shared/components/Button';
-import WondrIcon from '@/shared/components/WondrIcon';
+import { Button, WondrIcon } from '@/shared/components';
 import { colors } from '@/shared/theme/colors';
 import { font } from '@/shared/theme/fonts';
 import useScreenStyles from '@/shared/hooks/useScreenStyles';

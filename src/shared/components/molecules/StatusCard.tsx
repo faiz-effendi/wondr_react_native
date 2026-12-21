@@ -1,9 +1,9 @@
 import { StyleSheet, Text, View } from 'react-native';
-import WondrIcon from '@/shared/components/WondrIcon';
-import useScreenStyles from '@/shared/hooks/useScreenStyles';
-import { colors } from '@/shared/theme/colors';
-import { font } from '@/shared/theme/fonts';
-import type { MciGlyphName } from '@/shared/types';
+import WondrIcon from '../atoms/WondrIcon';
+import useScreenStyles from '../../hooks/useScreenStyles';
+import { colors } from '../../theme/colors';
+import { font } from '../../theme/fonts';
+import type { MciGlyphName } from '../../types';
 
 const createStyles = (u: number) => StyleSheet.create({
   card: {

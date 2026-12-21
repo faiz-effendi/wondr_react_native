@@ -1,11 +1,7 @@
 import { useEffect, useState } from "react";
 import { AppState, ScrollView, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import ActionTile from "@/shared/components/ActionTile";
-import PillButton from "@/shared/components/PillButton";
-import ScreenHeader from "@/shared/components/ScreenHeader";
-import StatusCard from "@/shared/components/StatusCard";
-import WondrIcon from "@/shared/components/WondrIcon";
+import { ActionTile, PillButton, ScreenHeader, StatusCard, WondrIcon } from "@/shared/components";
 import useScreenStyles from "@/shared/hooks/useScreenStyles";
 import { colors } from "@/shared/theme/colors";
 import { globalStyles } from "@/shared/theme/globalStyles";

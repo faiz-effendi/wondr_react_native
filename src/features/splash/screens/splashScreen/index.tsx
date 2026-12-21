@@ -1,5 +1,5 @@
 import { Image, Text, View } from 'react-native';
-import Brand from '@/shared/components/Brand';
+import { Brand } from '@/shared/components';
 import { images } from '@/shared/theme/images';
 import useScreenStyles from '@/shared/hooks/useScreenStyles';
 import { globalStyles } from '@/shared/theme/globalStyles';

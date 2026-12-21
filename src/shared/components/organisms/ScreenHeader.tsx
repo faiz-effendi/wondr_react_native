@@ -1,9 +1,9 @@
 import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import useScreenStyles from '../hooks/useScreenStyles';
-import { colors } from '../theme/colors';
-import { font } from '../theme/fonts';
-import WondrIcon from './WondrIcon';
+import useScreenStyles from '../../hooks/useScreenStyles';
+import { colors } from '../../theme/colors';
+import { font } from '../../theme/fonts';
+import WondrIcon from '../atoms/WondrIcon';
 
 const createStyles = (u: number) => StyleSheet.create({
   header: { minHeight: 52 * u, flexDirection: 'row', alignItems: 'center', gap: 12 * u, paddingHorizontal: 24 * u },

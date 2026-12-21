@@ -1,9 +1,9 @@
 import type { StyleProp, ViewStyle } from 'react-native';
 import { Pressable, StyleSheet, Text } from 'react-native';
-import useScreenStyles from '../hooks/useScreenStyles';
-import { colors } from '../theme/colors';
-import { font } from '../theme/fonts';
-import type { MciGlyphName } from '../types';
+import useScreenStyles from '../../hooks/useScreenStyles';
+import { colors } from '../../theme/colors';
+import { font } from '../../theme/fonts';
+import type { MciGlyphName } from '../../types';
 import WondrIcon from './WondrIcon';
 
 export type PillButtonVariant = 'primary' | 'secondary' | 'danger';

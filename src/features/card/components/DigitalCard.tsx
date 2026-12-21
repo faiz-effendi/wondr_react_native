@@ -1,8 +1,7 @@
 import type { CardStatus } from "@/shared/types";
 import { useState } from "react";
 import { Image, StyleSheet, Text, View } from "react-native";
-import Button from "@/shared/components/Button";
-import WondrIcon from "@/shared/components/WondrIcon";
+import { Button, WondrIcon } from "@/shared/components";
 import { cardInfo, formatCardNumber } from "../cardInfo";
 import { colors } from "@/shared/theme/colors";
 import { font } from "@/shared/theme/fonts";

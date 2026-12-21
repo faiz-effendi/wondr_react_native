@@ -1,8 +1,6 @@
 import { ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import PillButton from '@/shared/components/PillButton';
-import ScreenHeader from '@/shared/components/ScreenHeader';
-import WondrIcon from '@/shared/components/WondrIcon';
+import { PillButton, ScreenHeader, WondrIcon } from '@/shared/components';
 import useScreenStyles from '@/shared/hooks/useScreenStyles';
 import { colors } from '@/shared/theme/colors';
 import { globalStyles } from '@/shared/theme/globalStyles';

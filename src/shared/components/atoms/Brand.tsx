@@ -1,5 +1,5 @@
 import { Image } from 'react-native';
-import { images } from '../theme/images';
+import { images } from '../../theme/images';
 
 interface BrandProps {
   light?: boolean;

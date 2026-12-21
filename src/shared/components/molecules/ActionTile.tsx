@@ -1,9 +1,9 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import WondrIcon from '@/shared/components/WondrIcon';
-import useScreenStyles from '@/shared/hooks/useScreenStyles';
-import { colors } from '@/shared/theme/colors';
-import { font } from '@/shared/theme/fonts';
-import type { IconName } from '@/shared/types';
+import WondrIcon from '../atoms/WondrIcon';
+import useScreenStyles from '../../hooks/useScreenStyles';
+import { colors } from '../../theme/colors';
+import { font } from '../../theme/fonts';
+import type { IconName } from '../../types';
 
 const createStyles = (u: number) => StyleSheet.create({
   tile: { width: 96 * u, alignItems: 'center', gap: 10 * u },
