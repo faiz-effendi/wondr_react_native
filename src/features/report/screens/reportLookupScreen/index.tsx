@@ -1,11 +1,13 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import type { ComponentRef } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { getApiErrorMessage, isApiError } from '@/lib/http/apiErrors';
 import { PillButton, ScreenHeader, WondrIcon } from '@/shared/components';
 import useScreenStyles from '@/shared/hooks/useScreenStyles';
+import useAbortableRequest from '@/shared/hooks/useAbortableRequest';
 import useAndroidBack from '@/shared/hooks/useAndroidBack';
+import useAsyncAction from '@/shared/hooks/useAsyncAction';
 import useCooldown from '@/shared/hooks/useCooldown';
 import { colors } from '@/shared/theme/colors';
 import { globalStyles } from '@/shared/theme/globalStyles';
@@ -25,13 +27,11 @@ export default function ReportLookupScreen({ onBack }: ReportLookupScreenProps) 
   const insets = useSafeAreaInsets();
   const reportInput = useRef<ComponentRef<typeof TextInput>>(null);
   const phoneInput = useRef<ComponentRef<typeof TextInput>>(null);
-  const generation = useRef(0);
-  const busy = useRef(false);
   const [reportNumber, setReportNumber] = useState('');
   const [phoneNumber, setPhoneNumber] = useState('');
   const [report, setReport] = useState<ReportDetail | null>(null);
-  const [error, setError] = useState<LookupError | null>(null);
-  const [loading, setLoading] = useState(false);
+  const { run, pending: loading, busy, error, setError } = useAsyncAction<LookupError>();
+  const request = useAbortableRequest();
   const rateLimit = useCooldown();
   const ticketNumber = reportNumber.trim();
   const phone = phoneNumber.trim();
@@ -42,53 +42,42 @@ export default function ReportLookupScreen({ onBack }: ReportLookupScreenProps) 
       setReport(null);
       return;
     }
-    generation.current += 1;
+    request.abort();
     setPhoneNumber('');
     onBack();
   }, [onBack, report]);
 
   useAndroidBack(handleBack);
 
-  useEffect(() => () => {
-    generation.current += 1;
-  }, []);
+  function toLookupError(err: unknown): LookupError {
+    if (isApiError(err, 404)) return { kind: 'missing', title: 'Laporan tidak ditemukan', message: 'Periksa nomor laporan dan nomor HP, lalu coba lagi.' };
+    if (isApiError(err, 400)) return { kind: 'invalid', title: 'Data laporan belum sesuai', message: 'Periksa nomor laporan dan nomor HP, lalu coba lagi.' };
+    if (isApiError(err, 429)) {
+      if (err.retryAfterSec && err.retryAfterSec > 0) rateLimit.start(err.retryAfterSec);
+      return { kind: 'rateLimit', title: 'Terlalu banyak percobaan', message: 'Tunggu sebentar sebelum mencoba lagi.' };
+    }
+    return { kind: 'unavailable', title: 'Laporan belum bisa dicek', message: getApiErrorMessage(err, { fallback: 'Tunggu sebentar, lalu coba lagi.' }) };
+  }
 
   async function search() {
     if (busy.current || rateLimit.active || !canSearch) return;
-    busy.current = true;
-    const requestGeneration = ++generation.current;
-    setLoading(true);
-    setError(null);
     reportInput.current?.blur();
     phoneInput.current?.blur();
-    try {
-      const detail = await lookupReport(ticketNumber, phone);
-      if (generation.current !== requestGeneration) return;
-      setReportNumber('');
-      setPhoneNumber('');
-      setReport(detail);
-    } catch (err) {
-      if (generation.current !== requestGeneration) return;
-      if (isApiError(err, 404)) {
-        setError({ kind: 'missing', title: 'Laporan tidak ditemukan', message: 'Periksa nomor laporan dan nomor HP, lalu coba lagi.' });
-      } else if (isApiError(err, 400)) {
-        setError({ kind: 'invalid', title: 'Data laporan belum sesuai', message: 'Periksa nomor laporan dan nomor HP, lalu coba lagi.' });
-      } else if (isApiError(err, 429)) {
-        setError({ kind: 'rateLimit', title: 'Terlalu banyak percobaan', message: 'Tunggu sebentar sebelum mencoba lagi.' });
-        if (err.retryAfterSec && err.retryAfterSec > 0) rateLimit.start(err.retryAfterSec);
-      } else {
-        setError({
-          kind: 'unavailable',
-          title: 'Laporan belum bisa dicek',
-          message: getApiErrorMessage(err, { fallback: 'Tunggu sebentar, lalu coba lagi.' }),
-        });
+    await run(async () => {
+      const signal = request.next();
+      try {
+        const detail = await lookupReport(ticketNumber, phone);
+        if (signal.aborted) return;
+        setReportNumber('');
+        setPhoneNumber('');
+        setReport(detail);
+      } catch (err) {
+        if (signal.aborted) return; // left the screen: ignore, as the generation check did
+        throw err;
+      } finally {
+        request.done(signal);
       }
-    } finally {
-      if (generation.current === requestGeneration) {
-        busy.current = false;
-        setLoading(false);
-      }
-    }
+    }, toLookupError);
   }
 
   function editNumber() {
