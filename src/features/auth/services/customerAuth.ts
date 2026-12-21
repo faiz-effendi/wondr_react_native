@@ -21,7 +21,7 @@ import type {
  */
 const SESSION_KEY = "wondr.customer.session";
 const sessionOptions: SecureStore.SecureStoreOptions = {
-  keychainService: "wondr.customer.session",
+  keychainService: "wondr.customer.session",  
   keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY,
 };
 const BIOMETRIC_MARKER = "wondr.customer.biometricEnabled";
