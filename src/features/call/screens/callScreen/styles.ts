@@ -26,12 +26,6 @@ export const createStyles = (u: number) =>
       marginTop: 26 * u,
     },
     info: { marginTop: 12 * u, padding: 16 * u, gap: 12 * u },
-    footer: {
-      paddingHorizontal: 24 * u,
-      paddingTop: 12 * u,
-      gap: 21 * u,
-      backgroundColor: colors.white,
-    },
     controls: { flexDirection: "row", justifyContent: "center", gap: 40 * u },
     // FigCraft R07
     endedContent: {
@@ -84,11 +78,6 @@ export const createStyles = (u: number) =>
       color: colors.dangerText,
       textAlign: "center",
       marginTop: 12 * u,
-    },
-    endedFooter: {
-      paddingHorizontal: 24 * u,
-      paddingTop: 12 * u,
-      backgroundColor: colors.white,
     },
   });
 

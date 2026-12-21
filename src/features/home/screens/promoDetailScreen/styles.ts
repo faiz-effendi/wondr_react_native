@@ -15,7 +15,6 @@ export const createStyles = (u: number) => StyleSheet.create({
   term: { flexDirection: 'row', gap: 6 * u },
   termNumber: { width: 18 * u, color: colors.textSecondary, fontFamily: font.regular, fontSize: 14 * u, lineHeight: 21 * u },
   termText: { flex: 1, color: colors.textSecondary, fontFamily: font.regular, fontSize: 14 * u, lineHeight: 21 * u },
-  footer: { paddingHorizontal: 24 * u, paddingTop: 12 * u, backgroundColor: colors.white },
 });
 
 export type Styles = ReturnType<typeof createStyles>;

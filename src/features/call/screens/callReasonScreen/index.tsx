@@ -1,10 +1,8 @@
 import { useState } from 'react';
-import { ScrollView, Text, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { PillButton, ScreenHeader, StatusCard, WondrIcon } from '@/shared/components';
+import { Text, View } from 'react-native';
+import { PillButton, ScreenFooter, ScreenTemplate, StatusCard, WondrIcon } from '@/shared/components';
 import useScreenStyles from '@/shared/hooks/useScreenStyles';
 import { colors } from '@/shared/theme/colors';
-import { globalStyles } from '@/shared/theme/globalStyles';
 import type { CallReason } from '../../api/types';
 import { callReasonOptions } from '../../callReasons';
 import ConsentDialog from '../../components/ConsentDialog';
@@ -22,7 +20,6 @@ interface CallReasonScreenProps {
 
 export default function CallReasonScreen({ onBack, backLabel, onStart }: CallReasonScreenProps) {
   const { unit, styles } = useScreenStyles(createStyles);
-  const insets = useSafeAreaInsets();
   const [reason, setReason] = useState<CallReason | null>(null);
   const [askConsent, setAskConsent] = useState(false);
 
@@ -32,31 +29,37 @@ export default function CallReasonScreen({ onBack, backLabel, onStart }: CallRea
   }
 
   return (
-    <View style={[globalStyles.screen, { paddingTop: insets.top + 4 * unit }]}>
-      <ScreenHeader title="Wondr call" onBack={onBack} backLabel={backLabel} />
-      <ScrollView contentContainerStyle={styles.content}>
-        <StatusCard label="Telepon lewat Wondr" value="Gratis" />
-        <Text accessibilityRole="header" style={styles.sectionTitle}>Mau dibantu soal apa?</Text>
-        <View accessibilityRole="radiogroup" style={styles.options}>
-          {callReasonOptions.map(option => (
-            <ReasonOption key={option.value} option={option} selected={option.value === reason} onPress={() => setReason(option.value)} />
-          ))}
-        </View>
-      </ScrollView>
-      <View style={[styles.footer, { paddingBottom: insets.bottom + 16 * unit }]}>
-        <View style={styles.note}>
-          <WondrIcon name="information-outline" size={16 * unit} color={colors.muted} />
-          <Text style={styles.noteText}>Panggilan dapat direkam untuk menjaga kualitas layanan.</Text>
-        </View>
-        <PillButton label="Telepon Sekarang" icon="phone-outline" disabled={!reason} onPress={() => setAskConsent(true)} />
+    <ScreenTemplate
+      title="Wondr call"
+      onBack={onBack}
+      backLabel={backLabel}
+      contentContainerStyle={styles.content}
+      footer={
+        <ScreenFooter gap={17}>
+          <View style={styles.note}>
+            <WondrIcon name="information-outline" size={16 * unit} color={colors.muted} />
+            <Text style={styles.noteText}>Panggilan dapat direkam untuk menjaga kualitas layanan.</Text>
+          </View>
+          <PillButton label="Telepon Sekarang" icon="phone-outline" disabled={!reason} onPress={() => setAskConsent(true)} />
+        </ScreenFooter>
+      }
+      overlay={
+        <ConsentDialog
+          visible={askConsent}
+          text={PRE_CALL_CONSENT.body}
+          onAccept={() => answer('GIVEN')}
+          onDecline={() => answer('DECLINED')}
+          onDismiss={() => setAskConsent(false)}
+        />
+      }
+    >
+      <StatusCard label="Telepon lewat Wondr" value="Gratis" />
+      <Text accessibilityRole="header" style={styles.sectionTitle}>Mau dibantu soal apa?</Text>
+      <View accessibilityRole="radiogroup" style={styles.options}>
+        {callReasonOptions.map(option => (
+          <ReasonOption key={option.value} option={option} selected={option.value === reason} onPress={() => setReason(option.value)} />
+        ))}
       </View>
-      <ConsentDialog
-        visible={askConsent}
-        text={PRE_CALL_CONSENT.body}
-        onAccept={() => answer('GIVEN')}
-        onDecline={() => answer('DECLINED')}
-        onDismiss={() => setAskConsent(false)}
-      />
-    </View>
+    </ScreenTemplate>
   );
 }
