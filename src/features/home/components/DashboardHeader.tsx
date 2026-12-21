@@ -61,7 +61,7 @@ export default function DashboardHeader({ top, onOpenHelp, onLogout }: Dashboard
         <View style={styles.profileActions}>
           <IconLabelButton icon="bell-outline" label="Notifications" badge />
           <IconLabelButton icon="receipt-text-outline" label="Receipt" />
-          <IconLabelButton icon="headset" label="Help" iconSize={24} onPress={onOpenHelp} />
+          <IconLabelButton icon="headset" label="Help" iconSize={24} boxed={false} onPress={onOpenHelp} />
         </View>
       </View>
       <SegmentedControl options={['Insights', 'Transactions', 'Growth']} value="Transactions" />

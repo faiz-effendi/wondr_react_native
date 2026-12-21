@@ -29,18 +29,24 @@ interface IconLabelButtonProps {
   iconSize?: number;
   /** Orange dot at the icon's top right (unread). */
   badge?: boolean;
+  /** false: the icon sits straight in the button, without the 24 x 24 box (Help). */
+  boxed?: boolean;
   onPress?: () => void;
   accessibilityLabel?: string;
 }
 
-export default function IconLabelButton({ icon, label, iconSize = 22, badge = false, onPress, accessibilityLabel }: IconLabelButtonProps) {
+export default function IconLabelButton({ icon, label, iconSize = 22, badge = false, boxed = true, onPress, accessibilityLabel }: IconLabelButtonProps) {
   const { unit, styles } = useScreenStyles(createStyles);
   return (
     <Button label={accessibilityLabel ?? label} onPress={onPress} style={styles.button}>
-      <View style={styles.icon}>
+      {boxed ? (
+        <View style={styles.icon}>
+          <WondrIcon name={icon} size={iconSize * unit} />
+          {badge ? <View style={styles.dot} /> : null}
+        </View>
+      ) : (
         <WondrIcon name={icon} size={iconSize * unit} />
-        {badge ? <View style={styles.dot} /> : null}
-      </View>
+      )}
       <Text style={styles.caption}>{label}</Text>
     </Button>
   );
