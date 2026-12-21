@@ -186,15 +186,19 @@ src/
 │   │   ├── components/      # ReasonOption, ConsentDialog, CallIllustration, TicketNumberCard
 │   │   └── screens/         # callReasonScreen, callWaitingScreen, callScreen
 │   ├── card/                # Pengaturan kartu: blokir dan ganti PIN
+│   │   └── components/      # DigitalCard, MenuRow, CardInfoPanel, CardMenu, CardSheetContent
 │   ├── auth/                # Halaman sambutan, form masuk, login core-sim, refresh/logout, dan biometrik
+│   │   └── components/      # LoginPromo
 │   ├── home/                # Dashboard, detail rekening, portofolio, dan detail promo (data contoh di data.ts)
+│   │   └── components/      # DashboardHeader, AccountSection, AccountCard, PromoSection, PromoCard, TopUps, EntryList
 │   ├── support/             # Layar Bantuan
 │   ├── report/              # Form cek laporan, detail, dan riwayat pembaruan
+│   │   └── components/      # ReportContents, ReportListItem, ReportDetailOverlay
 │   └── splash/              # Layar pembuka
 ├── shared/                  # UI generik dan utilitas; tidak tahu soal fitur apa pun
 │   ├── components/          # Komponen UI bertingkat (atomic design), di-re-export oleh index.ts
 │   │   ├── atoms/           # Button, PillButton, WondrIcon, AppText, IconTile, Badge, Card, Divider, Brand, PartnerMarks, CarouselDots
-│   │   ├── molecules/       # TextField, PinInput, ActionTile, StatusCard, ListRow, InfoRow, SectionHeading, InlineAlert, HintCard, ShortcutTile, SearchField, Loading/Error/EmptyState
+│   │   ├── molecules/       # TextField, PinInput, ActionTile, StatusCard, ListRow, InfoRow, SectionHeading, InlineAlert, HintCard, ShortcutTile, SearchField, IconLabelButton, SegmentedControl, Loading/Error/EmptyState
 │   │   ├── organisms/       # ScreenHeader (termasuk varian besar), ConfirmDialog, BottomSheetModal, ShortcutGrid, HorizontalCarousel, StepProgress, Timeline, ResultView, SheetMessage
 │   │   └── templates/       # ScreenTemplate, ScreenFooter
 │   ├── hooks/               # useScreenStyles, useAndroidBack, useTimeout, useCooldown, useLatestRef, useCopyToClipboard, useElapsedSeconds, useKeyboardOverlap, useAsyncAction, useAbortableRequest, usePaginatedList
