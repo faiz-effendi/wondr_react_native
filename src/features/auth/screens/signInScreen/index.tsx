@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Button, PillButton, ScreenHeader, TextField, WondrIcon } from '@/shared/components';
 import useScreenStyles from '@/shared/hooks/useScreenStyles';
 import useAndroidBack from '@/shared/hooks/useAndroidBack';
+import useAsyncAction from '@/shared/hooks/useAsyncAction';
 import { colors } from '@/shared/theme/colors';
 import { globalStyles } from '@/shared/theme/globalStyles';
 import { getApiErrorMessage } from '@/lib/http/apiErrors';
@@ -43,10 +44,8 @@ export default function SignInScreen({
   const insets = useSafeAreaInsets();
   const [phone, setPhone] = useState('');
   const [password, setPassword] = useState('');
-  const [pending, setPending] = useState(false);
   const [showEnrollment, setShowEnrollment] = useState(false);
-  const [error, setError] = useState('');
-  const busy = useRef(false);
+  const { run, pending, busy, error } = useAsyncAction();
   const passwordInput = useRef<ComponentRef<typeof TextInput>>(null);
 
   // Android back: leave the form, or skip the biometrics step. Ignored while a request is running.
@@ -56,25 +55,17 @@ export default function SignInScreen({
     else onBack();
   });
 
-  async function run(action: () => Promise<void>, onError: (error: unknown) => string) {
-    if (busy.current) return;
-    busy.current = true;
-    setPending(true);
-    setError('');
-    Keyboard.dismiss();
-    try {
+  // Same order as before: guard, reset the error, hide the keyboard, then the request.
+  function submit(action: () => Promise<void>, onError: (err: unknown) => string) {
+    return run(async () => {
+      Keyboard.dismiss();
       await action();
-    } catch (err) {
-      setError(onError(err));
-    } finally {
-      busy.current = false;
-      setPending(false);
-    }
+    }, onError);
   }
 
   function handleCredentials() {
     if (!phone.trim() || !password) return;
-    void run(async () => {
+    void submit(async () => {
       await onSignIn({ phone: phone.trim(), password });
       setPhone('');
       setPassword('');
@@ -84,14 +75,14 @@ export default function SignInScreen({
   }
 
   function handleBiometrics() {
-    void run(async () => {
+    void submit(async () => {
       await onBiometricSignIn();
       onDone();
     }, err => signInError(err, true));
   }
 
   function handleEnrollment() {
-    void run(async () => {
+    void submit(async () => {
       await onEnableBiometrics();
       onDone();
     }, () => 'Biometrik belum aktif. Coba lagi atau lanjutkan tanpa biometrik.');
