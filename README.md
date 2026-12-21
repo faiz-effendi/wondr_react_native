@@ -196,10 +196,10 @@ src/
 │   │   ├── atoms/           # Button, PillButton, WondrIcon, Brand, PartnerMarks, CarouselDots
 │   │   ├── molecules/       # TextField, PinInput, ActionTile, StatusCard
 │   │   └── organisms/       # ScreenHeader, ConfirmDialog, BottomSheetModal, ShortcutGrid, HorizontalCarousel
-│   ├── hooks/               # useScreenStyles, useAndroidBack, useTimeout, useCooldown, useLatestRef, useCopyToClipboard, useElapsedSeconds, useKeyboardOverlap
+│   ├── hooks/               # useScreenStyles, useAndroidBack, useTimeout, useCooldown, useLatestRef, useCopyToClipboard, useElapsedSeconds, useKeyboardOverlap, useAsyncAction, useAbortableRequest, usePaginatedList
 │   ├── theme/               # Warna, font, gambar, gaya global, spacing, radius, typography
 │   ├── types/               # Tipe bersama (IconName, Shortcut, CardStatus, dll.)
-│   └── utils/               # noop, formatter tanggal, durasi, dan rupiah
+│   └── utils/               # noop, formatter tanggal, durasi, dan rupiah, serta penggabungan list
 ├── lib/                     # Infrastruktur
 │   ├── config/              # Alamat backend
 │   ├── http/                # Klien HTTP dan format respons API
