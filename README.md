@@ -195,7 +195,8 @@ src/
 │   ├── components/          # Komponen UI bertingkat (atomic design), di-re-export oleh index.ts
 │   │   ├── atoms/           # Button, PillButton, WondrIcon, AppText, IconTile, Badge, Card, Divider, Brand, PartnerMarks, CarouselDots
 │   │   ├── molecules/       # TextField, PinInput, ActionTile, StatusCard, ListRow, InfoRow, SectionHeading, InlineAlert, HintCard, ShortcutTile, SearchField, Loading/Error/EmptyState
-│   │   └── organisms/       # ScreenHeader (termasuk varian besar), ConfirmDialog, BottomSheetModal, ShortcutGrid, HorizontalCarousel
+│   │   ├── organisms/       # ScreenHeader (termasuk varian besar), ConfirmDialog, BottomSheetModal, ShortcutGrid, HorizontalCarousel, StepProgress, Timeline, ResultView, SheetMessage
+│   │   └── templates/       # ScreenTemplate, ScreenFooter
 │   ├── hooks/               # useScreenStyles, useAndroidBack, useTimeout, useCooldown, useLatestRef, useCopyToClipboard, useElapsedSeconds, useKeyboardOverlap, useAsyncAction, useAbortableRequest, usePaginatedList
 │   ├── constants/           # Teks tetap bersama (teks legal BNI)
 │   ├── theme/               # Warna, font, gambar, gaya global, spacing, radius, typography
@@ -210,7 +211,7 @@ src/
     └── images/              # Logo, ornamen, dan gambar promo
 ```
 
-Setiap layar adalah folder berisi `index.tsx` (komponen) dan `styles.ts` (fungsi `createStyles(u)` yang menyesuaikan ukuran dengan lebar layar).
+Setiap layar adalah folder berisi `index.tsx` (komponen) dan `styles.ts` (fungsi `createStyles(u)` yang menyesuaikan ukuran dengan lebar layar). Layar dengan header standar memakai `ScreenTemplate`, yang mengatur safe area, area scroll, keyboard, dan footer.
 
 ### Aturan import
 
