@@ -18,7 +18,7 @@ Fitur utama:
 | UI | Komponen React Native, React Native Safe Area Context, Expo Font untuk TT Interphases, dan MaterialCommunityIcons melalui Expo Vector Icons |
 | Navigasi dan state | React Navigation 7 (native stack) di `AppNavigator`, dengan `react-native-screens`. Status login dan biometrik ada di store Zustand `useAuthStore`, yang hanya ditulis oleh `CustomerAuth`. `NavigationSession` berisi alur masuk dan keluar. `useSyncExternalStore` membaca state `CallController`. `CallProvider` membagikan state panggilan ke layar |
 | HTTP | `fetch` dan `AbortController` lewat `apiRequest`, dengan timeout, bearer token, dan pemetaan error API. wondr Care memakai envelope `{ success, data }`, sedangkan core-sim mengembalikan JSON langsung |
-| Cache data server | TanStack Query 5, hanya di memori. Dipakai untuk Riwayat laporan dan dikosongkan saat sesi nasabah berakhir |
+| Cache data server | TanStack Query 5, hanya di memori. Dipakai untuk Riwayat laporan, daftar kantor cabang, dan posisi pengguna di peta, dan dikosongkan saat sesi nasabah berakhir |
 | Peta dan lokasi | Leaflet 1.9 di dalam `react-native-webview`, dengan gambar peta dari OpenStreetMap. Expo Location untuk posisi pengguna |
 | Penyimpanan dan biometrik | Expo SecureStore untuk penyimpanan native terenkripsi, termasuk refresh token login biometrik. Expo Crypto untuk UUID perangkat. Expo Local Authentication untuk verifikasi sidik jari saat mengaktifkan dan memakai login biometrik |
 | Signaling | Socket.IO lewat WebSocket. Menerima perubahan status panggilan dan antrean, event persetujuan rekaman, serta nomor laporan dari agen |
@@ -41,7 +41,7 @@ Penyimpanan lokal di Android dan iOS menggunakan **Expo SecureStore** lewat [sec
 | Sesi tamu | Guest JWT ada di memori saat membuat panggilan. Setelah server mengembalikan sesi panggilan, UI dan signaling memakai Call Token. |
 | Panggilan aktif | SecureStore `wondr.activeCall` berisi `uuid`, `callToken`, dan `expiresAt`. Rekaman lokal mendukung pemulihan panggilan dan dibersihkan saat panggilan berakhir atau di-reset. Kredensial TURN dan state media berada di memori. |
 | Form login dan cek laporan | Nomor HP dan kata sandi hanya berada di state form **Masuk** dan dikosongkan setelah login berhasil. Aplikasi tidak menyimpan riwayat login, akun terakhir, atau nomor HP. Nomor HP untuk cek laporan ada di state layar dan dibersihkan setelah lookup berhasil atau saat keluar. |
-| Lokasi pengguna | State layar **ATM & cabang terdekat**, selama layar itu terbuka. Dipakai untuk titik biru dan jarak, tidak disimpan, dan tidak dikirim ke server aplikasi. Gambar peta di area yang dilihat diminta ke OpenStreetMap. |
+| Lokasi pengguna | Cache memori TanStack Query. Dibuang 5 menit setelah layar **ATM & cabang terdekat** ditutup, atau saat sesi berakhir. Dipakai untuk titik biru dan jarak, tidak disimpan, dan tidak dikirim ke server aplikasi. Gambar peta di area yang dilihat diminta ke OpenStreetMap. |
 | Autofill OS | Kolom login memakai `autoComplete` `tel` dan `current-password`, sehingga Autofill atau password manager Android bisa menawarkan menyimpan kredensial. Data itu dikelola OS, dan Log out aplikasi tidak menghapusnya. |
 
 **Log out** lewat tombol di header Beranda meminta konfirmasi dulu ("Keluar dari akun?"). **Batal** atau tombol kembali saat popup terbuka hanya menutup popup. Setelah dikonfirmasi:
@@ -176,6 +176,7 @@ Pengujian panggilan membutuhkan izin mikrofon dan agen yang siap menerima di kon
 - Kartu di bawahnya bisa ditarik ke tiga tinggi: kolom cari saja, dua cabang teratas, dan daftar penuh. Daftarnya bisa di-scroll saat kartu penuh. Pencarian membaca nama dan alamat.
 - Mengetuk pin atau baris menampilkan alamat, jam buka, telepon, dan **Petunjuk arah** yang membuka Google Maps. Cabang tanpa nomor yang bisa dipastikan memakai BNI Call.
 - Dengan izin lokasi, posisi pengguna tampil sebagai titik biru dan cabang diurutkan dari yang terdekat (jarak garis lurus). Tanpa izin, peta dan daftar tetap jalan tanpa jarak.
+- Posisi pengguna di-cache 1 menit dan daftar cabang 1 hari ([branchQueries.ts](src/features/branch/branchQueries.ts)), jadi membuka ulang peta tidak mencari lokasi lagi. Gambar peta di-cache oleh WebView sendiri, bukan oleh TanStack Query.
 
 Data cabang ada di [branches.ts](src/features/branch/branches.ts), lengkap dengan sumbernya. Koordinat berasal dari OpenStreetMap. Alamat, telepon, dan jam berasal dari daftar BNI yang sebagian sudah lama dan **belum dikonfirmasi ke cabang**.
 
@@ -214,10 +215,11 @@ src/
 │   ├── home/                # Dashboard, detail rekening, portofolio, dan detail promo (data contoh di data.ts)
 │   │   └── components/      # DashboardHeader, AccountSection, AccountCard, PromoSection, PromoCard, TopUps, EntryList
 │   ├── branch/              # Peta dan daftar kantor cabang terdekat (data di branches.ts)
+│   │   ├── branchQueries.ts # Key, umur cache, dan cara mengambil daftar cabang serta posisi pengguna
 │   │   ├── branchSearch.ts  # Jarak, urutan terdekat, dan pencarian
 │   │   ├── map/             # mapHtml (halaman Leaflet), mapBridge (pesan peta dan aplikasi), leafletAssets (hasil generator)
-│   │   ├── hooks/           # useUserLocation: izin dan posisi pengguna
-│   │   └── components/      # BranchMap, BranchList, BranchDetail
+│   │   ├── hooks/           # useUserLocation: posisi pengguna dan tombol lokasi
+│   │   └── components/      # BranchExplorer (peta dan kartu), BranchMap, BranchList, BranchDetail
 │   ├── support/             # Layar Bantuan
 │   ├── report/              # Form cek laporan, detail, dan riwayat pembaruan
 │   │   ├── reportQueries.ts # Key, umur cache, dan cara mengambil daftar serta detail laporan
