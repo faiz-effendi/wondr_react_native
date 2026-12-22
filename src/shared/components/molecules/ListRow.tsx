@@ -17,7 +17,8 @@ const createStyles = (u: number) => StyleSheet.create({
 
 interface ListRowProps {
   title: string;
-  description?: string;
+  /** Text, or an element such as a StatusDot. */
+  description?: ReactNode;
   leading?: ReactNode;
   /** Defaults to a chevron. Pass null for none. */
   trailing?: ReactNode;
@@ -40,13 +41,16 @@ export default function ListRow({
   accessibilityLabel, accessibilityRole = 'button', accessibilityState, style, copyStyle, titleStyle, descriptionStyle,
 }: ListRowProps) {
   const { unit, styles } = useScreenStyles(createStyles);
+  const details = typeof description === 'string'
+    ? description !== '' && <Text style={[styles.description, descriptionStyle]}>{description}</Text>
+    : description;
   const content = (
     <>
       {underlay}
       {leading}
       <View style={[styles.copy, copyStyle]}>
         <Text style={[styles.title, titleStyle]}>{title}</Text>
-        {description ? <Text style={[styles.description, descriptionStyle]}>{description}</Text> : null}
+        {details}
       </View>
       {trailing === undefined ? <WondrIcon name="chevron-right" size={24 * unit} /> : trailing}
     </>
