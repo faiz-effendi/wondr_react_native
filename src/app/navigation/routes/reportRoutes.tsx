@@ -1,3 +1,4 @@
+import { customerAuth } from '@/features/auth';
 import { ReportHistoryScreen, ReportLookupScreen } from '@/features/report';
 import { useNavigationSession } from '../NavigationSession';
 import SessionOnly from '../SessionOnly';
@@ -8,11 +9,11 @@ export function ReportLookupRoute() {
 }
 
 export function ReportHistoryRoute() {
-  const { auth, requestReportSignIn } = useNavigationSession();
+  const { requestReportSignIn } = useNavigationSession();
   return (
     <SessionOnly onSignedOut={requestReportSignIn}>
       <ReportHistoryScreen
-        getAccessToken={auth.getAccessToken}
+        getAccessToken={customerAuth.getAccessToken}
         onBack={returnToSupport}
         onSessionExpired={requestReportSignIn}
       />

@@ -2,6 +2,7 @@ import { useCallback, useEffect } from 'react';
 import { Alert } from 'react-native';
 import { useIsFocused } from '@react-navigation/native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
+import { customerAuth, useAuthStore } from '@/features/auth';
 import { CallReasonScreen, CallScreen, CallWaitingScreen, useCall } from '@/features/call';
 import type { CallReason, ConsentDecision } from '@/features/call';
 import useAndroidBack from '@/shared/hooks/useAndroidBack';
@@ -13,20 +14,21 @@ const callRoutes: (RouteName | undefined)[] = ['callReason', 'callWaiting', 'cal
 
 /** What the three call screens share: starting a call, and where leaving the flow goes. */
 function useCallFlow(origin: CallOrigin) {
-  const { auth, authState, resetToWelcome } = useNavigationSession();
+  const { resetToWelcome } = useNavigationSession();
   const { startGuestCall, startCustomerCall, reset } = useCall();
-  const needsSignIn = origin === 'customer' && !authState.signedIn;
+  const signedIn = useAuthStore(state => state.signedIn);
+  const needsSignIn = origin === 'customer' && !signedIn;
 
   const leave = useCallback(() => {
     // reset() makes the waiting screen report "cancelled", which leaves again: only the first one may navigate.
     if (!callRoutes.includes(currentRoute())) return;
-    if (origin === 'customer' && !auth.getSnapshot().signedIn) {
+    if (origin === 'customer' && !useAuthStore.getState().getAuth().signedIn) {
       resetToWelcome();
     } else {
       reset();
       returnToSupport();
     }
-  }, [auth, origin, reset, resetToWelcome]);
+  }, [origin, reset, resetToWelcome]);
 
   /** False when the customer session has ended: the flow is left instead. */
   function start(reason: CallReason, consent: ConsentDecision): boolean {
@@ -34,11 +36,11 @@ function useCallFlow(origin: CallOrigin) {
       void startGuestCall(reason, consent);
       return true;
     }
-    if (!auth.getSnapshot().signedIn) {
+    if (!useAuthStore.getState().getAuth().signedIn) {
       leave();
       return false;
     }
-    void startCustomerCall(reason, auth.getAccessToken, consent);
+    void startCustomerCall(reason, customerAuth.getAccessToken, consent);
     return true;
   }
 

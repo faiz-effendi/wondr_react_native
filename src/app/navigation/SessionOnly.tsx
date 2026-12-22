@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { useEffect } from 'react';
 import { useIsFocused } from '@react-navigation/native';
-import { useNavigationSession } from './NavigationSession';
+import { useAuthStore } from '@/features/auth';
 
 interface SessionOnlyProps {
   /** Runs when there is no session while this screen is visible. A covered screen waits until it is visible again. */
@@ -14,7 +14,7 @@ interface SessionOnlyProps {
  * session opens (the biometrics step), and a customer call stays on screen when the session ends.
  */
 export default function SessionOnly({ onSignedOut, children }: SessionOnlyProps) {
-  const { signedIn } = useNavigationSession().authState;
+  const signedIn = useAuthStore(state => state.signedIn);
   const expired = useIsFocused() && !signedIn;
 
   useEffect(() => {

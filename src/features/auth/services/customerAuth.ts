@@ -3,6 +3,7 @@ import type { LocalAuthenticationError } from "expo-local-authentication";
 import * as SecureStore from "expo-secure-store";
 import { ApiError } from "@/lib/http/httpClient";
 import { isUnauthorized } from "@/lib/http/apiErrors";
+import { useAuthStore } from "../authStore";
 import {
   loginCustomer,
   logoutCustomer,
@@ -72,19 +73,8 @@ function isPermanentFailure(err: unknown): boolean {
   );
 }
 
-interface CustomerAuthState {
-  signedIn: boolean;
-  canEnableBiometrics: boolean;
-  biometricsEnabled: boolean;
-}
-
+/** Owns the tokens. The UI reads the outcome from useAuthStore, which only this class writes. */
 export class CustomerAuth {
-  private state: CustomerAuthState = {
-    signedIn: false,
-    canEnableBiometrics: false,
-    biometricsEnabled: false,
-  };
-  private listeners = new Set<() => void>();
   private session: CustomerSession | null = null;
   private generation = 0;
   private refreshInFlight: Promise<CustomerSession> | null = null;
@@ -102,16 +92,9 @@ export class CustomerAuth {
   private revoking = false;
   private revokeAgain = false;
 
-  subscribe = (listener: () => void): (() => void) => {
-    this.listeners.add(listener);
-    return () => this.listeners.delete(listener);
-  };
-
-  getSnapshot = (): CustomerAuthState => this.state;
-
-  private update(patch: Partial<CustomerAuthState>): void {
-    this.state = { ...this.state, ...patch };
-    this.listeners.forEach((listener) => listener());
+  constructor() {
+    // A new instance holds no session, whatever the store said before.
+    useAuthStore.getState().resetAuth();
   }
 
   initialize = async (): Promise<void> => {
@@ -125,7 +108,7 @@ export class CustomerAuth {
         ? await SecureStore.getItemAsync(BIOMETRIC_MARKER)
         : null;
       if (generation === this.generation) {
-        this.update({ canEnableBiometrics, biometricsEnabled: marker === "1" });
+        useAuthStore.getState().setAuth({ canEnableBiometrics, biometricsEnabled: marker === "1" });
       }
       // A logout whose cleanup failed (or was interrupted) can leave the biometric key without its marker.
       if (canEnableBiometrics && marker !== "1") void this.removeOrphanKey();
@@ -143,12 +126,12 @@ export class CustomerAuth {
     await this.configureBiometrics(null);
     if (generation !== this.generation) throw sessionExpired();
     this.session = session;
-    this.update({ signedIn: true });
+    useAuthStore.getState().setAuth({ signedIn: true });
   };
 
   enableBiometrics = async (): Promise<void> => {
     const session = this.session;
-    if (!session || !this.state.canEnableBiometrics) throw sessionExpired();
+    if (!session || !useAuthStore.getState().getAuth().canEnableBiometrics) throw sessionExpired();
     // The only prompt of the opt-in: storing the token itself no longer asks.
     await verifyBiometric("Verifikasi biometrik untuk mengaktifkan");
     // Store the live token: a rotation may have run while the prompt was open (the old token is then revoked).
@@ -220,7 +203,7 @@ export class CustomerAuth {
     await this.configureBiometrics(session.refreshToken).catch(() => undefined);
     if (generation !== this.generation || signal?.aborted) throw sessionExpired();
     this.session = session;
-    this.update({ signedIn: true });
+    useAuthStore.getState().setAuth({ signedIn: true });
   }
 
   getAccessToken = async (rejectedToken?: string): Promise<string> => {
@@ -255,7 +238,7 @@ export class CustomerAuth {
   lock = (): void => {
     const current = this.session;
     const refreshing = this.refreshInFlight;
-    const keepForBiometrics = this.state.biometricsEnabled;
+    const keepForBiometrics = useAuthStore.getState().getAuth().biometricsEnabled;
     this.closeSession();
     if (current && !keepForBiometrics) void this.revokeLatest(current.refreshToken, refreshing);
   };
@@ -296,7 +279,7 @@ export class CustomerAuth {
     this.generation += 1;
     this.session = null;
     this.refreshInFlight = null;
-    this.update({ signedIn: false });
+    useAuthStore.getState().setAuth({ signedIn: false });
   }
 
   private async refreshSession(
@@ -321,7 +304,7 @@ export class CustomerAuth {
     if (generation === this.generation) this.session = updated;
     // The rotation revoked the old token, so the vault must follow it even if the app locked meanwhile (a lock keeps
     // biometrics). Logout and a new sign-in switch biometricsEnabled off first, so they are never rewritten here.
-    if (this.state.biometricsEnabled) {
+    if (useAuthStore.getState().getAuth().biometricsEnabled) {
       await this.configureBiometrics(updated.refreshToken).catch(
         () => undefined,
       );
@@ -379,7 +362,7 @@ export class CustomerAuth {
 
   private configureBiometrics(token: string | null): Promise<void> {
     const generation = this.generation;
-    if (!token) this.update({ biometricsEnabled: false });
+    if (!token) useAuthStore.getState().setAuth({ biometricsEnabled: false });
 
     const update = this.vaultUpdate.then(async () => {
       // A newer sign-out or sign-in can invalidate a queued biometric write.
@@ -396,10 +379,10 @@ export class CustomerAuth {
         // Migration: the fingerprint-bound copy is never needed again (deleting it does not prompt).
         await SecureStore.deleteItemAsync(LEGACY_KEY, legacyOptions).catch(() => undefined);
         if (generation === this.generation)
-          this.update({ biometricsEnabled: true });
+          useAuthStore.getState().setAuth({ biometricsEnabled: true });
       } catch (err) {
         if (generation === this.generation)
-          this.update({ biometricsEnabled: false });
+          useAuthStore.getState().setAuth({ biometricsEnabled: false });
         await this.clearBiometricVault().catch(() => undefined);
         throw err;
       }
@@ -436,3 +419,6 @@ export class CustomerAuth {
     return task.catch(() => undefined);
   }
 }
+
+/** The one session of the app. The class is exported for the tests. */
+export const customerAuth = new CustomerAuth();

@@ -4,6 +4,7 @@ import * as SecureStore from 'expo-secure-store';
 import { ApiError } from '@/lib/http/httpClient';
 import { loginCustomer, logoutCustomer, refreshCustomer } from '../api/customerAuthApi';
 import type { CustomerSession } from '../api/customerAuthApi';
+import { useAuthStore } from '../authStore';
 import { BiometricVerificationError, CustomerAuth } from '../services/customerAuth';
 
 // No network, no device: an in-memory vault, a scripted fingerprint prompt and fake tokens.
@@ -52,7 +53,7 @@ async function settle(): Promise<void> {
 
 const createAuth = () => new CustomerAuth();
 let auth = createAuth();
-const state = () => auth.getSnapshot();
+const state = () => useAuthStore.getState().getAuth();
 
 async function signedIn({ biometrics = false, lifetimeMs = 900_000 } = {}): Promise<void> {
   await auth.initialize();

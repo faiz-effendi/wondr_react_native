@@ -1,4 +1,5 @@
 import { useIsFocused, useNavigationState } from '@react-navigation/native';
+import { customerAuth, useAuthStore } from '@/features/auth';
 import { SupportScreen } from '@/features/support';
 import useAndroidBack from '@/shared/hooks/useAndroidBack';
 import type { CardIntent } from '@/shared/types';
@@ -7,25 +8,28 @@ import { backFrom, navigationRef } from '../navigationRef';
 import type { RootStackParamList } from '../routes';
 
 export function SupportRoute() {
-  const { auth, authState, resetToWelcome, requestReportSignIn } = useNavigationSession();
+  const { resetToWelcome, requestReportSignIn } = useNavigationSession();
+  const signedIn = useAuthStore(state => state.signedIn);
+  const biometricsEnabled = useAuthStore(state => state.biometricsEnabled);
   const focused = useIsFocused();
   const openedFromHome = useNavigationState<RootStackParamList, boolean>(state =>
     state.routes.some(route => route.name === 'home'),
   );
 
   function leave() {
-    if (openedFromHome && !auth.getSnapshot().signedIn) resetToWelcome();
+    if (openedFromHome && !useAuthStore.getState().getAuth().signedIn) resetToWelcome();
     else backFrom('support');
   }
 
   function openReports() {
-    if (auth.getSnapshot().signedIn) navigationRef.navigate('reportHistory');
-    else if (authState.signedIn) requestReportSignIn();
+    // The session can end between the last render and the tap: `signedIn` then still says true.
+    if (useAuthStore.getState().getAuth().signedIn) navigationRef.navigate('reportHistory');
+    else if (signedIn) requestReportSignIn();
     else navigationRef.navigate('reportLookup');
   }
 
   function openCardSettings(intent: CardIntent) {
-    if (auth.getSnapshot().signedIn) navigationRef.navigate('cardSettings', { intent });
+    if (useAuthStore.getState().getAuth().signedIn) navigationRef.navigate('cardSettings', { intent });
     else navigationRef.navigate('signIn');
   }
 
@@ -34,14 +38,14 @@ export function SupportRoute() {
   return (
     <SupportScreen
       focused={focused}
-      signedIn={authState.signedIn}
-      biometricsEnabled={authState.biometricsEnabled}
-      onBiometricSignIn={auth.signInWithBiometrics}
+      signedIn={signedIn}
+      biometricsEnabled={biometricsEnabled}
+      onBiometricSignIn={customerAuth.signInWithBiometrics}
       onSignInRequired={() => navigationRef.navigate('signIn')}
-      backLabel={openedFromHome && authState.signedIn ? 'Kembali ke beranda' : 'Kembali ke login'}
+      backLabel={openedFromHome && signedIn ? 'Kembali ke beranda' : 'Kembali ke login'}
       onBack={leave}
       onOpenCall={() =>
-        navigationRef.navigate('callReason', { origin: auth.getSnapshot().signedIn ? 'customer' : 'guest' })
+        navigationRef.navigate('callReason', { origin: useAuthStore.getState().getAuth().signedIn ? 'customer' : 'guest' })
       }
       onOpenReports={openReports}
       onOpenCardSettings={openCardSettings}

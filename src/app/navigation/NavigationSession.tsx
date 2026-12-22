@@ -1,14 +1,12 @@
 import type { ReactNode } from 'react';
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, AppState } from 'react-native';
-import { CustomerAuth } from '@/features/auth';
+import { customerAuth, useAuthStore } from '@/features/auth';
 import { useCall } from '@/features/call';
 import type { CardStatus } from '@/shared/types';
 import { currentRoute, resetTo } from './navigationRef';
 
 interface NavigationSession {
-  auth: CustomerAuth;
-  authState: ReturnType<CustomerAuth['getSnapshot']>;
   /** Simulated card status. Kept between visits to Card Settings, cleared when the session ends. */
   cardStatus: CardStatus;
   setCardStatus: (status: CardStatus) => void;
@@ -23,22 +21,20 @@ interface NavigationSession {
 
 const NavigationSessionContext = createContext<NavigationSession | null>(null);
 
-/** The customer session and the flows that end or start it, shared by the routes. */
+/** The flows that start or end the customer session, shared by the routes. Read the session itself from useAuthStore. */
 export function NavigationSessionProvider({ children }: { children: ReactNode }) {
-  const [auth] = useState(() => new CustomerAuth());
-  const authState = useSyncExternalStore(auth.subscribe, auth.getSnapshot);
   const [cardStatus, setCardStatus] = useState<CardStatus>('active');
   const loggingOut = useRef(false);
   const { reset: resetCall } = useCall();
 
   useEffect(() => {
-    void auth.initialize();
+    void customerAuth.initialize();
     // Revocations that failed offline are retried while the app runs, and again whenever it comes back to the front.
     const subscription = AppState.addEventListener('change', state => {
-      if (state === 'active') auth.retryRevocations();
+      if (state === 'active') customerAuth.retryRevocations();
     });
     return () => subscription.remove();
-  }, [auth]);
+  }, []);
 
   const resetToWelcome = useCallback(() => {
     resetCall();
@@ -53,26 +49,26 @@ export function NavigationSessionProvider({ children }: { children: ReactNode })
       setCardStatus('active');
       resetTo('login', 'signIn');
     }
-    if (auth.getSnapshot().signedIn) auth.lock();
-  }, [auth, resetCall]);
+    if (useAuthStore.getState().getAuth().signedIn) customerAuth.lock();
+  }, [resetCall]);
 
   const completeSignIn = useCallback(() => {
-    if (!auth.getSnapshot().signedIn) return;
+    if (!useAuthStore.getState().getAuth().signedIn) return;
     resetCall();
     resetTo('home');
-  }, [auth, resetCall]);
+  }, [resetCall]);
 
   // Leave the signed-in screens before the session closes, so their guards (SessionOnly) have nothing to do.
   const exitApp = useCallback(() => {
     resetToWelcome();
-    auth.lock();
-  }, [auth, resetToWelcome]);
+    customerAuth.lock();
+  }, [resetToWelcome]);
 
   const logOut = useCallback(() => {
     if (loggingOut.current) return;
     loggingOut.current = true;
     resetToWelcome();
-    auth
+    customerAuth
       .signOut()
       .catch(() => {
         Alert.alert(
@@ -83,11 +79,11 @@ export function NavigationSessionProvider({ children }: { children: ReactNode })
       .finally(() => {
         loggingOut.current = false;
       });
-  }, [auth, resetToWelcome]);
+  }, [resetToWelcome]);
 
   const value = useMemo(
-    () => ({ auth, authState, cardStatus, setCardStatus, resetToWelcome, requestReportSignIn, completeSignIn, exitApp, logOut }),
-    [auth, authState, cardStatus, resetToWelcome, requestReportSignIn, completeSignIn, exitApp, logOut],
+    () => ({ cardStatus, setCardStatus, resetToWelcome, requestReportSignIn, completeSignIn, exitApp, logOut }),
+    [cardStatus, resetToWelcome, requestReportSignIn, completeSignIn, exitApp, logOut],
   );
   return <NavigationSessionContext.Provider value={value}>{children}</NavigationSessionContext.Provider>;
 }

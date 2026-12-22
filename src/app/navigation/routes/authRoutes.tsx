@@ -1,4 +1,4 @@
-import { LoginScreen, SignInScreen } from '@/features/auth';
+import { customerAuth, LoginScreen, SignInScreen, useAuthStore } from '@/features/auth';
 import { useNavigationSession } from '../NavigationSession';
 import { backFrom, navigationRef, returnToSupport } from '../navigationRef';
 
@@ -12,14 +12,16 @@ export function LoginRoute() {
 }
 
 export function SignInRoute() {
-  const { auth, authState, completeSignIn } = useNavigationSession();
+  const { completeSignIn } = useNavigationSession();
+  const canEnableBiometrics = useAuthStore(state => state.canEnableBiometrics);
+  const biometricsEnabled = useAuthStore(state => state.biometricsEnabled);
   return (
     <SignInScreen
-      canEnableBiometrics={authState.canEnableBiometrics}
-      biometricsEnabled={authState.biometricsEnabled}
-      onSignIn={auth.signIn}
-      onBiometricSignIn={auth.signInWithBiometrics}
-      onEnableBiometrics={auth.enableBiometrics}
+      canEnableBiometrics={canEnableBiometrics}
+      biometricsEnabled={biometricsEnabled}
+      onSignIn={customerAuth.signIn}
+      onBiometricSignIn={customerAuth.signInWithBiometrics}
+      onEnableBiometrics={customerAuth.enableBiometrics}
       onDone={completeSignIn}
       onBack={() => backFrom('signIn')}
       // Bantuan replaces the form, so back from Bantuan goes to the welcome screen.

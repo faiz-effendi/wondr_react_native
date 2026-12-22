@@ -1,5 +1,6 @@
 import { useIsFocused } from '@react-navigation/native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
+import { useAuthStore } from '@/features/auth';
 import { AccountDetailScreen, HomeScreen, PortfolioScreen, PromoDetailScreen } from '@/features/home';
 import { useNavigationSession } from '../NavigationSession';
 import SessionOnly from '../SessionOnly';
@@ -7,7 +8,8 @@ import { backFrom, navigationRef } from '../navigationRef';
 import type { RootStackParamList } from '../routes';
 
 export function HomeRoute() {
-  const { authState, resetToWelcome, exitApp, logOut } = useNavigationSession();
+  const { resetToWelcome, exitApp, logOut } = useNavigationSession();
+  const biometricsEnabled = useAuthStore(state => state.biometricsEnabled);
   const focused = useIsFocused();
   return (
     <SessionOnly onSignedOut={resetToWelcome}>
@@ -15,7 +17,7 @@ export function HomeRoute() {
         onOpenHelp={() => navigationRef.navigate('support')}
         onLogout={logOut}
         onExit={exitApp}
-        biometricsEnabled={authState.biometricsEnabled}
+        biometricsEnabled={biometricsEnabled}
         backEnabled={focused}
         onOpenAccount={accountId => navigationRef.navigate('accountDetail', { accountId })}
         onOpenPortfolio={() => navigationRef.navigate('portfolio')}
