@@ -16,7 +16,7 @@ Fitur utama:
 | Mobile | Expo SDK 58, React Native 0.88.1 dengan Hermes dan New Architecture, React 19.3, TypeScript 6 mode `strict` |
 | Build dan pengembangan | Node.js dan npm, Metro, Expo Dev Client, Expo Prebuild, serta Android SDK, NDK, dan Gradle |
 | UI | Komponen React Native, React Native Safe Area Context, Expo Font untuk TT Interphases, dan MaterialCommunityIcons melalui Expo Vector Icons |
-| Navigasi dan state | React Navigation 7 (native stack) di `AppNavigator`, dengan `react-native-screens`. `NavigationSession` membagikan sesi nasabah ke route. `useSyncExternalStore` membaca state `CustomerAuth` dan `CallController`. `CallProvider` membagikan state panggilan ke layar |
+| Navigasi dan state | React Navigation 7 (native stack) di `AppNavigator`, dengan `react-native-screens`. Status login dan biometrik ada di store Zustand `useAuthStore`, yang hanya ditulis oleh `CustomerAuth`. `NavigationSession` berisi alur masuk dan keluar. `useSyncExternalStore` membaca state `CallController`. `CallProvider` membagikan state panggilan ke layar |
 | HTTP | `fetch` dan `AbortController` lewat `apiRequest`, dengan timeout, bearer token, dan pemetaan error API. wondr Care memakai envelope `{ success, data }`, sedangkan core-sim mengembalikan JSON langsung |
 | Penyimpanan dan biometrik | Expo SecureStore untuk penyimpanan native dan proteksi biometrik refresh token. Expo Crypto untuk UUID perangkat. Expo Local Authentication untuk verifikasi lokal pada alur kartu |
 | Signaling | Socket.IO lewat WebSocket. Menerima perubahan status panggilan dan antrean, event persetujuan rekaman, serta nomor laporan dari agen |
@@ -179,7 +179,7 @@ src/
 ├── app/                     # Perakitan aplikasi
 │   ├── App.tsx              # SafeAreaProvider dan CallProvider
 │   └── navigation/          # AppNavigator (daftar route), routes.ts (nama dan params), navigationRef, NavigationSession, SessionOnly
-│       └── routes/          # Pembungkus tiap layar: mengisi props dari sesi dan params, dan menentukan tujuan kembali
+│       └── routes/          # Pembungkus tiap layar: mengisi props dari store dan params, dan menentukan tujuan kembali
 ├── features/                # Satu folder per fitur, masing-masing punya index.ts
 │   ├── call/                # Telepon CS: layar, API, signaling, media
 │   │   ├── api/             # Endpoint REST panggilan dan sesi tamu
@@ -189,6 +189,8 @@ src/
 │   ├── card/                # Pengaturan kartu: blokir dan ganti PIN
 │   │   └── components/      # DigitalCard, MenuRow, CardInfoPanel, CardMenu, CardSheetContent
 │   ├── auth/                # Halaman sambutan, form masuk, login core-sim, refresh/logout, dan biometrik
+│   │   ├── authStore.ts     # useAuthStore (Zustand): signedIn, canEnableBiometrics, biometricsEnabled
+│   │   ├── services/        # customerAuth: token, refresh, biometrik, dan pencabutan token
 │   │   └── components/      # LoginPromo
 │   ├── home/                # Dashboard, detail rekening, portofolio, dan detail promo (data contoh di data.ts)
 │   │   └── components/      # DashboardHeader, AccountSection, AccountCard, PromoSection, PromoCard, TopUps, EntryList
@@ -215,6 +217,22 @@ src/
     ├── fonts/               # Font antarmuka
     └── images/              # Logo, ornamen, dan gambar promo
 ```
+
+### Global state
+
+Zustand dipakai untuk state yang dibaca beberapa layar. Contohnya [authStore.ts](src/features/auth/authStore.ts).
+
+| Kebutuhan | Tulis |
+|---|---|
+| Nilai yang ditampilkan | `useAuthStore(state => state.signedIn)`, satu nilai per selector |
+| Nilai di dalam aksi | `useAuthStore.getState().getAuth().signedIn`. Jangan dipakai saat render, karena komponennya tidak ikut diperbarui |
+| Mengubah nilai | `setAuth`, hanya dari `customerAuth.ts` |
+
+Aturan saat menambah store:
+
+- Satu store per fitur, di folder fiturnya, dengan setter dan getter di dalam store.
+- Setter hanya dipanggil oleh service fitur itu, bukan oleh layar.
+- Bukan untuk token, data dari server, isi form, atau params layar. Jangan memakai `persist` untuk data auth.
 
 ### Menambah layar
 
