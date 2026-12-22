@@ -1,4 +1,5 @@
-import { useCallback, useState } from "react";
+import { useEffect, useState } from "react";
+import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import {
   FlatList,
   View,
@@ -7,24 +8,19 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
   EmptyState,
   ErrorState,
+  InlineAlert,
   LoadingState,
   ScreenTemplate,
 } from "@/shared/components";
 import useScreenStyles from "@/shared/hooks/useScreenStyles";
-import useAbortableRequest from "@/shared/hooks/useAbortableRequest";
 import useAndroidBack from "@/shared/hooks/useAndroidBack";
-import useLatestRef from "@/shared/hooks/useLatestRef";
-import usePaginatedList from "@/shared/hooks/usePaginatedList";
 import { isUnauthorized } from "@/lib/http/apiErrors";
-import { getCustomerReport, listCustomerReports } from "../../api";
-import type { GetReportAccessToken, ReportSummary } from "../../api";
+import type { GetReportAccessToken } from "../../api";
 import ReportDetailOverlay from "../../components/ReportDetailOverlay";
 import ReportListItem from "../../components/ReportListItem";
 import { canRetry, getErrorMessage } from "../../reportErrors";
-import type { DetailState } from "../../reportErrors";
+import { reportDetailOptions, reportListOptions } from "../../reportQueries";
 import { createStyles } from "./styles";
-
-const PAGE_SIZE = 20;
 
 interface ReportHistoryScreenProps {
   getAccessToken: GetReportAccessToken;
@@ -44,104 +40,77 @@ export default function ReportHistoryScreen({
 }: ReportHistoryScreenProps) {
   const { unit, styles } = useScreenStyles(createStyles);
   const insets = useSafeAreaInsets();
-  const [detail, setDetail] = useState<DetailState | null>(null);
-  const detailRequest = useAbortableRequest();
-  const {
-    list,
-    more,
-    nextPage,
-    load,
-    abort: abortList,
-  } = usePaginatedList<ReportSummary>({
-    fetchPage: (page, signal) =>
-      listCustomerReports(page, PAGE_SIZE, getAccessToken, signal),
-    getKey: (report) => report.ticketNumber,
-    onError: (error) => {
-      if (!isUnauthorized(error)) return false;
-      cancelRequests();
-      onSessionExpired();
-      return true;
-    },
-  });
+  const [openTicket, setOpenTicket] = useState<string | null>(null);
+  const list = useInfiniteQuery(reportListOptions(getAccessToken));
+  const detail = useQuery(reportDetailOptions(openTicket, getAccessToken));
 
-  function cancelRequests() {
-    abortList();
-    detailRequest.abort();
-  }
+  const sessionExpired =
+    isUnauthorized(list.error) || isUnauthorized(detail.error);
+  useEffect(() => {
+    if (sessionExpired) onSessionExpired();
+  }, [sessionExpired, onSessionExpired]);
 
-  async function openDetail(ticketNumber: string) {
-    const signal = detailRequest.next();
-    setDetail({ ticketNumber, status: "loading" });
-    try {
-      const data = await getCustomerReport(
-        ticketNumber,
-        getAccessToken,
-        signal,
-      );
-      if (!signal.aborted)
-        setDetail({ ticketNumber, status: "ready", data });
-    } catch (error) {
-      if (signal.aborted) return;
-      if (isUnauthorized(error)) {
-        cancelRequests();
-        onSessionExpired();
-      } else setDetail({ ticketNumber, status: "error", error });
-    } finally {
-      detailRequest.done(signal);
-    }
-  }
-
-  const openDetailRef = useLatestRef(openDetail);
-  const handleOpen = useCallback(
-    (ticketNumber: string) => void openDetailRef.current(ticketNumber),
-    [openDetailRef],
-  );
-
-  const showingDetail = detail !== null;
+  const showingDetail = openTicket !== null;
   function handleBack() {
-    if (showingDetail) {
-      detailRequest.abort();
-      setDetail(null);
-    } else {
-      cancelRequests();
-      onBack();
-    }
+    // Closing the report or the screen also cancels its running request.
+    if (showingDetail) setOpenTicket(null);
+    else onBack();
   }
 
   useAndroidBack(handleBack);
 
-  const data = list.status === "ready" ? list.data : null;
+  // The sign-in form is about to open: no error message for that.
+  const listError = sessionExpired ? null : list.error;
+  // A list the customer may no longer see is not shown from the cache either.
+  const accessDenied =
+    listError !== null &&
+    !list.isFetchNextPageError &&
+    !canRetry(listError, false);
+  const reports = accessDenied ? undefined : list.data;
   const contentStyle = [
     styles.content,
     { paddingBottom: insets.bottom + 24 * unit },
   ];
 
-  const empty =
-    list.status === "loading" ? (
-      <LoadingState label="Memuat laporan…" />
-    ) : list.status === "error" ? (
-      <ErrorState
-        message={getErrorMessage(list.error, false)}
-        onRetry={canRetry(list.error, false) ? () => void load(1) : undefined}
-      />
-    ) : (
-      <EmptyState
-        icon="ticket-confirmation-outline"
-        title="Belum ada laporan"
-        message="Laporan yang tercatat di akunmu akan muncul di sini."
-      />
-    );
-  const footer =
-    more.status === "loading" ? (
-      <LoadingState label="Memuat laporan lainnya…" />
-    ) : more.status === "error" && nextPage !== null ? (
-      <ErrorState
-        message={getErrorMessage(more.error, false)}
-        onRetry={
-          canRetry(more.error, false) ? () => void load(nextPage) : undefined
-        }
+  const empty = reports ? (
+    <EmptyState
+      icon="ticket-confirmation-outline"
+      title="Belum ada laporan"
+      message="Laporan yang tercatat di akunmu akan muncul di sini."
+    />
+  ) : listError ? (
+    <ErrorState
+      message={getErrorMessage(listError, false)}
+      onRetry={accessDenied ? undefined : () => void list.refetch()}
+    />
+  ) : (
+    <LoadingState label="Memuat laporan…" />
+  );
+  const outdated =
+    reports && listError && list.isRefetchError ? (
+      <InlineAlert
+        appearance="box"
+        title="Laporan belum diperbarui"
+        message={getErrorMessage(listError, false)}
+        style={styles.notice}
       />
     ) : undefined;
+  const footer = list.isFetchingNextPage ? (
+    <LoadingState label="Memuat laporan lainnya…" />
+  ) : listError && list.isFetchNextPageError ? (
+    <ErrorState
+      message={getErrorMessage(listError, false)}
+      onRetry={
+        canRetry(listError, false) ? () => void list.fetchNextPage() : undefined
+      }
+    />
+  ) : undefined;
+  // Not during an update of the list: loading a page would cancel it.
+  const canLoadMore =
+    list.hasNextPage &&
+    !list.isFetching &&
+    !list.isFetchNextPageError &&
+    !showingDetail;
 
   return (
     <ScreenTemplate
@@ -162,30 +131,28 @@ export default function ReportHistoryScreen({
           }
         >
           <FlatList
-            data={data?.items}
+            data={reports}
             keyExtractor={(report) => report.ticketNumber}
             contentContainerStyle={contentStyle}
             ItemSeparatorComponent={ReportSeparator}
+            ListHeaderComponent={outdated}
             ListEmptyComponent={empty}
             ListFooterComponent={footer}
             onEndReachedThreshold={0.3}
             onEndReached={
-              nextPage !== null &&
-              more.status === "idle" &&
-              !showingDetail
-                ? () => void load(nextPage)
-                : undefined
+              canLoadMore ? () => void list.fetchNextPage() : undefined
             }
             renderItem={({ item }) => (
-              <ReportListItem report={item} onOpen={handleOpen} />
+              <ReportListItem report={item} onOpen={setOpenTicket} />
             )}
           />
         </View>
-        {detail && (
+        {showingDetail && (
           <ReportDetailOverlay
-            detail={detail}
+            report={detail.data}
+            error={sessionExpired ? null : detail.error}
             contentStyle={contentStyle}
-            onRetry={() => void openDetail(detail.ticketNumber)}
+            onRetry={() => void detail.refetch()}
           />
         )}
       </View>

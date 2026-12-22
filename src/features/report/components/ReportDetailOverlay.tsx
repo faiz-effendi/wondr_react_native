@@ -1,10 +1,10 @@
 import type { StyleProp, ViewStyle } from 'react-native';
 import { ScrollView, StyleSheet } from 'react-native';
-import { ErrorState, LoadingState } from '@/shared/components';
+import { ErrorState, InlineAlert, LoadingState } from '@/shared/components';
 import useScreenStyles from '@/shared/hooks/useScreenStyles';
 import { colors } from '@/shared/theme/colors';
+import type { ReportDetail } from '../api';
 import { canRetry, getErrorMessage } from '../reportErrors';
-import type { DetailState } from '../reportErrors';
 import ReportContents from './ReportContents';
 
 const createStyles = (u: number) => StyleSheet.create({
@@ -13,23 +13,33 @@ const createStyles = (u: number) => StyleSheet.create({
 });
 
 interface ReportDetailOverlayProps {
-  detail: DetailState;
+  /** Undefined until it is loaded. */
+  report: ReportDetail | undefined;
+  /** Why loading or updating the report failed. */
+  error: Error | null;
   /** The list's content style, so the detail lines up with it. */
   contentStyle: StyleProp<ViewStyle>;
   onRetry: () => void;
 }
 
 /** One report drawn over the Riwayat laporan list: loading, error or its contents. */
-export default function ReportDetailOverlay({ detail, contentStyle, onRetry }: ReportDetailOverlayProps) {
+export default function ReportDetailOverlay({ report, error, contentStyle, onRetry }: ReportDetailOverlayProps) {
   const { styles } = useScreenStyles(createStyles);
+  // A report that is gone or no longer allowed is not shown from the cache either.
+  const unavailable = error !== null && !canRetry(error, true);
   return (
     <ScrollView style={styles.detailOverlay} contentContainerStyle={[contentStyle, styles.detailContent]}>
-      {detail.status === 'loading' ? (
-        <LoadingState label="Memuat detail laporan…" />
-      ) : detail.status === 'error' ? (
-        <ErrorState message={getErrorMessage(detail.error, true)} onRetry={canRetry(detail.error, true) ? onRetry : undefined} />
+      {report && !unavailable ? (
+        <>
+          {error ? (
+            <InlineAlert appearance="box" title="Laporan belum diperbarui" message={getErrorMessage(error, true)} />
+          ) : null}
+          <ReportContents report={report} customer />
+        </>
+      ) : error ? (
+        <ErrorState message={getErrorMessage(error, true)} onRetry={unavailable ? undefined : onRetry} />
       ) : (
-        <ReportContents report={detail.data} customer />
+        <LoadingState label="Memuat detail laporan…" />
       )}
     </ScrollView>
   );

@@ -2,8 +2,10 @@ import { useCallback, useEffect } from 'react';
 import { Alert } from 'react-native';
 import { useIsFocused } from '@react-navigation/native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
+import { useQueryClient } from '@tanstack/react-query';
 import { customerAuth, useAuthStore } from '@/features/auth';
 import { CallReasonScreen, CallScreen, CallWaitingScreen, useCall } from '@/features/call';
+import { reportKeys } from '@/features/report';
 import type { CallReason, ConsentDecision } from '@/features/call';
 import useAndroidBack from '@/shared/hooks/useAndroidBack';
 import { useNavigationSession } from '../NavigationSession';
@@ -98,7 +100,13 @@ export function CallWaitingRoute({ route }: NativeStackScreenProps<RootStackPara
 export function CallRoute({ route }: NativeStackScreenProps<RootStackParamList, 'call'>) {
   const { exitLabel, leave } = useCallFlow(route.params.origin);
   const { state, hangUp } = useCall();
+  const queryClient = useQueryClient();
   const finished = state.phase === 'ended' || state.phase === 'idle';
+
+  // The agent may have created or changed a report during the call.
+  useEffect(() => () => {
+    void queryClient.invalidateQueries({ queryKey: reportKeys.all });
+  }, [queryClient]);
 
   useAndroidBack(() => {
     if (finished || state.call?.status !== 'ONGOING') {
