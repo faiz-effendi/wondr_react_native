@@ -36,11 +36,11 @@ const shortcuts: Shortcut[] = [
 interface HomeScreenProps {
   onOpenHelp: () => void;
   onLogout: () => void;
-  /** "Keluar" from Android back: ends the session but keeps biometric sign-in (AppNavigator.exitApp). */
+  /** "Keluar" from Android back: ends the session but keeps biometric sign-in (exitApp in NavigationSession). */
   onExit: () => void;
   /** Biometric sign-in is set up, so the exit dialog can promise a fingerprint sign-in next time. */
   biometricsEnabled: boolean;
-  /** Home is the visible screen (not under a detail overlay): Android back then asks to leave the app. */
+  /** Home is the visible screen (it stays mounted under the screens it opens): Android back then asks to leave the app. */
   backEnabled: boolean;
   onOpenAccount: (accountId: string) => void;
   onOpenPortfolio: () => void;
