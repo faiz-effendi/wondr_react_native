@@ -51,6 +51,13 @@ async function settle(): Promise<void> {
   for (let i = 0; i < 30; i += 1) await Promise.resolve();
 }
 
+/** A reply that arrives when the test sends it, so another action can run in between. */
+function delayed<T>() {
+  let send: (value: T) => void = () => undefined;
+  const reply = new Promise<T>(resolve => { send = resolve; });
+  return { reply, send: (value: T) => send(value) };
+}
+
 const createAuth = () => new CustomerAuth();
 let auth = createAuth();
 const state = () => useAuthStore.getState().getAuth();
@@ -279,6 +286,129 @@ describe('closing the session', () => {
       expect(revoke).toHaveBeenCalledTimes(1);
       await jest.advanceTimersByTimeAsync(5_000);
       expect(revoke).toHaveBeenCalledTimes(2);
+      await jest.advanceTimersByTimeAsync(600_000);
+      expect(revoke).toHaveBeenCalledTimes(2);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+});
+
+describe('overlapping requests', () => {
+  it('biometric sign-in after Keluar waits for a running refresh and uses its token', async () => {
+    await signedIn({ biometrics: true });
+    const rotation = delayed<CustomerSession>();
+    refresh.mockReturnValueOnce(rotation.reply).mockResolvedValueOnce(session('3'));
+    const refused = expect(auth.getAccessToken('access-1')).rejects.toMatchObject({ status: 401 });
+    auth.lock();
+    const signIn = auth.signInWithBiometrics();
+    await settle();
+    expect(refresh).toHaveBeenCalledTimes(1);
+
+    rotation.send(session('2'));
+    await refused;
+    await signIn;
+    expect(refresh).toHaveBeenCalledTimes(2);
+    expect(refresh).toHaveBeenLastCalledWith('refresh-2');
+    expect(state()).toMatchObject({ signedIn: true, biometricsEnabled: true });
+    expect(mockVault.get(SESSION_KEY)).toBe('refresh-3');
+  });
+
+  it('Log out during a refresh revokes the new token and stores nothing', async () => {
+    await signedIn({ biometrics: true });
+    const rotation = delayed<CustomerSession>();
+    refresh.mockReturnValueOnce(rotation.reply);
+    const refused = expect(auth.getAccessToken('access-1')).rejects.toMatchObject({ status: 401 });
+    await auth.signOut();
+    rotation.send(session('2'));
+    await refused;
+    await settle();
+    expect(revoke.mock.calls).toEqual([['refresh-2']]);
+    expect(state()).toMatchObject({ signedIn: false, biometricsEnabled: false });
+    expect(mockVault.size).toBe(0);
+  });
+
+  it('Log out while the token is being stored leaves nothing behind', async () => {
+    await signedIn();
+    const write = delayed<void>();
+    jest.mocked(SecureStore.setItemAsync).mockImplementationOnce(async (key, value) => {
+      await write.reply;
+      mockVault.set(key, value);
+    });
+    const enabling = auth.enableBiometrics();
+    await settle();
+    const done = auth.signOut();
+    write.send();
+    await Promise.all([enabling, done]);
+    expect(state()).toMatchObject({ signedIn: false, biometricsEnabled: false });
+    expect(mockVault.size).toBe(0);
+  });
+
+  it('Keluar before the password sign-in is answered stays signed out', async () => {
+    await auth.initialize();
+    const reply = delayed<CustomerSession>();
+    login.mockReturnValueOnce(reply.reply);
+    const refused = expect(auth.signIn(credentials)).rejects.toMatchObject({ status: 401 });
+    auth.lock();
+    reply.send(session('1'));
+    await refused;
+    expect(state().signedIn).toBe(false);
+  });
+
+  it('Log out twice clears and revokes once', async () => {
+    await signedIn({ biometrics: true });
+    deleteItem.mockClear();
+    await Promise.all([auth.signOut(), auth.signOut()]);
+    await settle();
+    expect(deleteItem.mock.calls.filter(([key]) => key === SESSION_KEY)).toHaveLength(1);
+    expect(revoke).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('failures', () => {
+  it('a biometric marker without a token asks for the password, without a prompt', async () => {
+    mockVault.set(MARKER_KEY, '1');
+    await auth.initialize();
+    await expect(auth.signInWithBiometrics()).rejects.toMatchObject({ status: 401 });
+    expect(prompt).not.toHaveBeenCalled();
+    expect(state().biometricsEnabled).toBe(false);
+    expect(mockVault.size).toBe(0);
+  });
+
+  it('a token that cannot be stored completely is removed again', async () => {
+    await signedIn();
+    jest.mocked(SecureStore.setItemAsync).mockImplementation(async (key, value) => {
+      if (key === MARKER_KEY) throw new Error('vault full');
+      mockVault.set(key, value);
+    });
+    await expect(auth.enableBiometrics()).rejects.toThrow('vault full');
+    expect(state()).toMatchObject({ signedIn: true, biometricsEnabled: false });
+    expect(mockVault.size).toBe(0);
+  });
+
+  it('a revocation the server can never accept is not retried', async () => {
+    jest.useFakeTimers();
+    try {
+      await signedIn();
+      revoke.mockRejectedValueOnce(new ApiError(400, 'BAD_REQUEST', 'Refused'));
+      auth.lock();
+      await jest.advanceTimersByTimeAsync(600_000);
+      auth.retryRevocations();
+      await settle();
+      expect(revoke).toHaveBeenCalledTimes(1);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it('a revocation left from an offline logout is retried when the app returns', async () => {
+    jest.useFakeTimers();
+    try {
+      await signedIn();
+      revoke.mockRejectedValueOnce(offline());
+      auth.lock();
+      await settle();
+      auth.retryRevocations();
       await jest.advanceTimersByTimeAsync(600_000);
       expect(revoke).toHaveBeenCalledTimes(2);
     } finally {
