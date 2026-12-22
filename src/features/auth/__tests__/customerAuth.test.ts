@@ -30,6 +30,7 @@ jest.mock('../api/customerAuthApi', () => ({
 
 const SESSION_KEY = 'wondr.customer.session';
 const MARKER_KEY = 'wondr.customer.biometricEnabled';
+const LEGACY_KEY = 'wondr.customer.refresh';
 const credentials = { phone: '081200000000', password: 'fake-password' };
 
 const login = jest.mocked(loginCustomer);
@@ -372,6 +373,17 @@ describe('failures', () => {
     await expect(auth.signInWithBiometrics()).rejects.toMatchObject({ status: 401 });
     expect(prompt).not.toHaveBeenCalled();
     expect(state().biometricsEnabled).toBe(false);
+    expect(mockVault.size).toBe(0);
+  });
+
+  it('a token stored by an earlier version is deleted, never used', async () => {
+    mockVault.set(LEGACY_KEY, 'refresh-old');
+    mockVault.set(MARKER_KEY, '1');
+    await auth.initialize();
+    await expect(auth.signInWithBiometrics()).rejects.toMatchObject({ status: 401 });
+    expect(prompt).not.toHaveBeenCalled();
+    expect(refresh).not.toHaveBeenCalled();
+    expect(state()).toMatchObject({ signedIn: false, biometricsEnabled: false });
     expect(mockVault.size).toBe(0);
   });
 

@@ -26,12 +26,10 @@ const sessionOptions: SecureStore.SecureStoreOptions = {
   keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY,
 };
 const BIOMETRIC_MARKER = "wondr.customer.biometricEnabled";
-/** Earlier versions kept the token here, bound to the fingerprint. Read once to migrate, then deleted. */
+/** Earlier versions kept the token here. Never read, only deleted together with the rest. */
 const LEGACY_KEY = "wondr.customer.refresh";
 const legacyOptions: SecureStore.SecureStoreOptions = {
   keychainService: "wondr.customer.biometric",
-  requireAuthentication: true,
-  authenticationPrompt: "Verifikasi biometrik untuk masuk",
 };
 const MIN_ACCESS_LIFETIME_MS = 30_000;
 /** Delays between attempts to revoke a refresh token after logout or lock; the last one repeats. */
@@ -171,19 +169,15 @@ export class CustomerAuth {
       throw sessionExpired();
     }
 
-    // Exactly one prompt: the fingerprint gate, or (once, when migrating) the legacy item's own prompt.
-    let token = await SecureStore.getItemAsync(SESSION_KEY, sessionOptions);
-    if (generation !== this.generation || signal?.aborted) throw sessionExpired();
-    if (token) {
-      await verifyBiometric("Verifikasi biometrik untuk masuk");
-    } else {
-      token = await SecureStore.getItemAsync(LEGACY_KEY, legacyOptions);
-    }
+    const token = await SecureStore.getItemAsync(SESSION_KEY, sessionOptions);
     if (generation !== this.generation || signal?.aborted) throw sessionExpired();
     if (!token) {
       await this.configureBiometrics(null);
       throw sessionExpired();
     }
+    // The only prompt: reading the token itself does not ask.
+    await verifyBiometric("Verifikasi biometrik untuk masuk");
+    if (generation !== this.generation || signal?.aborted) throw sessionExpired();
 
     let session: CustomerSession;
     try {
@@ -376,8 +370,6 @@ export class CustomerAuth {
         await SecureStore.setItemAsync(SESSION_KEY, token, sessionOptions);
         await SecureStore.setItemAsync(BIOMETRIC_MARKER, "1");
         this.vaultCleanupPending = false;
-        // Migration: the fingerprint-bound copy is never needed again (deleting it does not prompt).
-        await SecureStore.deleteItemAsync(LEGACY_KEY, legacyOptions).catch(() => undefined);
         if (generation === this.generation)
           useAuthStore.getState().setAuth({ biometricsEnabled: true });
       } catch (err) {
