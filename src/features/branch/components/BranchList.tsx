@@ -4,10 +4,14 @@ import { FlatList, StyleSheet, View } from 'react-native';
 import { AppText, Divider, EmptyState, IconTile, ListRow } from '@/shared/components';
 import useScreenStyles from '@/shared/hooks/useScreenStyles';
 import { colors } from '@/shared/theme/colors';
+import { font } from '@/shared/theme/fonts';
+import { formatDistance } from '../branchSearch';
 import type { BranchResult } from '../branchSearch';
 
 interface BranchListProps {
   results: BranchResult[];
+  /** The results are sorted by distance from the user. */
+  located: boolean;
   /** Only at full height: below that, dragging the list moves the card. */
   scrollable: boolean;
   /** Free space under the last row, for the keyboard or the navigation bar. */
@@ -16,7 +20,7 @@ interface BranchListProps {
 }
 
 /** Branches in the card under the map. */
-export default function BranchList({ results, scrollable, bottomSpace, onSelect }: BranchListProps) {
+export default function BranchList({ results, located, scrollable, bottomSpace, onSelect }: BranchListProps) {
   const { styles } = useScreenStyles(createStyles);
   const list = useRef<ComponentRef<typeof FlatList<BranchResult>>>(null);
 
@@ -28,21 +32,21 @@ export default function BranchList({ results, scrollable, bottomSpace, onSelect 
   return (
     <>
       <View style={styles.heading}>
-        <AppText variant="subtitle" accessibilityRole="header">Kantor cabang BNI</AppText>
+        <AppText variant="subtitle" accessibilityRole="header">{located ? 'Terdekat dari kamu' : 'Kantor cabang BNI'}</AppText>
         <AppText variant="caption" color={colors.textSecondary}>{results.length} kantor cabang</AppText>
       </View>
       <FlatList
         ref={list}
         data={results}
         keyExtractor={({ branch }) => branch.id}
-        renderItem={({ item: { branch } }) => (
+        renderItem={({ item: { branch, distanceKm } }) => (
           <ListRow
             title={branch.name}
             description={branch.address}
             leading={<IconTile icon="atm" iconSize={26} background={colors.turquoise} />}
-            trailing={null}
+            trailing={distanceKm === null ? null : <AppText variant="note" style={styles.distance}>{formatDistance(distanceKm)}</AppText>}
             onPress={() => onSelect(branch.id)}
-            accessibilityLabel={`${branch.name}, ${branch.address}`}
+            accessibilityLabel={[branch.name, branch.address, distanceKm === null ? null : formatDistance(distanceKm)].filter(Boolean).join(', ')}
             style={styles.row}
           />
         )}
@@ -62,5 +66,6 @@ const createStyles = (u: number) => StyleSheet.create({
   heading: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 24 * u, paddingTop: 20 * u, paddingBottom: 4 * u },
   content: { paddingHorizontal: 24 * u },
   row: { minHeight: 64 * u, paddingVertical: 10 * u },
+  distance: { fontFamily: font.demi },
   empty: { marginTop: 8 * u },
 });

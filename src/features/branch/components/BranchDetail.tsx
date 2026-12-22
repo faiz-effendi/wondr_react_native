@@ -6,15 +6,17 @@ import useScreenStyles from '@/shared/hooks/useScreenStyles';
 import { colors } from '@/shared/theme/colors';
 import { BNI_CALL } from '../branches';
 import type { Branch } from '../branches';
+import { formatDistance } from '../branchSearch';
 
 interface BranchDetailProps {
   branch: Branch;
+  distanceKm: number | null;
   onClose: () => void;
   onLayout: (event: LayoutChangeEvent) => void;
 }
 
 /** The selected branch, in the card under the map. */
-export default function BranchDetail({ branch, onClose, onLayout }: BranchDetailProps) {
+export default function BranchDetail({ branch, distanceKm, onClose, onLayout }: BranchDetailProps) {
   const { unit, styles } = useScreenStyles(createStyles);
   const [error, setError] = useState('');
   const { name, address, phone, weekdayHours, latitude, longitude } = branch;
@@ -41,6 +43,7 @@ export default function BranchDetail({ branch, onClose, onLayout }: BranchDetail
         }
         style={styles.name}
       />
+      {distanceKm === null ? null : <InfoRow label="Jarak dari kamu" value={formatDistance(distanceKm)} />}
       <InfoRow label="Senin–Jumat" value={weekdayHours ?? 'Jam buka belum tersedia'} />
       <InfoRow label={phone ? 'Telepon' : 'BNI Call'} value={phone ? `(${phone.slice(0, 3)}) ${phone.slice(3)}` : BNI_CALL} />
       <AppText variant="caption" color={colors.textSecondary}>Jam dan telepon bisa berubah.</AppText>

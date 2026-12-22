@@ -30,14 +30,17 @@ export function parseMapMessage(data: string): MapMessage | null {
   }
 }
 
+/** Only the position: the page needs nothing else. */
+const toPoint = ({ latitude, longitude }: Coordinates) => ({ latitude, longitude });
+
 const call = (name: string, ...args: unknown[]) =>
   `window.wondrMap.${name}(${args.map(arg => JSON.stringify(arg)).join(', ')}); true;`;
 
 /** What the app tells the map page: JavaScript for `injectJavaScript`. */
 export const mapCommand = {
   setSelected: (id: string | null) => call('setSelected', id),
-  setUser: (position: Coordinates | null) => call('setUser', position),
+  setUser: (position: Coordinates | null) => call('setUser', position && toPoint(position)),
   /** Moves the map until the points are in view above `bottom`, the height that the card covers. */
-  focus: (points: Coordinates[], bottom: number) => call('focus', points, bottom),
+  focus: (points: Coordinates[], bottom: number) => call('focus', points.map(toPoint), bottom),
   reloadTiles: () => call('reloadTiles'),
 };

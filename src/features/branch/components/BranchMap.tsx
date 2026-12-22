@@ -23,13 +23,15 @@ export interface MapView {
 interface BranchMapProps {
   branches: Branch[];
   selectedId: string | null;
+  /** Blue dot. Null while the location is unknown. */
+  user: Coordinates | null;
   view: MapView;
   onPinPress: (id: string) => void;
   onMapPress: () => void;
 }
 
 /** Leaflet map with a pin for each branch. */
-export default function BranchMap({ branches, selectedId, view, onPinPress, onMapPress }: BranchMapProps) {
+export default function BranchMap({ branches, selectedId, user, view, onPinPress, onMapPress }: BranchMapProps) {
   const { styles } = useScreenStyles(createStyles);
   const webView = useRef<ComponentRef<typeof WebView>>(null);
   // Built once: another source would load the page again.
@@ -42,6 +44,10 @@ export default function BranchMap({ branches, selectedId, view, onPinPress, onMa
   useEffect(() => {
     if (ready) webView.current?.injectJavaScript(mapCommand.setSelected(selectedId));
   }, [ready, selectedId]);
+
+  useEffect(() => {
+    if (ready) webView.current?.injectJavaScript(mapCommand.setUser(user));
+  }, [ready, user]);
 
   useEffect(() => {
     if (ready) webView.current?.injectJavaScript(mapCommand.focus(view.points, view.bottom));
