@@ -105,10 +105,9 @@ export const mapScript = (branches: Branch[]) => `
     reloadTiles: function () { failed = false; tiles.redraw(); }
   };
 
-  // The WebView can start without a size, and Leaflet cannot fit anything into that.
+  // The WebView can start without a size. Leaflet would remember that size, so do not ask Leaflet for it here.
   function start() {
-    map.invalidateSize();
-    if (map.getSize().y === 0) return;
+    if (map.getContainer().clientHeight === 0) return;
     window.removeEventListener('resize', start);
     map.setView([-6.186, 106.826], 13);
     tiles.addTo(map);
