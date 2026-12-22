@@ -10,5 +10,6 @@ export { default as PartnerMarks } from './PartnerMarks';
 export { default as PillButton } from './PillButton';
 export type { PillButtonVariant } from './PillButton';
 export { default as ProgressRing } from './ProgressRing';
+export { default as SheetHandle } from './SheetHandle';
 export { default as Skeleton } from './Skeleton';
 export { default as WondrIcon } from './WondrIcon';
