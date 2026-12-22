@@ -12,8 +12,8 @@ export default function ShortcutGrid({ items }: ShortcutGridProps) {
 
   return (
     <View style={styles.grid}>
-      {items.map(({ label, icon, color }) => (
-        <ShortcutTile key={label} icon={icon} label={label} color={color} accessibilityLabel={label.replace('\n', ' ')} style={styles.item} />
+      {items.map(({ label, icon, color, onPress }) => (
+        <ShortcutTile key={label} icon={icon} label={label} color={color} onPress={onPress} accessibilityLabel={label.replace('\n', ' ')} style={styles.item} />
       ))}
     </View>
   );

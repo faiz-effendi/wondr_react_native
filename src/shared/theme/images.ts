@@ -28,7 +28,6 @@ export const images = {
     'pay-and-buy': require('../../assets/images/icon-pay.png') as ImageSourcePropType,
     'card-plus-outline': require('../../assets/images/icon-va.png') as ImageSourcePropType,
     'earth-arrow-right': require('../../assets/images/icon-overseas.png') as ImageSourcePropType,
-    'shopping-outline': require('../../assets/images/icon-lifestyle.png') as ImageSourcePropType,
     'view-grid-outline': require('../../assets/images/icon-grid.png') as ImageSourcePropType,
     'receipt-text-outline': require('../../assets/images/icon-receipt.png') as ImageSourcePropType,
     wallet: require('../../assets/images/icon-gopay.png') as ImageSourcePropType,

@@ -11,6 +11,7 @@ import { NavigationSessionProvider } from './NavigationSession';
 import { navigationRef } from './navigationRef';
 import type { RootStackParamList } from './routes';
 import { LoginRoute, SignInRoute } from './routes/authRoutes';
+import { NearestBranchRoute } from './routes/branchRoutes';
 import { CallReasonRoute, CallRoute, CallWaitingRoute } from './routes/callRoutes';
 import { CardSettingsRoute } from './routes/cardRoutes';
 import { AccountDetailRoute, HomeRoute, PortfolioRoute, PromoDetailRoute } from './routes/homeRoutes';
@@ -52,6 +53,7 @@ export default function AppNavigator() {
             <Stack.Screen name="accountDetail" component={AccountDetailRoute} />
             <Stack.Screen name="portfolio" component={PortfolioRoute} />
             <Stack.Screen name="promoDetail" component={PromoDetailRoute} />
+            <Stack.Screen name="nearestBranch" component={NearestBranchRoute} />
             <Stack.Screen name="support" component={SupportRoute} />
             <Stack.Screen name="reportLookup" component={ReportLookupRoute} />
             <Stack.Screen name="reportHistory" component={ReportHistoryRoute} />

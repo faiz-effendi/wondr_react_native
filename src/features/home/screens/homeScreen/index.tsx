@@ -14,7 +14,7 @@ import TopUps from "../../components/TopUps";
 import { createSectionHeadingStyles } from "../../components/sectionHeadingStyles";
 import { createStyles } from "./styles";
 
-const shortcuts: Shortcut[] = [
+const createShortcuts = (onOpenBranches: () => void): Shortcut[] => [
   { label: "Transfer", icon: "send-outline", color: colors.turquoise },
   { label: "TapCash", icon: "tapcash", color: colors.orange },
   { label: "Pay & Buy", icon: "pay-and-buy", color: colors.blue },
@@ -29,7 +29,12 @@ const shortcuts: Shortcut[] = [
     icon: "earth-arrow-right",
     color: colors.turquoise,
   },
-  { label: "Lifestyle", icon: "shopping-outline", color: colors.violet },
+  {
+    label: "Nearest\nATM",
+    icon: "map-marker-radius-outline",
+    color: colors.violet,
+    onPress: onOpenBranches,
+  },
   { label: "See All", icon: "view-grid-outline" },
 ];
 
@@ -45,6 +50,7 @@ interface HomeScreenProps {
   onOpenAccount: (accountId: string) => void;
   onOpenPortfolio: () => void;
   onOpenPromo: (promoId: string) => void;
+  onOpenBranches: () => void;
 }
 
 export default function HomeScreen({
@@ -56,6 +62,7 @@ export default function HomeScreen({
   onOpenAccount,
   onOpenPortfolio,
   onOpenPromo,
+  onOpenBranches,
 }: HomeScreenProps) {
   const { unit, styles } = useScreenStyles(createStyles);
   const heading = useScreenStyles(createSectionHeadingStyles).styles;
@@ -90,7 +97,7 @@ export default function HomeScreen({
         <View style={styles.picks}>
           <SectionHeading title="Your top picks" actionLabel="Edit" style={heading.sectionHeading} titleStyle={heading.heading} actionStyle={heading.headingAction} actionTextStyle={heading.link} />
           <View style={styles.picksGrid}>
-            <ShortcutGrid items={shortcuts} />
+            <ShortcutGrid items={createShortcuts(onOpenBranches)} />
           </View>
         </View>
         <PromoSection onOpenPromo={onOpenPromo} />
