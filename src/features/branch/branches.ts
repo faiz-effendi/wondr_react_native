@@ -102,6 +102,6 @@ export const branches: Branch[] = [
     latitude: -6.193149,
     longitude: 106.8388209,
     phone: '02121392162',
-    weekdayHours: '08.30–15.00',
+    weekdayHours: '08.30-15.00',
   },
 ];
