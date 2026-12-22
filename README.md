@@ -18,7 +18,7 @@ Fitur utama:
 | UI | Komponen React Native, React Native Safe Area Context, Expo Font untuk TT Interphases, dan MaterialCommunityIcons melalui Expo Vector Icons |
 | Navigasi dan state | React Navigation 7 (native stack) di `AppNavigator`, dengan `react-native-screens`. Status login dan biometrik ada di store Zustand `useAuthStore`, yang hanya ditulis oleh `CustomerAuth`. `NavigationSession` berisi alur masuk dan keluar. `useSyncExternalStore` membaca state `CallController`. `CallProvider` membagikan state panggilan ke layar |
 | HTTP | `fetch` dan `AbortController` lewat `apiRequest`, dengan timeout, bearer token, dan pemetaan error API. wondr Care memakai envelope `{ success, data }`, sedangkan core-sim mengembalikan JSON langsung |
-| Penyimpanan dan biometrik | Expo SecureStore untuk penyimpanan native dan proteksi biometrik refresh token. Expo Crypto untuk UUID perangkat. Expo Local Authentication untuk verifikasi lokal pada alur kartu |
+| Penyimpanan dan biometrik | Expo SecureStore untuk penyimpanan native terenkripsi, termasuk refresh token login biometrik. Expo Crypto untuk UUID perangkat. Expo Local Authentication untuk verifikasi sidik jari saat mengaktifkan dan memakai login biometrik |
 | Signaling | Socket.IO lewat WebSocket. Menerima perubahan status panggilan dan antrean, event persetujuan rekaman, serta nomor laporan dari agen |
 | Media dan audio | `react-native-webrtc` mengambil audio mikrofon. `mediasoup-client` mengirim dan menerima audio melalui SFU. `react-native-incall-manager` mengatur sesi audio dan perpindahan speaker |
 | Clipboard | Expo Clipboard menyalin nomor laporan dari layar panggilan selesai |
@@ -35,7 +35,7 @@ Penyimpanan lokal di Android dan iOS menggunakan **Expo SecureStore**. State lay
 |---|---|
 | ID perangkat | SecureStore `wondr.deviceId`. UUID dibuat per instalasi dan dibaca ulang untuk sesi berikutnya. Login dan refresh core-sim mengirimnya sebagai `device_id`, sedangkan bootstrap tamu mengirimnya sebagai `deviceId`. |
 | Sesi login aktif | `CustomerAuth` menyimpan access token, refresh token, dan waktu kedaluwarsa access token di memori. Saat alur panggilan meminta access token, aplikasi me-refresh token yang tersisa 30 detik atau kurang. Respons `401` saat mulai telepon juga memicu refresh. Permintaan refresh yang bersamaan memakai operasi yang sama. |
-| Login biometrik | Setelah opt-in (satu verifikasi sidik jari), refresh token disimpan di SecureStore `wondr.customer.session` (terenkripsi Android Keystore / iOS Keychain `WHEN_UNLOCKED_THIS_DEVICE_ONLY`, tanpa `requireAuthentication`). `wondr.customer.biometricEnabled` menyimpan penanda pilihan login. Login biometrik meminta **satu** verifikasi lewat `expo-local-authentication` (biometrik kuat, tanpa fallback PIN), lalu membaca token, memanggil refresh, dan menyimpan token hasil rotasi tanpa prompt. Rotasi token di tengah sesi juga tidak memunculkan prompt. Versi sebelumnya menyimpan token di `wondr.customer.refresh` dengan `requireAuthentication: true`, yang memunculkan prompt pada setiap baca dan tulis; item itu dibaca sekali saat login biometrik pertama setelah pembaruan (satu prompt), dipindahkan, lalu dihapus. Konsekuensinya, token tidak lagi terikat secara kriptografis ke sidik jari: sidik jari menjadi gerbang di aplikasi, dan mendaftarkan sidik jari baru tidak otomatis membatalkan token. |
+| Login biometrik | Setelah opt-in (satu verifikasi sidik jari), refresh token disimpan di SecureStore `wondr.customer.session` (terenkripsi Android Keystore / iOS Keychain `WHEN_UNLOCKED_THIS_DEVICE_ONLY`, tanpa `requireAuthentication`). `wondr.customer.biometricEnabled` menyimpan penanda pilihan login. Login biometrik meminta **satu** verifikasi lewat `expo-local-authentication` (biometrik kuat, tanpa fallback PIN), lalu membaca token, memanggil refresh, dan menyimpan token hasil rotasi tanpa prompt. Rotasi token di tengah sesi juga tidak memunculkan prompt. Token tidak terikat secara kriptografis ke sidik jari: sidik jari menjadi gerbang di aplikasi, dan mendaftarkan sidik jari baru tidak otomatis membatalkan token. Token versi lama di `wondr.customer.refresh` tidak dibaca lagi, hanya dihapus; pengguna versi itu masuk dengan kata sandi lalu mengaktifkan biometrik kembali. |
 | Sesi tamu | Guest JWT ada di memori saat membuat panggilan. Setelah server mengembalikan sesi panggilan, UI dan signaling memakai Call Token. |
 | Panggilan aktif | SecureStore `wondr.activeCall` berisi `uuid`, `callToken`, dan `expiresAt`. Rekaman lokal mendukung pemulihan panggilan dan dibersihkan saat panggilan berakhir atau di-reset. Kredensial TURN dan state media berada di memori. |
 | Form login dan cek laporan | Nomor HP dan kata sandi hanya berada di state form **Masuk** dan dikosongkan setelah login berhasil. Aplikasi tidak menyimpan riwayat login, akun terakhir, atau nomor HP. Nomor HP untuk cek laporan ada di state layar dan dibersihkan setelah lookup berhasil atau saat keluar. |
@@ -59,7 +59,7 @@ Kalau penghapusan SecureStore gagal, login biometrik tetap dinonaktifkan dan sis
 | `wondr.deviceId` | Dipertahankan | Dipertahankan |
 | Refresh token di server | Dicabut hanya kalau biometrik tidak aktif | Selalu dicabut, dengan retry saat offline |
 
-Login dengan nomor HP dan kata sandi dapat dipakai lagi ketika refresh token ditolak. [CustomerAuth](src/features/auth/services/customerAuth.ts) · [ID perangkat](src/lib/device/deviceId.ts) · [Penyimpanan panggilan](src/features/call/services/activeCallStore.ts)
+Login dengan nomor HP dan kata sandi dapat dipakai lagi ketika refresh token ditolak. [CustomerAuth](src/features/auth/services/customerAuth.ts) · [BiometricVault](src/features/auth/services/biometricVault.ts) · [TokenRevoker](src/features/auth/services/tokenRevoker.ts) · [ID perangkat](src/lib/device/deviceId.ts) · [Penyimpanan panggilan](src/features/call/services/activeCallStore.ts)
 
 ## Prasyarat
 
@@ -190,7 +190,7 @@ src/
 │   │   └── components/      # DigitalCard, MenuRow, CardInfoPanel, CardMenu, CardSheetContent
 │   ├── auth/                # Halaman sambutan, form masuk, login core-sim, refresh/logout, dan biometrik
 │   │   ├── authStore.ts     # useAuthStore (Zustand): signedIn, canEnableBiometrics, biometricsEnabled
-│   │   ├── services/        # customerAuth: token, refresh, biometrik, dan pencabutan token
+│   │   ├── services/        # customerAuth (sesi, refresh), biometricVault (SecureStore, sidik jari), tokenRevoker (pencabutan)
 │   │   └── components/      # LoginPromo
 │   ├── home/                # Dashboard, detail rekening, portofolio, dan detail promo (data contoh di data.ts)
 │   │   └── components/      # DashboardHeader, AccountSection, AccountCard, PromoSection, PromoCard, TopUps, EntryList
