@@ -4,15 +4,12 @@ import * as SecureStore from "expo-secure-store";
 import { ApiError } from "@/lib/http/httpClient";
 import { isUnauthorized } from "@/lib/http/apiErrors";
 import { useAuthStore } from "../authStore";
-import {
-  loginCustomer,
-  logoutCustomer,
-  refreshCustomer,
-} from "../api/customerAuthApi";
+import { loginCustomer, refreshCustomer } from "../api/customerAuthApi";
 import type {
   CustomerCredentials,
   CustomerSession,
 } from "../api/customerAuthApi";
+import { TokenRevoker } from "./tokenRevoker";
 
 /**
  * Refresh token for biometric sign-in. The fingerprint is a gate (expo-local-authentication) in front of this item, not
@@ -32,8 +29,6 @@ const legacyOptions: SecureStore.SecureStoreOptions = {
   keychainService: "wondr.customer.biometric",
 };
 const MIN_ACCESS_LIFETIME_MS = 30_000;
-/** Delays between attempts to revoke a refresh token after logout or lock; the last one repeats. */
-const REVOKE_RETRY_MS = [5_000, 15_000, 60_000, 120_000];
 
 const sessionExpired = () =>
   new ApiError(401, "CUSTOMER_SESSION_EXPIRED", "Customer sign-in required");
@@ -60,17 +55,6 @@ async function verifyBiometric(promptMessage: string): Promise<void> {
   if (!result.success) throw new BiometricVerificationError(result.error);
 }
 
-/** A failed revocation is retried unless the server can never accept the request (4xx other than 408/429). */
-function isPermanentFailure(err: unknown): boolean {
-  return (
-    err instanceof ApiError &&
-    err.status >= 400 &&
-    err.status < 500 &&
-    err.status !== 408 &&
-    err.status !== 429
-  );
-}
-
 /** Owns the tokens. The UI reads the outcome from useAuthStore, which only this class writes. */
 export class CustomerAuth {
   private session: CustomerSession | null = null;
@@ -83,12 +67,7 @@ export class CustomerAuth {
   /** The last vault cleanup did not finish: the biometric key must not be used until it does. */
   private vaultCleanupPending = false;
   private signingOut: Promise<void> | null = null;
-  // Refresh tokens to revoke on the server. Memory only: a token is never written back to the device after logout.
-  private pendingRevocations = new Set<string>();
-  private revokeTimer: ReturnType<typeof setTimeout> | null = null;
-  private revokeAttempt = 0;
-  private revoking = false;
-  private revokeAgain = false;
+  private revoker = new TokenRevoker();
 
   constructor() {
     // A new instance holds no session, whatever the store said before.
@@ -260,7 +239,7 @@ export class CustomerAuth {
 
   /** Retries revocations left over from an offline logout; the app calls it when it returns to the foreground. */
   retryRevocations = (): void => {
-    if (this.pendingRevocations.size > 0) void this.flushRevocations();
+    this.revoker.retry();
   };
 
   private closeSession(): void {
@@ -312,46 +291,7 @@ export class CustomerAuth {
     refreshing: Promise<CustomerSession> | null,
   ): Promise<void> {
     const refreshed = refreshing ? await refreshing.catch(() => null) : null;
-    this.pendingRevocations.add(refreshed?.refreshToken ?? token);
-    this.revokeAttempt = 0;
-    void this.flushRevocations();
-  }
-
-  private async flushRevocations(): Promise<void> {
-    if (this.revoking) {
-      this.revokeAgain = true;
-      return;
-    }
-    this.revoking = true;
-    if (this.revokeTimer) clearTimeout(this.revokeTimer);
-    this.revokeTimer = null;
-    let failed = false;
-    try {
-      do {
-        this.revokeAgain = false;
-        for (const token of [...this.pendingRevocations]) {
-          try {
-            // POST /wondr/auth/logout is idempotent and answers { revoked: true } even for an unknown token.
-            await logoutCustomer(token);
-            this.pendingRevocations.delete(token);
-          } catch (err) {
-            if (isPermanentFailure(err)) this.pendingRevocations.delete(token);
-            else failed = true;
-          }
-        }
-      } while (this.revokeAgain);
-    } finally {
-      this.revoking = false;
-    }
-    if (failed && this.pendingRevocations.size > 0) {
-      const delay =
-        REVOKE_RETRY_MS[Math.min(this.revokeAttempt, REVOKE_RETRY_MS.length - 1)] ?? 120_000;
-      this.revokeAttempt += 1;
-      this.revokeTimer = setTimeout(() => {
-        this.revokeTimer = null;
-        void this.flushRevocations();
-      }, delay);
-    }
+    this.revoker.revoke(refreshed?.refreshToken ?? token);
   }
 
   private configureBiometrics(token: string | null): Promise<void> {
