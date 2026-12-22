@@ -1,5 +1,5 @@
 import type { CardIntent, Shortcut } from '@/shared/types';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Linking, ScrollView, Text, View } from 'react-native';
 import { Divider, IconTile, InlineAlert, ListRow, ScreenTemplate, SearchField, ShortcutTile } from '@/shared/components';
 import { colors } from '@/shared/theme/colors';
@@ -16,6 +16,8 @@ const popularComplaints: Shortcut[] = [
 ];
 
 interface SupportScreenProps {
+  /** Bantuan is the visible screen. It stays mounted under the screens it opens. */
+  focused: boolean;
   signedIn: boolean;
   /** Biometric sign-in is set up on this device (a refresh token waits in the vault). */
   biometricsEnabled: boolean;
@@ -31,14 +33,22 @@ interface SupportScreenProps {
 }
 
 export default function SupportScreen({
-  signedIn, biometricsEnabled, onBiometricSignIn, onSignInRequired, backLabel, onBack, onOpenCall, onOpenReports, onOpenCardSettings,
+  focused, signedIn, biometricsEnabled, onBiometricSignIn, onSignInRequired, backLabel, onBack, onOpenCall, onOpenReports, onOpenCardSettings,
 }: SupportScreenProps) {
   const { styles } = useScreenStyles(createStyles);
   const [error, setError] = useState('');
   const [openingWhatsApp, setOpeningWhatsApp] = useState(false);
   const [query, setQuery] = useState('');
   const biometricRequest = useAbortableRequest();
+  const abortBiometricRequest = biometricRequest.abort;
   const reportLabel = signedIn ? 'Riwayat laporan' : 'Cek laporan';
+
+  // Leaving Bantuan cancels a running biometric sign-in, so it cannot open Card Settings over the next screen.
+  useEffect(() => {
+    if (focused) return;
+    abortBiometricRequest();
+    setError('');
+  }, [focused, abortBiometricRequest]);
 
   async function handleCardService(intent: CardIntent) {
     if (biometricRequest.isActive()) return;

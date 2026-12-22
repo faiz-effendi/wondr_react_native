@@ -364,6 +364,7 @@ export default function AppNavigator() {
         )}
       {screen === screens.support && (
         <SupportScreen
+          focused
           signedIn={authState.signedIn}
           biometricsEnabled={authState.biometricsEnabled}
           onBiometricSignIn={auth.signInWithBiometrics}
