@@ -19,6 +19,7 @@ Fitur utama:
 | Navigasi dan state | React Navigation 7 (native stack) di `AppNavigator`, dengan `react-native-screens`. Status login dan biometrik ada di store Zustand `useAuthStore`, yang hanya ditulis oleh `CustomerAuth`. `NavigationSession` berisi alur masuk dan keluar. `useSyncExternalStore` membaca state `CallController`. `CallProvider` membagikan state panggilan ke layar |
 | HTTP | `fetch` dan `AbortController` lewat `apiRequest`, dengan timeout, bearer token, dan pemetaan error API. wondr Care memakai envelope `{ success, data }`, sedangkan core-sim mengembalikan JSON langsung |
 | Cache data server | TanStack Query 5, hanya di memori. Dipakai untuk Riwayat laporan dan dikosongkan saat sesi nasabah berakhir |
+| Peta dan lokasi | Leaflet 1.9 di dalam `react-native-webview`, dengan gambar peta dari OpenStreetMap. Expo Location untuk posisi pengguna |
 | Penyimpanan dan biometrik | Expo SecureStore untuk penyimpanan native terenkripsi, termasuk refresh token login biometrik. Expo Crypto untuk UUID perangkat. Expo Local Authentication untuk verifikasi sidik jari saat mengaktifkan dan memakai login biometrik |
 | Signaling | Socket.IO lewat WebSocket. Menerima perubahan status panggilan dan antrean, event persetujuan rekaman, serta nomor laporan dari agen |
 | Media dan audio | `react-native-webrtc` mengambil audio mikrofon. `mediasoup-client` mengirim dan menerima audio melalui SFU. `react-native-incall-manager` mengatur sesi audio dan perpindahan speaker |
@@ -40,6 +41,7 @@ Penyimpanan lokal di Android dan iOS menggunakan **Expo SecureStore** lewat [sec
 | Sesi tamu | Guest JWT ada di memori saat membuat panggilan. Setelah server mengembalikan sesi panggilan, UI dan signaling memakai Call Token. |
 | Panggilan aktif | SecureStore `wondr.activeCall` berisi `uuid`, `callToken`, dan `expiresAt`. Rekaman lokal mendukung pemulihan panggilan dan dibersihkan saat panggilan berakhir atau di-reset. Kredensial TURN dan state media berada di memori. |
 | Form login dan cek laporan | Nomor HP dan kata sandi hanya berada di state form **Masuk** dan dikosongkan setelah login berhasil. Aplikasi tidak menyimpan riwayat login, akun terakhir, atau nomor HP. Nomor HP untuk cek laporan ada di state layar dan dibersihkan setelah lookup berhasil atau saat keluar. |
+| Lokasi pengguna | State layar **ATM & cabang terdekat**, selama layar itu terbuka. Dipakai untuk titik biru dan jarak, tidak disimpan, dan tidak dikirim ke server aplikasi. Gambar peta di area yang dilihat diminta ke OpenStreetMap. |
 | Autofill OS | Kolom login memakai `autoComplete` `tel` dan `current-password`, sehingga Autofill atau password manager Android bisa menawarkan menyimpan kredensial. Data itu dikelola OS, dan Log out aplikasi tidak menghapusnya. |
 
 **Log out** lewat tombol di header Beranda meminta konfirmasi dulu ("Keluar dari akun?"). **Batal** atau tombol kembali saat popup terbuka hanya menutup popup. Setelah dikonfirmasi:
@@ -70,7 +72,7 @@ Login dengan nomor HP dan kata sandi dapat dipakai lagi ketika refresh token dit
 
 ## Menjalankan proyek
 
-Aplikasi ini memakai modul native (`react-native-webrtc`), jadi **tidak bisa dibuka di Expo Go**. Gunakan development build.
+Aplikasi ini memakai modul native (misalnya `react-native-webrtc`), jadi **tidak bisa dibuka di Expo Go**. Gunakan development build.
 
 **Build pertama kali**, atau setiap kali dependensi native atau `app.json` berubah:
 
@@ -109,6 +111,8 @@ Sambungkan kembali kabel USB dan tekan **a** di terminal Metro untuk membuka ala
 |---|---|
 | `npm run typecheck` | Cek tipe TypeScript. Jalankan sebelum commit |
 | `npm test` | Menjalankan unit test (Jest, preset `jest-expo`) |
+| `npm run build:leaflet` | Membuat ulang `leafletAssets.ts`. Jalankan setelah mengganti versi `leaflet` |
+| `npx expo run:android --variant release` | Build APK release, yang jalan tanpa Metro. Masih ditandatangani dengan debug keystore |
 | `npm run web` | Menjalankan target web Expo. Fitur VoIP dan login biometrik ditargetkan ke native |
 | `npx expo start --dev-client --clear` | Jalankan Metro sambil membersihkan cache, misalnya setelah memindah file |
 
@@ -164,6 +168,19 @@ Jika hasilnya `False`, jalankan ulang FigCraft dengan `--control 47800`. Jika me
 
 Pengujian panggilan membutuhkan izin mikrofon dan agen yang siap menerima di konsol wondr Care. Referensi desain ada di halaman **Layar**, frame **03 Beranda** dan **R01–R11**. [Project FigCraft](design/wondr_react_native.figcraft) · [Kontrak API hosted](https://wondr-api.azzban.my.id/docs/openapi.yaml)
 
+### ATM dan cabang terdekat
+
+**Beranda → Nearest ATM** membuka peta 8 kantor cabang BNI di sekitar Jakarta Pusat.
+
+- Peta bisa digeser dan di-zoom dengan cubitan, ketuk dua kali, atau tombol **+ / −**.
+- Kartu di bawahnya bisa ditarik ke tiga tinggi: kolom cari saja, dua cabang teratas, dan daftar penuh. Daftarnya bisa di-scroll saat kartu penuh. Pencarian membaca nama dan alamat.
+- Mengetuk pin atau baris menampilkan alamat, jam buka, telepon, dan **Petunjuk arah** yang membuka Google Maps. Cabang tanpa nomor yang bisa dipastikan memakai BNI Call.
+- Dengan izin lokasi, posisi pengguna tampil sebagai titik biru dan cabang diurutkan dari yang terdekat (jarak garis lurus). Tanpa izin, peta dan daftar tetap jalan tanpa jarak.
+
+Data cabang ada di [branches.ts](src/features/branch/branches.ts), lengkap dengan sumbernya. Koordinat berasal dari OpenStreetMap. Alamat, telepon, dan jam berasal dari daftar BNI yang sebagian sudah lama dan **belum dikonfirmasi ke cabang**.
+
+Halaman petanya satu string HTML yang ikut bundle aplikasi ([mapHtml.ts](src/features/branch/map/mapHtml.ts)), jadi tampil juga di APK release. Gambar petanya butuh internet dan diambil dari server gratis OpenStreetMap, yang mewajibkan User-Agent aplikasi dan tulisan lisensi di peta. Untuk produksi, ganti `TILE_URL` dengan penyedia yang punya jaminan layanan.
+
 ### Bantuan dan laporan
 
 - Tombol kembali dari **Bantuan** menuju **Beranda** saat dibuka lewat **Help** dengan sesi aktif. Dari jalur sebelum login, tombol kembali menuju halaman sambutan.
@@ -196,6 +213,11 @@ src/
 │   │   └── components/      # LoginPromo
 │   ├── home/                # Dashboard, detail rekening, portofolio, dan detail promo (data contoh di data.ts)
 │   │   └── components/      # DashboardHeader, AccountSection, AccountCard, PromoSection, PromoCard, TopUps, EntryList
+│   ├── branch/              # Peta dan daftar kantor cabang terdekat (data di branches.ts)
+│   │   ├── branchSearch.ts  # Jarak, urutan terdekat, dan pencarian
+│   │   ├── map/             # mapHtml (halaman Leaflet), mapBridge (pesan peta dan aplikasi), leafletAssets (hasil generator)
+│   │   ├── hooks/           # useUserLocation: izin dan posisi pengguna
+│   │   └── components/      # BranchMap, BranchList, BranchDetail
 │   ├── support/             # Layar Bantuan
 │   ├── report/              # Form cek laporan, detail, dan riwayat pembaruan
 │   │   ├── reportQueries.ts # Key, umur cache, dan cara mengambil daftar serta detail laporan
@@ -203,9 +225,9 @@ src/
 │   └── splash/              # Layar pembuka
 ├── shared/                  # UI generik dan utilitas; tidak tahu soal fitur apa pun
 │   ├── components/          # Komponen UI bertingkat (atomic design), di-re-export oleh index.ts
-│   │   ├── atoms/           # Button, PillButton, WondrIcon, AppText, IconTile, Badge, Card, Divider, Brand, PartnerMarks, CarouselDots, Skeleton, ProgressRing
+│   │   ├── atoms/           # Button, PillButton, WondrIcon, AppText, IconTile, Badge, Card, Divider, Brand, PartnerMarks, CarouselDots, SheetHandle, Skeleton, ProgressRing
 │   │   ├── molecules/       # TextField, PinInput, ActionTile, StatusCard, ListRow, InfoRow, SectionHeading, InlineAlert, HintCard, ShortcutTile, SearchField, IconLabelButton, SegmentedControl, Loading/Error/EmptyState, SkeletonGroup, PullToRefreshList
-│   │   ├── organisms/       # ScreenHeader (termasuk varian besar), ConfirmDialog, BottomSheetModal, ShortcutGrid, HorizontalCarousel, StepProgress, Timeline, ResultView, SheetMessage
+│   │   ├── organisms/       # ScreenHeader (termasuk varian besar), ConfirmDialog, BottomSheetModal, SnapSheet (kartu bawah yang bisa ditarik), ShortcutGrid, HorizontalCarousel, StepProgress, Timeline, ResultView, SheetMessage
 │   │   └── templates/       # ScreenTemplate, ScreenFooter
 │   ├── hooks/               # useScreenStyles, useAndroidBack, useTimeout, useCooldown, useLatestRef, useCopyToClipboard, useElapsedSeconds, useKeyboardOverlap, useAsyncAction, useAbortableRequest
 │   ├── constants/           # Teks tetap bersama (teks legal BNI)
