@@ -1,8 +1,9 @@
-import { infiniteQueryOptions, queryOptions, skipToken } from '@tanstack/react-query';
-import type { InfiniteData } from '@tanstack/react-query';
+import { infiniteQueryOptions, mutationOptions, queryOptions, skipToken } from '@tanstack/react-query';
+import type { InfiniteData, QueryClient } from '@tanstack/react-query';
 import { mergeByKey } from '@/shared/utils/list';
 import { getCustomerReport, listCustomerReports } from './api';
 import type { GetReportAccessToken, ReportPage, ReportSummary } from './api';
+import { deleteSavedTicket, listSavedTickets, saveTicket } from './ticketHistoryApi';
 
 const PAGE_SIZE = 20;
 /** Reports are shown without a new request for this long. */
@@ -10,6 +11,8 @@ const STALE_MS = 60_000;
 
 /** `reportKeys.all` covers the list and every detail, for example to mark them all as outdated. */
 export const reportKeys = { all: ['reports'] as const };
+/** Separate from `reportKeys`: these belong to the device, not to the signed-in customer. */
+export const ticketHistoryKeys = { all: ['ticketHistory'] as const };
 
 /** One list of all loaded pages. A report that moved to another page meanwhile appears once. */
 function mergePages({ pages }: InfiniteData<ReportPage>): ReportSummary[] {
@@ -36,4 +39,27 @@ export const reportDetailOptions = (ticketNumber: string | null, getAccessToken:
       ? skipToken
       : ({ signal }) => getCustomerReport(ticketNumber, getAccessToken, signal),
     staleTime: STALE_MS,
+  });
+
+/** Report numbers this device checked before, for the "Cek laporan" form. */
+export const ticketHistoryOptions = () =>
+  queryOptions({
+    queryKey: ticketHistoryKeys.all,
+    queryFn: listSavedTickets,
+    staleTime: STALE_MS,
+  });
+
+/** Returned from `onSuccess`, so an action is pending until the new list is there. */
+const refreshTicketHistory = (client: QueryClient) => client.invalidateQueries({ queryKey: ticketHistoryKeys.all });
+
+export const saveTicketOptions = () =>
+  mutationOptions({
+    mutationFn: saveTicket,
+    onSuccess: (_data, _ticket, _result, { client }) => refreshTicketHistory(client),
+  });
+
+export const removeTicketOptions = () =>
+  mutationOptions({
+    mutationFn: deleteSavedTicket,
+    onSuccess: (_data, _ticketNumber, _result, { client }) => refreshTicketHistory(client),
   });

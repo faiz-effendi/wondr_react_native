@@ -1,0 +1,114 @@
+import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
+import { MutationObserver, QueryClient } from '@tanstack/react-query';
+import { removeTicketOptions, saveTicketOptions, ticketHistoryKeys, ticketHistoryOptions } from '../reportQueries';
+
+type Fields = Record<string, unknown>;
+
+// A small Firestore: documents by path. `mockOffline` refuses every request.
+const mockDocuments = new Map<string, Fields>();
+let mockOffline = false;
+let mockClock = 0;
+let mockReads = 0;
+
+jest.mock('@/lib/firebase/firestore', () => ({ getDb: () => 'db' }));
+jest.mock('@/lib/device/deviceId', () => ({ getDeviceId: async () => 'wondr-android-test' }));
+jest.mock('firebase/firestore/lite', () => {
+  const connect = () => { if (mockOffline) throw new Error('unavailable'); };
+  return {
+    collection: (_db: string, ...path: string[]) => path.join('/'),
+    doc: (parent: string, id: string) => `${parent}/${id}`,
+    serverTimestamp: () => (mockClock += 1),
+    orderBy: (field: string, direction: string) => ({ field, direction }),
+    limit: (count: number) => ({ count }),
+    query: (parent: string, order: { field: string; direction: string }, max: { count: number }) => ({ parent, order, max }),
+    getDocs: async ({ parent, order, max }: { parent: string; order: { field: string; direction: string }; max: { count: number } }) => {
+      connect();
+      mockReads += 1;
+      const sign = order.direction === 'desc' ? -1 : 1;
+      const found = [...mockDocuments].filter(([path]) => path.startsWith(`${parent}/`)).map(([, fields]) => fields)
+        .sort((a, b) => sign * (Number(a[order.field]) - Number(b[order.field])));
+      return { docs: found.slice(0, max.count).map(fields => ({ data: () => fields })) };
+    },
+    setDoc: async (path: string, fields: Fields) => { connect(); mockDocuments.set(path, fields); },
+    deleteDoc: async (path: string) => { connect(); mockDocuments.delete(path); },
+  };
+});
+
+const ticket = (n: number) => `TKT-00000000-${String(n).padStart(4, '0')}`;
+const path = (n: number) => `guest_ticket_history/wondr-android-test/tickets/${ticket(n)}`;
+
+let client = new QueryClient();
+const load = () => client.fetchQuery(ticketHistoryOptions());
+const shown = () => client.getQueryData(ticketHistoryOptions().queryKey);
+const save = (n: number, status: 'CREATED' | 'COMPLETED' = 'CREATED') =>
+  new MutationObserver(client, saveTicketOptions()).mutate({ ticketNumber: ticket(n), status });
+const remove = (n: number) => new MutationObserver(client, removeTicketOptions()).mutate(ticket(n));
+
+beforeEach(() => {
+  mockDocuments.clear();
+  mockOffline = false;
+  mockClock = 0;
+  mockReads = 0;
+  client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+});
+
+afterEach(() => client.clear());
+
+describe('saving a checked number', () => {
+  it('stores the number, status and time under the device, and nothing else', async () => {
+    await save(1);
+    expect([...mockDocuments]).toEqual([[path(1), { ticket_number: ticket(1), status: 'CREATED', checked_at: 1 }]]);
+  });
+
+  it('updates the status of a number that is already there', async () => {
+    await save(1);
+    await save(1, 'COMPLETED');
+    expect([...mockDocuments.keys()]).toEqual([path(1)]);
+    await expect(load()).resolves.toEqual([{ ticketNumber: ticket(1), status: 'COMPLETED' }]);
+  });
+
+  it('marks the list as outdated', async () => {
+    await load();
+    await save(1);
+    expect(client.getQueryState(ticketHistoryKeys.all)?.isInvalidated).toBe(true);
+  });
+});
+
+describe('the list', () => {
+  it('has the five numbers that were checked last, newest first', async () => {
+    for (const n of [1, 2, 3, 4, 5, 6]) await save(n);
+    await save(2);
+    expect((await load()).map(item => item.ticketNumber)).toEqual([2, 6, 5, 4, 3].map(ticket));
+  });
+
+  it('leaves out documents with another shape', async () => {
+    await save(1);
+    mockDocuments.set(path(2), { ticket_number: ticket(2), status: 'LOST', checked_at: 9 });
+    mockDocuments.set(path(3), { status: 'CREATED', checked_at: 10 });
+    await expect(load()).resolves.toEqual([{ ticketNumber: ticket(1), status: 'CREATED' }]);
+  });
+
+  it('is read once for repeated visits', async () => {
+    await load();
+    await load();
+    expect(mockReads).toBe(1);
+  });
+});
+
+describe('removing a number', () => {
+  it('removes only that one', async () => {
+    await save(1);
+    await save(2);
+    await remove(1);
+    await expect(load()).resolves.toEqual([{ ticketNumber: ticket(2), status: 'CREATED' }]);
+  });
+
+  it('keeps the number when it fails', async () => {
+    await save(1);
+    await load();
+    mockOffline = true;
+    await expect(remove(1)).rejects.toThrow('unavailable');
+    expect(shown()).toEqual([{ ticketNumber: ticket(1), status: 'CREATED' }]);
+    expect(mockDocuments.has(path(1))).toBe(true);
+  });
+});
