@@ -21,6 +21,10 @@ const sessionExpired = () =>
 /** Owns the tokens. The UI reads the outcome from useAuthStore, which only this class writes. */
 export class CustomerAuth {
   private session: CustomerSession | null = null;
+  /**
+   * Goes up whenever a sign-in starts or the session closes. Async work remembers the number it started with: if it
+   * differs afterwards, the user moved on and the result must not touch the session.
+   */
   private generation = 0;
   private refreshInFlight: Promise<CustomerSession> | null = null;
   /** A rotation that was still running when the session closed; biometric sign-in waits for it (see closeSession). */
@@ -53,11 +57,11 @@ export class CustomerAuth {
   signIn = async (credentials: CustomerCredentials): Promise<void> => {
     const generation = ++this.generation;
     const session = await loginCustomer(credentials);
-    if (generation !== this.generation) throw sessionExpired();
+    this.assertCurrent(generation);
 
     // A credential sign-in may switch accounts. Invalidate the old device unlock before entering Home.
     await this.forgetBiometrics();
-    if (generation !== this.generation) throw sessionExpired();
+    this.assertCurrent(generation);
     this.session = session;
     useAuthStore.getState().setAuth({ signedIn: true });
   };
@@ -81,7 +85,7 @@ export class CustomerAuth {
   signInWithBiometrics = (signal?: AbortSignal): Promise<void> => {
     const generation = this.generation;
     const task = this.biometricSignInSettling.then(() => {
-      if (generation !== this.generation || signal?.aborted) throw sessionExpired();
+      this.assertCurrent(generation, signal);
       return this.restoreBiometricSession(signal);
     });
     this.biometricSignInSettling = task.catch(() => undefined);
@@ -93,32 +97,29 @@ export class CustomerAuth {
     // A rotation that ran across a lock rewrites the vault first; reading before it lands would send a revoked token.
     await this.rotationSettling;
     const token = await this.vault.read();
-    if (generation !== this.generation || signal?.aborted) throw sessionExpired();
+    this.assertCurrent(generation, signal);
     if (!token) {
       await this.forgetBiometrics().catch(() => undefined);
       throw sessionExpired();
     }
     // The only prompt: reading the token itself does not ask.
     await verifyBiometric("Verifikasi biometrik untuk masuk");
-    if (generation !== this.generation || signal?.aborted) throw sessionExpired();
+    this.assertCurrent(generation, signal);
 
     let session: CustomerSession;
     try {
       session = await refreshCustomer(token);
     } catch (err) {
-      if (
-        generation === this.generation &&
-        isUnauthorized(err)
-      ) {
+      if (generation === this.generation && isUnauthorized(err)) {
         await this.forgetBiometrics();
         throw sessionExpired();
       }
       throw err;
     }
-    if (generation !== this.generation) throw sessionExpired();
-    // The server may have rotated the token before the user left. Keep the vault current for the next sign-in.
+    this.assertCurrent(generation);
+    // Before looking at the signal: the server already revoked the old token, so the next sign-in needs this one.
     await this.rememberForBiometrics(session.refreshToken).catch(() => undefined);
-    if (generation !== this.generation || signal?.aborted) throw sessionExpired();
+    this.assertCurrent(generation, signal);
     this.session = session;
     useAuthStore.getState().setAuth({ signedIn: true });
   }
@@ -140,7 +141,7 @@ export class CustomerAuth {
     this.refreshInFlight = pending;
     try {
       const updated = await pending;
-      if (generation !== this.generation) throw sessionExpired();
+      this.assertCurrent(generation);
       return updated.accessToken;
     } finally {
       if (this.refreshInFlight === pending) this.refreshInFlight = null;
@@ -153,11 +154,9 @@ export class CustomerAuth {
    * on the server. Unlike signOut, the biometric marker and key stay.
    */
   lock = (): void => {
-    const current = this.session;
-    const refreshing = this.refreshInFlight;
     const keepForBiometrics = useAuthStore.getState().getAuth().biometricsEnabled;
-    this.closeSession();
-    if (current && !keepForBiometrics) void this.revokeLatest(current.refreshToken, refreshing);
+    const liveToken = this.closeSession();
+    if (!keepForBiometrics) this.revoke(liveToken);
   };
 
   /**
@@ -167,11 +166,7 @@ export class CustomerAuth {
    */
   signOut = (): Promise<void> => {
     if (this.signingOut) return this.signingOut;
-    const current = this.session;
-    const refreshing = this.refreshInFlight;
-    this.closeSession();
-    if (current) void this.revokeLatest(current.refreshToken, refreshing);
-
+    this.revoke(this.closeSession());
     const task = this.forgetBiometrics();
     this.signingOut = task;
     const done = () => {
@@ -186,9 +181,16 @@ export class CustomerAuth {
     this.revoker.retry();
   };
 
-  private closeSession(): void {
-    if (this.refreshInFlight) {
-      this.rotationSettling = this.refreshInFlight.then(
+  private assertCurrent(generation: number, signal?: AbortSignal): void {
+    if (generation !== this.generation || signal?.aborted) throw sessionExpired();
+  }
+
+  /** Ends the session at once. Resolves to the refresh token still valid on the server: a running rotation replaces it. */
+  private closeSession(): Promise<string> | null {
+    const current = this.session;
+    const rotation = this.refreshInFlight;
+    if (rotation) {
+      this.rotationSettling = rotation.then(
         () => undefined,
         () => undefined,
       );
@@ -197,6 +199,17 @@ export class CustomerAuth {
     this.session = null;
     this.refreshInFlight = null;
     useAuthStore.getState().setAuth({ signedIn: false });
+
+    if (!current) return null;
+    if (!rotation) return Promise.resolve(current.refreshToken);
+    return rotation.then(
+      (updated) => updated.refreshToken,
+      () => current.refreshToken,
+    );
+  }
+
+  private revoke(liveToken: Promise<string> | null): void {
+    void liveToken?.then((token) => this.revoker.revoke(token));
   }
 
   private async refreshSession(
@@ -207,10 +220,7 @@ export class CustomerAuth {
     try {
       updated = await refreshCustomer(current.refreshToken);
     } catch (err) {
-      if (
-        generation === this.generation &&
-        isUnauthorized(err)
-      ) {
+      if (generation === this.generation && isUnauthorized(err)) {
         // The server already refused this token: nothing to revoke.
         this.closeSession();
         await this.forgetBiometrics().catch(() => undefined);
@@ -227,15 +237,6 @@ export class CustomerAuth {
       );
     }
     return updated;
-  }
-
-  /** Revokes the live refresh token: the result of a rotation that was running, else the token held at close. */
-  private async revokeLatest(
-    token: string,
-    refreshing: Promise<CustomerSession> | null,
-  ): Promise<void> {
-    const refreshed = refreshing ? await refreshing.catch(() => null) : null;
-    this.revoker.revoke(refreshed?.refreshToken ?? token);
   }
 
   /** Stores the token for the next biometric sign-in, unless a newer sign-in or sign-out comes first. */
