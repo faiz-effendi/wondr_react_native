@@ -16,7 +16,7 @@ Fitur utama:
 | Mobile | Expo SDK 58, React Native 0.88.1 dengan Hermes dan New Architecture, React 19.3, TypeScript 6 mode `strict` |
 | Build dan pengembangan | Node.js dan npm, Metro, Expo Dev Client, Expo Prebuild, serta Android SDK, NDK, dan Gradle |
 | UI | Komponen React Native, React Native Safe Area Context, Expo Font untuk TT Interphases, dan MaterialCommunityIcons melalui Expo Vector Icons |
-| Navigasi dan state | React Navigation 7 (native stack) di `AppNavigator`, dengan `react-native-screens`. Status login dan biometrik ada di store Zustand `useAuthStore`, yang hanya ditulis oleh `CustomerAuth`. `NavigationSession` berisi alur masuk dan keluar. `useSyncExternalStore` membaca state `CallController`. `CallProvider` membagikan state panggilan ke layar |
+| Navigasi dan state | React Navigation 7 (native stack) di `AppNavigator`, dengan `react-native-screens`. Status login dan biometrik ada di store Zustand `useAuthStore`, yang hanya ditulis oleh `CustomerAuth`. Status kartu simulasi ada di `useCardStore`. Kedua store memakai Immer. `NavigationSession` berisi alur masuk dan keluar. `useSyncExternalStore` membaca state `CallController`. `CallProvider` membagikan state panggilan ke layar |
 | HTTP | `fetch` dan `AbortController` lewat `apiRequest`, dengan timeout, bearer token, dan pemetaan error API. wondr Care memakai envelope `{ success, data }`, sedangkan core-sim mengembalikan JSON langsung |
 | Cache data server | TanStack Query 5, hanya di memori. Dipakai untuk Riwayat laporan, daftar kantor cabang, dan posisi pengguna di peta, dan dikosongkan saat sesi nasabah berakhir |
 | Peta dan lokasi | Leaflet 1.9 di dalam `react-native-webview`, dengan gambar peta dari OpenStreetMap. Expo Location untuk posisi pengguna |
@@ -207,6 +207,7 @@ src/
 │   │   ├── components/      # ReasonOption, ConsentDialog, CallIllustration, TicketNumberCard
 │   │   └── screens/         # callReasonScreen, callWaitingScreen, callScreen
 │   ├── card/                # Pengaturan kartu: blokir dan ganti PIN
+│   │   ├── cardStore.ts     # useCardStore (Zustand): status kartu simulasi, kembali aktif saat sesi berakhir
 │   │   └── components/      # DigitalCard, MenuRow, CardInfoPanel, CardMenu, CardSheetContent
 │   ├── auth/                # Halaman sambutan, form masuk, login core-sim, refresh/logout, dan biometrik
 │   │   ├── authStore.ts     # useAuthStore (Zustand): signedIn, canEnableBiometrics, biometricsEnabled
@@ -248,7 +249,7 @@ src/
 
 ### Global state
 
-Zustand dipakai untuk state yang dibaca beberapa layar. Contohnya [authStore.ts](src/features/auth/authStore.ts).
+Zustand dipakai untuk state yang dibaca beberapa layar atau harus bertahan setelah layarnya ditutup. Contohnya [authStore.ts](src/features/auth/authStore.ts) dan [cardStore.ts](src/features/card/cardStore.ts). Semua store memakai middleware Immer, jadi setter cukup mengubah `state` langsung: `state.status = status`.
 
 | Kebutuhan | Tulis |
 |---|---|
@@ -259,7 +260,8 @@ Zustand dipakai untuk state yang dibaca beberapa layar. Contohnya [authStore.ts]
 Aturan saat menambah store:
 
 - Satu store per fitur, di folder fiturnya, dengan setter dan getter di dalam store.
-- Setter hanya dipanggil oleh service fitur itu, bukan oleh layar.
+- Di setter, ubah `state` langsung **atau** kembalikan objek baru, jangan dua-duanya. Di luar setter, state tidak boleh diubah.
+- Setter hanya dipanggil oleh service fitur itu atau pembungkus route-nya, bukan oleh layar.
 - Bukan untuk token, data dari server, isi form, atau params layar. Jangan memakai `persist` untuk data auth.
 
 ### Data dari server
