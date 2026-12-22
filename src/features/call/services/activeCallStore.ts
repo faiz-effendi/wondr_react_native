@@ -1,6 +1,4 @@
-import * as SecureStore from 'expo-secure-store';
-
-const ACTIVE_CALL_KEY = 'wondr.activeCall';
+import { getSecureItem, removeSecureItem, setSecureItem } from '@/lib/storage/secureStorage';
 
 export interface ActiveCall {
   uuid: string;
@@ -15,11 +13,11 @@ function isActiveCall(value: unknown): value is ActiveCall {
 
 /** Lets the app rejoin its own call after a 409 on start (e.g. the app was killed mid-call). */
 export async function saveActiveCall(call: ActiveCall): Promise<void> {
-  await SecureStore.setItemAsync(ACTIVE_CALL_KEY, JSON.stringify(call));
+  await setSecureItem('activeCall', JSON.stringify(call));
 }
 
 export async function loadActiveCall(): Promise<ActiveCall | null> {
-  const raw = await SecureStore.getItemAsync(ACTIVE_CALL_KEY);
+  const raw = await getSecureItem('activeCall');
   if (!raw) return null;
   try {
     const parsed: unknown = JSON.parse(raw);
@@ -30,5 +28,5 @@ export async function loadActiveCall(): Promise<ActiveCall | null> {
 }
 
 export async function clearActiveCall(): Promise<void> {
-  await SecureStore.deleteItemAsync(ACTIVE_CALL_KEY);
+  await removeSecureItem('activeCall');
 }

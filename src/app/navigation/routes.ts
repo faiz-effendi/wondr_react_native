@@ -12,6 +12,7 @@ export type RootStackParamList = {
   accountDetail: { accountId: string };
   portfolio: undefined;
   promoDetail: { promoId: string };
+  nearestBranch: undefined;
   support: undefined;
   reportLookup: undefined;
   reportHistory: undefined;

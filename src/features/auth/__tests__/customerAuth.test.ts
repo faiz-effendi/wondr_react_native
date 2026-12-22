@@ -367,6 +367,41 @@ describe('overlapping requests', () => {
   });
 });
 
+describe('what is kept on the device', () => {
+  // An item is only found again with the key and keychainService it was stored with.
+  const tokenOptions = { keychainService: 'wondr.customer.session', keychainAccessible: 1 };
+
+  it('writes the token before the marker', async () => {
+    await signedIn({ biometrics: true });
+    const writes = jest.mocked(SecureStore.setItemAsync).mock.calls;
+    expect(writes.map(([key]) => key)).toEqual([SESSION_KEY, MARKER_KEY]);
+    expect(writes[0]?.[2]).toEqual(tokenOptions);
+    expect(writes[1]?.[2]).toBeUndefined();
+  });
+
+  it('reads the token with the options it was written with', async () => {
+    await restarted();
+    refresh.mockResolvedValueOnce(session('2'));
+    await auth.signInWithBiometrics();
+    const reads = jest.mocked(SecureStore.getItemAsync).mock.calls;
+    const optionsOf = (name: string) => reads.filter(([key]) => key === name).map(([, options]) => options);
+    expect(optionsOf(SESSION_KEY)).toEqual([tokenOptions]);
+    expect(new Set(optionsOf(MARKER_KEY))).toEqual(new Set([undefined]));
+  });
+
+  it('deletes every item with its own options', async () => {
+    await signedIn({ biometrics: true });
+    deleteItem.mockClear();
+    await auth.signOut();
+    const deleted = new Map(deleteItem.mock.calls.map(([key, options]) => [key, options]));
+    expect(deleteItem).toHaveBeenCalledTimes(3);
+    expect(deleted.get(SESSION_KEY)).toEqual(tokenOptions);
+    expect(deleted.get(LEGACY_KEY)).toEqual({ keychainService: 'wondr.customer.biometric' });
+    expect(deleted.has(MARKER_KEY)).toBe(true);
+    expect(deleted.get(MARKER_KEY)).toBeUndefined();
+  });
+});
+
 describe('failures', () => {
   it('a biometric marker without a token asks for the password, without a prompt', async () => {
     mockVault.set(MARKER_KEY, '1');

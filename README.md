@@ -18,6 +18,8 @@ Fitur utama:
 | UI | Komponen React Native, React Native Safe Area Context, Expo Font untuk TT Interphases, dan MaterialCommunityIcons melalui Expo Vector Icons |
 | Navigasi dan state | React Navigation 7 (native stack) di `AppNavigator`, dengan `react-native-screens`. Status login dan biometrik ada di store Zustand `useAuthStore`, yang hanya ditulis oleh `CustomerAuth`. `NavigationSession` berisi alur masuk dan keluar. `useSyncExternalStore` membaca state `CallController`. `CallProvider` membagikan state panggilan ke layar |
 | HTTP | `fetch` dan `AbortController` lewat `apiRequest`, dengan timeout, bearer token, dan pemetaan error API. wondr Care memakai envelope `{ success, data }`, sedangkan core-sim mengembalikan JSON langsung |
+| Cache data server | TanStack Query 5, hanya di memori. Dipakai untuk Riwayat laporan, daftar kantor cabang, dan posisi pengguna di peta, dan dikosongkan saat sesi nasabah berakhir |
+| Peta dan lokasi | Leaflet 1.9 di dalam `react-native-webview`, dengan gambar peta dari OpenStreetMap. Expo Location untuk posisi pengguna |
 | Penyimpanan dan biometrik | Expo SecureStore untuk penyimpanan native terenkripsi, termasuk refresh token login biometrik. Expo Crypto untuk UUID perangkat. Expo Local Authentication untuk verifikasi sidik jari saat mengaktifkan dan memakai login biometrik |
 | Signaling | Socket.IO lewat WebSocket. Menerima perubahan status panggilan dan antrean, event persetujuan rekaman, serta nomor laporan dari agen |
 | Media dan audio | `react-native-webrtc` mengambil audio mikrofon. `mediasoup-client` mengirim dan menerima audio melalui SFU. `react-native-incall-manager` mengatur sesi audio dan perpindahan speaker |
@@ -29,7 +31,7 @@ Konfigurasi origin, dependensi, dan modul native ada di [env.ts](src/lib/config/
 
 ## Penyimpanan lokal dan sesi
 
-Penyimpanan lokal di Android dan iOS menggunakan **Expo SecureStore**. State layar dan data sementara panggilan berada di memori proses aplikasi.
+Penyimpanan lokal di Android dan iOS menggunakan **Expo SecureStore** lewat [secureStorage.ts](src/lib/storage/secureStorage.ts), yang berisi daftar semua data tersimpan. State layar dan data sementara panggilan berada di memori proses aplikasi.
 
 | Data | Lokasi dan masa pakai |
 |---|---|
@@ -39,6 +41,7 @@ Penyimpanan lokal di Android dan iOS menggunakan **Expo SecureStore**. State lay
 | Sesi tamu | Guest JWT ada di memori saat membuat panggilan. Setelah server mengembalikan sesi panggilan, UI dan signaling memakai Call Token. |
 | Panggilan aktif | SecureStore `wondr.activeCall` berisi `uuid`, `callToken`, dan `expiresAt`. Rekaman lokal mendukung pemulihan panggilan dan dibersihkan saat panggilan berakhir atau di-reset. Kredensial TURN dan state media berada di memori. |
 | Form login dan cek laporan | Nomor HP dan kata sandi hanya berada di state form **Masuk** dan dikosongkan setelah login berhasil. Aplikasi tidak menyimpan riwayat login, akun terakhir, atau nomor HP. Nomor HP untuk cek laporan ada di state layar dan dibersihkan setelah lookup berhasil atau saat keluar. |
+| Lokasi pengguna | Cache memori TanStack Query. Dibuang 5 menit setelah layar **ATM & cabang terdekat** ditutup, atau saat sesi berakhir. Dipakai untuk titik biru dan jarak, tidak disimpan, dan tidak dikirim ke server aplikasi. Gambar peta di area yang dilihat diminta ke OpenStreetMap. |
 | Autofill OS | Kolom login memakai `autoComplete` `tel` dan `current-password`, sehingga Autofill atau password manager Android bisa menawarkan menyimpan kredensial. Data itu dikelola OS, dan Log out aplikasi tidak menghapusnya. |
 
 **Log out** lewat tombol di header Beranda meminta konfirmasi dulu ("Keluar dari akun?"). **Batal** atau tombol kembali saat popup terbuka hanya menutup popup. Setelah dikonfirmasi:
@@ -69,7 +72,7 @@ Login dengan nomor HP dan kata sandi dapat dipakai lagi ketika refresh token dit
 
 ## Menjalankan proyek
 
-Aplikasi ini memakai modul native (`react-native-webrtc`), jadi **tidak bisa dibuka di Expo Go**. Gunakan development build.
+Aplikasi ini memakai modul native (misalnya `react-native-webrtc`), jadi **tidak bisa dibuka di Expo Go**. Gunakan development build.
 
 **Build pertama kali**, atau setiap kali dependensi native atau `app.json` berubah:
 
@@ -108,6 +111,8 @@ Sambungkan kembali kabel USB dan tekan **a** di terminal Metro untuk membuka ala
 |---|---|
 | `npm run typecheck` | Cek tipe TypeScript. Jalankan sebelum commit |
 | `npm test` | Menjalankan unit test (Jest, preset `jest-expo`) |
+| `npm run build:leaflet` | Membuat ulang `leafletAssets.ts`. Jalankan setelah mengganti versi `leaflet` |
+| `npx expo run:android --variant release` | Build APK release, yang jalan tanpa Metro. Masih ditandatangani dengan debug keystore |
 | `npm run web` | Menjalankan target web Expo. Fitur VoIP dan login biometrik ditargetkan ke native |
 | `npx expo start --dev-client --clear` | Jalankan Metro sambil membersihkan cache, misalnya setelah memindah file |
 
@@ -163,12 +168,26 @@ Jika hasilnya `False`, jalankan ulang FigCraft dengan `--control 47800`. Jika me
 
 Pengujian panggilan membutuhkan izin mikrofon dan agen yang siap menerima di konsol wondr Care. Referensi desain ada di halaman **Layar**, frame **03 Beranda** dan **R01–R11**. [Project FigCraft](design/wondr_react_native.figcraft) · [Kontrak API hosted](https://wondr-api.azzban.my.id/docs/openapi.yaml)
 
+### ATM dan cabang terdekat
+
+**Beranda → Nearest ATM** membuka peta 8 kantor cabang BNI di sekitar Jakarta Pusat.
+
+- Peta bisa digeser dan di-zoom dengan cubitan, ketuk dua kali, atau tombol **+ / −**.
+- Kartu di bawahnya bisa ditarik ke tiga tinggi: kolom cari saja, dua cabang teratas, dan daftar penuh. Daftarnya bisa di-scroll saat kartu penuh. Pencarian membaca nama dan alamat.
+- Mengetuk pin atau baris menampilkan alamat, jam buka, telepon, dan **Petunjuk arah** yang membuka Google Maps. Cabang tanpa nomor yang bisa dipastikan memakai BNI Call.
+- Dengan izin lokasi, posisi pengguna tampil sebagai titik biru dan cabang diurutkan dari yang terdekat (jarak garis lurus). Tanpa izin, peta dan daftar tetap jalan tanpa jarak.
+- Posisi pengguna di-cache 1 menit dan daftar cabang 1 hari ([branchQueries.ts](src/features/branch/branchQueries.ts)), jadi membuka ulang peta tidak mencari lokasi lagi. Gambar peta di-cache oleh WebView sendiri, bukan oleh TanStack Query.
+
+Data cabang ada di [branches.ts](src/features/branch/branches.ts), lengkap dengan sumbernya. Koordinat berasal dari OpenStreetMap. Alamat, telepon, dan jam berasal dari daftar BNI yang sebagian sudah lama dan **belum dikonfirmasi ke cabang**.
+
+Halaman petanya satu string HTML yang ikut bundle aplikasi ([mapHtml.ts](src/features/branch/map/mapHtml.ts)), jadi tampil juga di APK release. Gambar petanya butuh internet dan diambil dari server gratis OpenStreetMap, yang mewajibkan User-Agent aplikasi dan tulisan lisensi di peta. Untuk produksi, ganti `TILE_URL` dengan penyedia yang punya jaminan layanan.
+
 ### Bantuan dan laporan
 
 - Tombol kembali dari **Bantuan** menuju **Beranda** saat dibuka lewat **Help** dengan sesi aktif. Dari jalur sebelum login, tombol kembali menuju halaman sambutan.
 - **Blokir kartu di wondr** dan **Lupa / reset PIN** langsung membuka **Pengaturan Kartu** saat sesi aktif. Jika pengguna belum login, biometrik yang berhasil membuka Pengaturan Kartu. Tanpa biometrik atau saat token biometrik ditolak, aplikasi membuka form **Masuk**. Login dari form tetap menuju Beranda setelah berhasil. Prompt yang dibatalkan atau koneksi bermasalah menampilkan pesan di Bantuan. Tombol kembali dari Pengaturan Kartu menuju Beranda. Aksi kartu pada layar ini merupakan simulasi UI.
 - **Cek laporan** memakai `POST /api/guest/tickets/lookup` dengan `{ ticketNumber, phone }`. Nomor HP harus cocok dengan nomor yang dicatat CS. Jika ditemukan, aplikasi menampilkan status, progres, detail, dan riwayat pembaruan publik. Tanggal target dan ringkasan penyelesaian tampil saat dikirim oleh API. [Rencana implementasi cek laporan](execution_plans/feat_voip/guest_report_history_execution_plan.md)
-- **Riwayat laporan** muncul di **Beranda → Help → Bantuan** saat sesi nasabah aktif. Aplikasi membaca daftar berhalaman dari `GET /api/me/tickets` dan detail laporan terpilih dari `GET /api/me/tickets/{ticketNo}` memakai Customer JWT. Detail menampilkan progres, status, dan pembaruan publik. Data laporan ada di memori layar dan dibuang saat pengguna kembali dari daftar atau sesi berakhir.
+- **Riwayat laporan** muncul di **Beranda → Help → Bantuan** saat sesi nasabah aktif. Aplikasi membaca daftar berhalaman dari `GET /api/me/tickets` dan detail laporan terpilih dari `GET /api/me/tickets/{ticketNo}` memakai Customer JWT. Detail menampilkan progres, status, dan pembaruan publik. Laporan yang sudah dimuat disimpan di cache memori: dalam 1 menit tampil lagi tanpa request, setelah itu data lama tampil selagi yang baru diambil. Tarik daftar ke bawah untuk memperbarui kapan saja: lingkaran di atas kartu pertama makin penuh saat ditarik, lalu berputar sampai data baru masuk. Kalau pembaruan gagal, data lama tetap tampil dengan pesan **Laporan belum diperbarui** selama 5 detik. Cache dianggap lama setelah telepon CS, dibuang setelah 5 menit tidak dibuka, dan dihapus saat Keluar, Log out, atau sesi berakhir.
 
 ## Struktur proyek
 
@@ -177,7 +196,8 @@ Kode dikelompokkan per fitur. Setiap fitur tinggal di satu folder, dan kode yang
 ```text
 src/
 ├── app/                     # Perakitan aplikasi
-│   ├── App.tsx              # SafeAreaProvider dan CallProvider
+│   ├── App.tsx              # SafeAreaProvider, QueryClientProvider, dan CallProvider
+│   ├── queryClient.ts       # Cache TanStack Query, dikosongkan saat status login berubah
 │   └── navigation/          # AppNavigator (daftar route), routes.ts (nama dan params), navigationRef, NavigationSession, SessionOnly
 │       └── routes/          # Pembungkus tiap layar: mengisi props dari store dan params, dan menentukan tujuan kembali
 ├── features/                # Satu folder per fitur, masing-masing punya index.ts
@@ -194,17 +214,24 @@ src/
 │   │   └── components/      # LoginPromo
 │   ├── home/                # Dashboard, detail rekening, portofolio, dan detail promo (data contoh di data.ts)
 │   │   └── components/      # DashboardHeader, AccountSection, AccountCard, PromoSection, PromoCard, TopUps, EntryList
+│   ├── branch/              # Peta dan daftar kantor cabang terdekat (data di branches.ts)
+│   │   ├── branchQueries.ts # Key, umur cache, dan cara mengambil daftar cabang serta posisi pengguna
+│   │   ├── branchSearch.ts  # Jarak, urutan terdekat, dan pencarian
+│   │   ├── map/             # mapHtml (halaman Leaflet), mapBridge (pesan peta dan aplikasi), leafletAssets (hasil generator)
+│   │   ├── hooks/           # useUserLocation: posisi pengguna dan tombol lokasi
+│   │   └── components/      # BranchExplorer (peta dan kartu), BranchMap, BranchList, BranchDetail
 │   ├── support/             # Layar Bantuan
 │   ├── report/              # Form cek laporan, detail, dan riwayat pembaruan
-│   │   └── components/      # ReportContents, ReportListItem, ReportDetailOverlay
+│   │   ├── reportQueries.ts # Key, umur cache, dan cara mengambil daftar serta detail laporan
+│   │   └── components/      # ReportContents, ReportListItem, ReportDetailOverlay, ReportListSkeleton, ReportDetailSkeleton
 │   └── splash/              # Layar pembuka
 ├── shared/                  # UI generik dan utilitas; tidak tahu soal fitur apa pun
 │   ├── components/          # Komponen UI bertingkat (atomic design), di-re-export oleh index.ts
-│   │   ├── atoms/           # Button, PillButton, WondrIcon, AppText, IconTile, Badge, Card, Divider, Brand, PartnerMarks, CarouselDots
-│   │   ├── molecules/       # TextField, PinInput, ActionTile, StatusCard, ListRow, InfoRow, SectionHeading, InlineAlert, HintCard, ShortcutTile, SearchField, IconLabelButton, SegmentedControl, Loading/Error/EmptyState
-│   │   ├── organisms/       # ScreenHeader (termasuk varian besar), ConfirmDialog, BottomSheetModal, ShortcutGrid, HorizontalCarousel, StepProgress, Timeline, ResultView, SheetMessage
+│   │   ├── atoms/           # Button, PillButton, WondrIcon, AppText, IconTile, Badge, Card, Divider, Brand, PartnerMarks, CarouselDots, SheetHandle, Skeleton, ProgressRing
+│   │   ├── molecules/       # TextField, PinInput, ActionTile, StatusCard, ListRow, InfoRow, SectionHeading, InlineAlert, HintCard, ShortcutTile, SearchField, IconLabelButton, SegmentedControl, Loading/Error/EmptyState, SkeletonGroup, PullToRefreshList
+│   │   ├── organisms/       # ScreenHeader (termasuk varian besar), ConfirmDialog, BottomSheetModal, SnapSheet (kartu bawah yang bisa ditarik), ShortcutGrid, HorizontalCarousel, StepProgress, Timeline, ResultView, SheetMessage
 │   │   └── templates/       # ScreenTemplate, ScreenFooter
-│   ├── hooks/               # useScreenStyles, useAndroidBack, useTimeout, useCooldown, useLatestRef, useCopyToClipboard, useElapsedSeconds, useKeyboardOverlap, useAsyncAction, useAbortableRequest, usePaginatedList
+│   ├── hooks/               # useScreenStyles, useAndroidBack, useTimeout, useCooldown, useLatestRef, useCopyToClipboard, useElapsedSeconds, useKeyboardOverlap, useAsyncAction, useAbortableRequest
 │   ├── constants/           # Teks tetap bersama (teks legal BNI)
 │   ├── theme/               # Warna, font, gambar, gaya global, spacing, radius, typography
 │   ├── types/               # Tipe bersama (IconName, Shortcut, CardStatus, dll.)
@@ -212,6 +239,7 @@ src/
 ├── lib/                     # Infrastruktur
 │   ├── config/              # Alamat backend
 │   ├── http/                # Klien HTTP dan format respons API
+│   ├── storage/             # secureStorage: satu-satunya akses ke SecureStore (get, set, remove)
 │   └── device/              # ID perangkat
 └── assets/
     ├── fonts/               # Font antarmuka
@@ -233,6 +261,32 @@ Aturan saat menambah store:
 - Satu store per fitur, di folder fiturnya, dengan setter dan getter di dalam store.
 - Setter hanya dipanggil oleh service fitur itu, bukan oleh layar.
 - Bukan untuk token, data dari server, isi form, atau params layar. Jangan memakai `persist` untuk data auth.
+
+### Data dari server
+
+Data dari server yang perlu di-cache memakai TanStack Query, sedangkan state aplikasi seperti status login tetap di Zustand. Contohnya [reportQueries.ts](src/features/report/reportQueries.ts).
+
+- Query tiap fitur ada di `src/features/<fitur>/<fitur>Queries.ts`, berupa fungsi opsi (`queryOptions` / `infiniteQueryOptions`) yang dipakai layar lewat `useQuery` / `useInfiniteQuery`.
+- Teruskan `signal` ke request, supaya request dibatalkan saat layar ditutup.
+- Setelah data di server berubah, panggil `invalidateQueries` dengan key fitur itu, misalnya `reportKeys.all`.
+- Jangan menyimpan cache ke perangkat dan jangan memasukkan token atau nomor HP ke query key.
+- Data belum ada: tampilkan skeleton. Data lama sudah ada: tetap tampilkan selagi diperbarui.
+
+### Data di SecureStore
+
+Semua data yang disimpan di HP terdaftar di [secureStorage.ts](src/lib/storage/secureStorage.ts).
+
+| Kebutuhan | Tulis |
+|---|---|
+| Membaca | `getSecureItem('deviceId')`, hasilnya `null` kalau belum ada |
+| Menyimpan | `setSecureItem('deviceId', value)` |
+| Menghapus | `removeSecureItem('deviceId')` |
+
+- `expo-secure-store` hanya diimpor di `secureStorage.ts`.
+- Untuk data baru, tambahkan satu nama di `SecureItem` dan satu baris di `items`.
+- Jangan mengubah key atau opsi yang sudah dirilis, karena data di HP pengguna tidak akan terbaca lagi.
+- Token biometrik hanya diakses lewat `BiometricVault`, supaya urutan simpan dan hapusnya terjaga.
+- Ketiga fungsi tidak menangkap error. Pemanggil yang menentukan apakah kegagalan boleh diabaikan.
 
 ### Menambah layar
 

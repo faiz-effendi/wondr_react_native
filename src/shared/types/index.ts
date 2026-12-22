@@ -20,4 +20,5 @@ export interface Shortcut {
   icon: IconName;
   color?: string;
   intent?: CardIntent;
+  onPress?: () => void;
 }

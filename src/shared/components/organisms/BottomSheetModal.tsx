@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors } from '../../theme/colors';
 import useKeyboardOverlap from '../../hooks/useKeyboardOverlap';
 import useScreenStyles from '../../hooks/useScreenStyles';
+import SheetHandle from '../atoms/SheetHandle';
 
 const createStyles = (u: number) => StyleSheet.create({
   root: { flex: 1, justifyContent: 'flex-end' },
@@ -13,7 +14,7 @@ const createStyles = (u: number) => StyleSheet.create({
     width: '100%', maxWidth: 480, alignSelf: 'center', backgroundColor: colors.white,
     borderTopLeftRadius: 28 * u, borderTopRightRadius: 28 * u, paddingHorizontal: 24 * u, paddingTop: 12 * u,
   },
-  handle: { alignSelf: 'center', width: 40 * u, height: 4 * u, borderRadius: 2 * u, backgroundColor: colors.line, marginBottom: 20 * u },
+  handle: { marginBottom: 20 * u },
 });
 
 interface BottomSheetModalProps {
@@ -56,7 +57,7 @@ export default function BottomSheetModal({ visible, onClose, dismissable = true,
           paddingBottom: bottomPadding,
           transform: [{ translateY: progress.interpolate({ inputRange: [0, 1], outputRange: [420 * unit, 0] }) }],
         }]}>
-          <View style={styles.handle} />
+          <SheetHandle style={styles.handle} />
           {children}
         </Animated.View>
       </View>

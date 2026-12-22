@@ -22,6 +22,7 @@ export function HomeRoute() {
         onOpenAccount={accountId => navigationRef.navigate('accountDetail', { accountId })}
         onOpenPortfolio={() => navigationRef.navigate('portfolio')}
         onOpenPromo={promoId => navigationRef.navigate('promoDetail', { promoId })}
+        onOpenBranches={() => navigationRef.navigate('nearestBranch')}
       />
     </SessionOnly>
   );
