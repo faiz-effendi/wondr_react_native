@@ -99,7 +99,14 @@ export default function PullToRefreshList<T>({ onRefresh, header, contentContain
       ListHeaderComponent={
         <>
           {hasRing && (
-            <View style={styles.ringSpace} accessible={refreshing} accessibilityLabel={refreshing ? 'Memperbarui…' : undefined}>
+            // Always a native view. Otherwise it only becomes one when `accessible` turns on, and moving the ring into it
+            // crashes Android when the screen closes in the same frame (a session that is refused at once).
+            <View
+              collapsable={false}
+              style={styles.ringSpace}
+              accessible={refreshing}
+              accessibilityLabel={refreshing ? 'Memperbarui…' : undefined}
+            >
               <ProgressRing
                 progress={scrollY.interpolate({ inputRange: [0, ringHeight], outputRange: [1, 0], extrapolate: 'clamp' })}
                 spinning={refreshing}
