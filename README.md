@@ -18,6 +18,7 @@ Fitur utama:
 | UI | Komponen React Native, React Native Safe Area Context, Expo Font untuk TT Interphases, dan MaterialCommunityIcons melalui Expo Vector Icons |
 | Navigasi dan state | React Navigation 7 (native stack) di `AppNavigator`, dengan `react-native-screens`. Status login dan biometrik ada di store Zustand `useAuthStore`, yang hanya ditulis oleh `CustomerAuth`. `NavigationSession` berisi alur masuk dan keluar. `useSyncExternalStore` membaca state `CallController`. `CallProvider` membagikan state panggilan ke layar |
 | HTTP | `fetch` dan `AbortController` lewat `apiRequest`, dengan timeout, bearer token, dan pemetaan error API. wondr Care memakai envelope `{ success, data }`, sedangkan core-sim mengembalikan JSON langsung |
+| Cache data server | TanStack Query 5, hanya di memori. Dipakai untuk Riwayat laporan dan dikosongkan saat sesi nasabah berakhir |
 | Penyimpanan dan biometrik | Expo SecureStore untuk penyimpanan native terenkripsi, termasuk refresh token login biometrik. Expo Crypto untuk UUID perangkat. Expo Local Authentication untuk verifikasi sidik jari saat mengaktifkan dan memakai login biometrik |
 | Signaling | Socket.IO lewat WebSocket. Menerima perubahan status panggilan dan antrean, event persetujuan rekaman, serta nomor laporan dari agen |
 | Media dan audio | `react-native-webrtc` mengambil audio mikrofon. `mediasoup-client` mengirim dan menerima audio melalui SFU. `react-native-incall-manager` mengatur sesi audio dan perpindahan speaker |
@@ -168,7 +169,7 @@ Pengujian panggilan membutuhkan izin mikrofon dan agen yang siap menerima di kon
 - Tombol kembali dari **Bantuan** menuju **Beranda** saat dibuka lewat **Help** dengan sesi aktif. Dari jalur sebelum login, tombol kembali menuju halaman sambutan.
 - **Blokir kartu di wondr** dan **Lupa / reset PIN** langsung membuka **Pengaturan Kartu** saat sesi aktif. Jika pengguna belum login, biometrik yang berhasil membuka Pengaturan Kartu. Tanpa biometrik atau saat token biometrik ditolak, aplikasi membuka form **Masuk**. Login dari form tetap menuju Beranda setelah berhasil. Prompt yang dibatalkan atau koneksi bermasalah menampilkan pesan di Bantuan. Tombol kembali dari Pengaturan Kartu menuju Beranda. Aksi kartu pada layar ini merupakan simulasi UI.
 - **Cek laporan** memakai `POST /api/guest/tickets/lookup` dengan `{ ticketNumber, phone }`. Nomor HP harus cocok dengan nomor yang dicatat CS. Jika ditemukan, aplikasi menampilkan status, progres, detail, dan riwayat pembaruan publik. Tanggal target dan ringkasan penyelesaian tampil saat dikirim oleh API. [Rencana implementasi cek laporan](execution_plans/feat_voip/guest_report_history_execution_plan.md)
-- **Riwayat laporan** muncul di **Beranda → Help → Bantuan** saat sesi nasabah aktif. Aplikasi membaca daftar berhalaman dari `GET /api/me/tickets` dan detail laporan terpilih dari `GET /api/me/tickets/{ticketNo}` memakai Customer JWT. Detail menampilkan progres, status, dan pembaruan publik. Data laporan ada di memori layar dan dibuang saat pengguna kembali dari daftar atau sesi berakhir.
+- **Riwayat laporan** muncul di **Beranda → Help → Bantuan** saat sesi nasabah aktif. Aplikasi membaca daftar berhalaman dari `GET /api/me/tickets` dan detail laporan terpilih dari `GET /api/me/tickets/{ticketNo}` memakai Customer JWT. Detail menampilkan progres, status, dan pembaruan publik. Laporan yang sudah dimuat disimpan di cache memori: dalam 1 menit tampil lagi tanpa request, setelah itu data lama tampil selagi yang baru diambil. Tarik daftar ke bawah untuk memperbarui kapan saja. Kalau pembaruan gagal, data lama tetap tampil dengan pesan **Laporan belum diperbarui**. Cache dianggap lama setelah telepon CS, dibuang setelah 5 menit tidak dibuka, dan dihapus saat Keluar, Log out, atau sesi berakhir.
 
 ## Struktur proyek
 
@@ -177,7 +178,8 @@ Kode dikelompokkan per fitur. Setiap fitur tinggal di satu folder, dan kode yang
 ```text
 src/
 ├── app/                     # Perakitan aplikasi
-│   ├── App.tsx              # SafeAreaProvider dan CallProvider
+│   ├── App.tsx              # SafeAreaProvider, QueryClientProvider, dan CallProvider
+│   ├── queryClient.ts       # Cache TanStack Query, dikosongkan saat status login berubah
 │   └── navigation/          # AppNavigator (daftar route), routes.ts (nama dan params), navigationRef, NavigationSession, SessionOnly
 │       └── routes/          # Pembungkus tiap layar: mengisi props dari store dan params, dan menentukan tujuan kembali
 ├── features/                # Satu folder per fitur, masing-masing punya index.ts
@@ -196,15 +198,16 @@ src/
 │   │   └── components/      # DashboardHeader, AccountSection, AccountCard, PromoSection, PromoCard, TopUps, EntryList
 │   ├── support/             # Layar Bantuan
 │   ├── report/              # Form cek laporan, detail, dan riwayat pembaruan
-│   │   └── components/      # ReportContents, ReportListItem, ReportDetailOverlay
+│   │   ├── reportQueries.ts # Key, umur cache, dan cara mengambil daftar serta detail laporan
+│   │   └── components/      # ReportContents, ReportListItem, ReportDetailOverlay, ReportListSkeleton, ReportDetailSkeleton
 │   └── splash/              # Layar pembuka
 ├── shared/                  # UI generik dan utilitas; tidak tahu soal fitur apa pun
 │   ├── components/          # Komponen UI bertingkat (atomic design), di-re-export oleh index.ts
-│   │   ├── atoms/           # Button, PillButton, WondrIcon, AppText, IconTile, Badge, Card, Divider, Brand, PartnerMarks, CarouselDots
-│   │   ├── molecules/       # TextField, PinInput, ActionTile, StatusCard, ListRow, InfoRow, SectionHeading, InlineAlert, HintCard, ShortcutTile, SearchField, IconLabelButton, SegmentedControl, Loading/Error/EmptyState
+│   │   ├── atoms/           # Button, PillButton, WondrIcon, AppText, IconTile, Badge, Card, Divider, Brand, PartnerMarks, CarouselDots, Skeleton
+│   │   ├── molecules/       # TextField, PinInput, ActionTile, StatusCard, ListRow, InfoRow, SectionHeading, InlineAlert, HintCard, ShortcutTile, SearchField, IconLabelButton, SegmentedControl, Loading/Error/EmptyState, SkeletonGroup, PullToRefresh
 │   │   ├── organisms/       # ScreenHeader (termasuk varian besar), ConfirmDialog, BottomSheetModal, ShortcutGrid, HorizontalCarousel, StepProgress, Timeline, ResultView, SheetMessage
 │   │   └── templates/       # ScreenTemplate, ScreenFooter
-│   ├── hooks/               # useScreenStyles, useAndroidBack, useTimeout, useCooldown, useLatestRef, useCopyToClipboard, useElapsedSeconds, useKeyboardOverlap, useAsyncAction, useAbortableRequest, usePaginatedList
+│   ├── hooks/               # useScreenStyles, useAndroidBack, useTimeout, useCooldown, useLatestRef, useCopyToClipboard, useElapsedSeconds, useKeyboardOverlap, useAsyncAction, useAbortableRequest
 │   ├── constants/           # Teks tetap bersama (teks legal BNI)
 │   ├── theme/               # Warna, font, gambar, gaya global, spacing, radius, typography
 │   ├── types/               # Tipe bersama (IconName, Shortcut, CardStatus, dll.)
@@ -234,6 +237,16 @@ Aturan saat menambah store:
 - Satu store per fitur, di folder fiturnya, dengan setter dan getter di dalam store.
 - Setter hanya dipanggil oleh service fitur itu, bukan oleh layar.
 - Bukan untuk token, data dari server, isi form, atau params layar. Jangan memakai `persist` untuk data auth.
+
+### Data dari server
+
+Data dari server yang perlu di-cache memakai TanStack Query, sedangkan state aplikasi seperti status login tetap di Zustand. Contohnya [reportQueries.ts](src/features/report/reportQueries.ts).
+
+- Query tiap fitur ada di `src/features/<fitur>/<fitur>Queries.ts`, berupa fungsi opsi (`queryOptions` / `infiniteQueryOptions`) yang dipakai layar lewat `useQuery` / `useInfiniteQuery`.
+- Teruskan `signal` ke request, supaya request dibatalkan saat layar ditutup.
+- Setelah data di server berubah, panggil `invalidateQueries` dengan key fitur itu, misalnya `reportKeys.all`.
+- Jangan menyimpan cache ke perangkat dan jangan memasukkan token atau nomor HP ke query key.
+- Data belum ada: tampilkan skeleton. Data lama sudah ada: tetap tampilkan selagi diperbarui.
 
 ### Data di SecureStore
 
