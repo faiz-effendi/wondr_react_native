@@ -18,6 +18,7 @@ import { isUnauthorized } from "@/lib/http/apiErrors";
 import type { GetReportAccessToken } from "../../api";
 import ReportDetailOverlay from "../../components/ReportDetailOverlay";
 import ReportListItem from "../../components/ReportListItem";
+import ReportListSkeleton from "../../components/ReportListSkeleton";
 import { canRetry, getErrorMessage } from "../../reportErrors";
 import { reportDetailOptions, reportListOptions } from "../../reportQueries";
 import { createStyles } from "./styles";
@@ -84,7 +85,7 @@ export default function ReportHistoryScreen({
       onRetry={accessDenied ? undefined : () => void list.refetch()}
     />
   ) : (
-    <LoadingState label="Memuat laporan…" />
+    <ReportListSkeleton />
   );
   const outdated =
     reports && listError && list.isRefetchError ? (

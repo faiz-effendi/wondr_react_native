@@ -9,7 +9,8 @@ import type { ReportSummary } from '../api';
 import { categoryLabels, statusLabels } from '../reportPresentation';
 import { ReportCardHeader } from './ReportContents';
 
-const createStyles = (u: number) => StyleSheet.create({
+/** Also used by ReportListSkeleton, so its cards stay the same size. */
+export const createReportItemStyles = (u: number) => StyleSheet.create({
   card: {
     backgroundColor: colors.white,
     borderRadius: 22 * u,
@@ -32,7 +33,7 @@ interface ReportListItemProps {
 
 /** One report in Riwayat laporan. Memoised: loading the next page does not re-render the items already shown. */
 function ReportListItem({ report, onOpen }: ReportListItemProps) {
-  const { unit, styles } = useScreenStyles(createStyles);
+  const { unit, styles } = useScreenStyles(createReportItemStyles);
 
   return (
     <Button

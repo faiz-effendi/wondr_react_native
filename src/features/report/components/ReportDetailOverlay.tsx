@@ -1,11 +1,12 @@
 import type { StyleProp, ViewStyle } from 'react-native';
 import { ScrollView, StyleSheet } from 'react-native';
-import { ErrorState, InlineAlert, LoadingState } from '@/shared/components';
+import { ErrorState, InlineAlert } from '@/shared/components';
 import useScreenStyles from '@/shared/hooks/useScreenStyles';
 import { colors } from '@/shared/theme/colors';
 import type { ReportDetail } from '../api';
 import { canRetry, getErrorMessage } from '../reportErrors';
 import ReportContents from './ReportContents';
+import ReportDetailSkeleton from './ReportDetailSkeleton';
 
 const createStyles = (u: number) => StyleSheet.create({
   detailContent: { gap: 16 * u },
@@ -39,7 +40,7 @@ export default function ReportDetailOverlay({ report, error, contentStyle, onRet
       ) : error ? (
         <ErrorState message={getErrorMessage(error, true)} onRetry={unavailable ? undefined : onRetry} />
       ) : (
-        <LoadingState label="Memuat detail laporan…" />
+        <ReportDetailSkeleton />
       )}
     </ScrollView>
   );
