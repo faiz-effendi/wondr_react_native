@@ -7,7 +7,7 @@ Fitur utama:
 - Login dengan nomor HP dan kata sandi akun training, dengan pilihan biometrik setelah diaktifkan.
 - Halaman **Bantuan** dengan layanan blokir kartu dan ganti PIN.
 - **Telepon CS** dari **Bantuan** untuk nasabah dan tamu. Nasabah membuka Bantuan lewat **Help** di Beranda.
-- **Riwayat laporan** untuk nasabah dan **Cek laporan** untuk tamu dari Bantuan.
+- **Riwayat laporan** untuk nasabah dan **Cek laporan** untuk tamu dari Bantuan. Nomor laporan yang pernah dicek tamu muncul lagi saat kolom nomor ditekan.
 
 ## Tech stack
 
@@ -18,7 +18,8 @@ Fitur utama:
 | UI | Komponen React Native, React Native Safe Area Context, Expo Font untuk TT Interphases, dan MaterialCommunityIcons melalui Expo Vector Icons |
 | Navigasi dan state | React Navigation 7 (native stack) di `AppNavigator`, dengan `react-native-screens`. Status login dan biometrik ada di store Zustand `useAuthStore`, yang hanya ditulis oleh `CustomerAuth`. Status kartu simulasi ada di `useCardStore`. Kedua store memakai Immer. `NavigationSession` berisi alur masuk dan keluar. `useSyncExternalStore` membaca state `CallController`. `CallProvider` membagikan state panggilan ke layar |
 | HTTP | `fetch` dan `AbortController` lewat `apiRequest`, dengan timeout, bearer token, dan pemetaan error API. wondr Care memakai envelope `{ success, data }`, sedangkan core-sim mengembalikan JSON langsung |
-| Cache data server | TanStack Query 5, hanya di memori. Dipakai untuk Riwayat laporan, daftar kantor cabang, dan posisi pengguna di peta, dan dikosongkan saat sesi nasabah berakhir |
+| Cache data server | TanStack Query 5, hanya di memori. Dipakai untuk Riwayat laporan, nomor laporan tersimpan, daftar kantor cabang, dan posisi pengguna di peta, dan dikosongkan saat sesi nasabah berakhir |
+| Riwayat nomor tamu | Cloud Firestore lewat `firebase/firestore/lite` (JavaScript saja, tanpa modul native). Aksesnya diatur [firestore.rules](firestore.rules) |
 | Peta dan lokasi | Leaflet 1.9 di dalam `react-native-webview`, dengan gambar peta dari OpenStreetMap. Expo Location untuk posisi pengguna |
 | Penyimpanan dan biometrik | Expo SecureStore untuk penyimpanan native terenkripsi, termasuk refresh token login biometrik. Expo Crypto untuk UUID perangkat. Expo Local Authentication untuk verifikasi sidik jari saat mengaktifkan dan memakai login biometrik |
 | Signaling | Socket.IO lewat WebSocket. Menerima perubahan status panggilan dan antrean, event persetujuan rekaman, serta nomor laporan dari agen |
@@ -42,6 +43,7 @@ Penyimpanan lokal di Android dan iOS menggunakan **Expo SecureStore** lewat [sec
 | Panggilan aktif | SecureStore `wondr.activeCall` berisi `uuid`, `callToken`, dan `expiresAt`. Rekaman lokal mendukung pemulihan panggilan dan dibersihkan saat panggilan berakhir atau di-reset. Kredensial TURN dan state media berada di memori. |
 | Form login dan cek laporan | Nomor HP dan kata sandi hanya berada di state form **Masuk** dan dikosongkan setelah login berhasil. Aplikasi tidak menyimpan riwayat login, akun terakhir, atau nomor HP. Nomor HP untuk cek laporan ada di state layar dan dibersihkan setelah lookup berhasil atau saat keluar. |
 | Lokasi pengguna | Cache memori TanStack Query. Dibuang 5 menit setelah layar **ATM & cabang terdekat** ditutup, atau saat sesi berakhir. Dipakai untuk titik biru dan jarak, tidak disimpan, dan tidak dikirim ke server aplikasi. Gambar peta di area yang dilihat diminta ke OpenStreetMap. |
+| Nomor laporan tersimpan | Cloud Firestore, di `guest_ticket_history/{ID perangkat}/tickets/{nomor laporan}`. Isinya nomor laporan, status, dan waktu terakhir dicek, disimpan setiap kali **Cek laporan** tamu berhasil. Nomor HP tidak dikirim. Statusnya bisa tertinggal dari wondr Care sampai laporan dicek lagi. Dihapus dengan tanda silang di daftar. Kalau aplikasi di-uninstall, ID perangkat berganti dan daftar lama tidak bisa dibuka lagi dari aplikasi. |
 | Autofill OS | Kolom login memakai `autoComplete` `tel` dan `current-password`, sehingga Autofill atau password manager Android bisa menawarkan menyimpan kredensial. Data itu dikelola OS, dan Log out aplikasi tidak menghapusnya. |
 
 **Log out** lewat tombol di header Beranda meminta konfirmasi dulu ("Keluar dari akun?"). **Batal** atau tombol kembali saat popup terbuka hanya menutup popup. Setelah dikonfirmasi:
@@ -69,6 +71,17 @@ Login dengan nomor HP dan kata sandi dapat dipakai lagi ketika refresh token dit
 - Node.js 22.13+ (seri 22), 24.3+ (seri 24), atau 26+.
 - Android SDK dan JDK 17 untuk build Android.
 - HP Android dengan **USB debugging** aktif, terhubung lewat kabel USB.
+
+## Menyiapkan Firestore
+
+Tanpa langkah ini aplikasi tetap jalan, hanya nomor laporan tersimpan yang tidak muncul.
+
+1. Di Firebase console, buka **Project settings → Your apps** dan tambahkan app **Web**.
+2. Salin [.env.example](.env.example) menjadi `.env`, lalu isi dari `firebaseConfig` yang ditampilkan. `.env` tidak di-commit. Jangan pernah memasukkan service account key ke aplikasi.
+3. Tempel isi [firestore.rules](firestore.rules) ke **Firestore Database → Rules**, lalu **Publish**. Ulangi setiap kali file itu berubah.
+4. Jalankan ulang Metro dengan `--clear` supaya `.env` terbaca. Build release membacanya saat proses build.
+
+Tamu tidak login, jadi ID perangkat yang acak berfungsi sebagai kunci: siapa pun yang tahu ID itu bisa membaca dan menghapus daftarnya. Jangan menulis ID perangkat ke log, query key, atau layar.
 
 ## Menjalankan proyek
 
@@ -223,12 +236,14 @@ src/
 │   │   └── components/      # BranchExplorer (peta dan kartu), BranchMap, BranchList, BranchDetail
 │   ├── support/             # Layar Bantuan
 │   ├── report/              # Form cek laporan, detail, dan riwayat pembaruan
-│   │   ├── reportQueries.ts # Key, umur cache, dan cara mengambil daftar serta detail laporan
-│   │   └── components/      # ReportContents, ReportListItem, ReportDetailOverlay, ReportListSkeleton, ReportDetailSkeleton
+│   │   ├── reportQueries.ts # Key, umur cache, dan cara mengambil daftar, detail laporan, dan nomor tersimpan
+│   │   ├── ticketHistoryApi.ts # Nomor laporan tersimpan di Firestore: ambil, simpan, hapus
+│   │   ├── hooks/           # useTicketHistory: nomor tersimpan dan aksinya untuk layar Cek laporan
+│   │   └── components/      # TicketHistoryDropdown, ReportContents, ReportListItem, ReportDetailOverlay, ReportListSkeleton, ReportDetailSkeleton
 │   └── splash/              # Layar pembuka
 ├── shared/                  # UI generik dan utilitas; tidak tahu soal fitur apa pun
 │   ├── components/          # Komponen UI bertingkat (atomic design), di-re-export oleh index.ts
-│   │   ├── atoms/           # Button, PillButton, WondrIcon, AppText, IconTile, Badge, Card, Divider, Brand, PartnerMarks, CarouselDots, SheetHandle, Skeleton, ProgressRing
+│   │   ├── atoms/           # Button, PillButton, WondrIcon, AppText, IconTile, Badge, Card, Divider, Brand, PartnerMarks, CarouselDots, SheetHandle, Skeleton, ProgressRing, StatusDot
 │   │   ├── molecules/       # TextField, PinInput, ActionTile, StatusCard, ListRow, InfoRow, SectionHeading, InlineAlert, HintCard, ShortcutTile, SearchField, IconLabelButton, SegmentedControl, Loading/Error/EmptyState, SkeletonGroup, PullToRefreshList
 │   │   ├── organisms/       # ScreenHeader (termasuk varian besar), ConfirmDialog, BottomSheetModal, SnapSheet (kartu bawah yang bisa ditarik), ShortcutGrid, HorizontalCarousel, StepProgress, Timeline, ResultView, SheetMessage
 │   │   └── templates/       # ScreenTemplate, ScreenFooter
@@ -238,7 +253,8 @@ src/
 │   ├── types/               # Tipe bersama (IconName, Shortcut, CardStatus, dll.)
 │   └── utils/               # noop, formatter tanggal, durasi, dan rupiah, serta penggabungan list
 ├── lib/                     # Infrastruktur
-│   ├── config/              # Alamat backend
+│   ├── config/              # Alamat backend dan config Firebase
+│   ├── firebase/            # getDb: satu-satunya tempat Firebase dimulai
 │   ├── http/                # Klien HTTP dan format respons API
 │   ├── storage/             # secureStorage: satu-satunya akses ke SecureStore (get, set, remove)
 │   └── device/              # ID perangkat
