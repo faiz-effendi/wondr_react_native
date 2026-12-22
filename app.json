@@ -40,6 +40,15 @@
       [
         "expo-local-authentication",
         { "faceIDPermission": "Izinkan wondr memakai Face ID untuk masuk." }
+      ],
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Izinkan wondr memakai lokasimu untuk menampilkan kantor cabang BNI terdekat.",
+          "locationAlwaysAndWhenInUsePermission": false,
+          "locationAlwaysPermission": false,
+          "motionUsagePermission": false
+        }
       ]
     ]
   }
