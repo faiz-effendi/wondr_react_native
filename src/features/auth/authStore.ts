@@ -1,8 +1,12 @@
-import { create } from 'zustand';
-import { immer } from 'zustand/middleware/immer';
+import { create } from "zustand";
+import { immer } from "zustand/middleware/immer";
 
 /** What the UI needs to know about the customer session. Never put a token here. */
-const initialState = { signedIn: false, canEnableBiometrics: false, biometricsEnabled: false };
+const initialState = {
+  signedIn: false,
+  canEnableBiometrics: false,
+  biometricsEnabled: false,
+};
 type AuthState = typeof initialState;
 
 type AuthStore = AuthState & {
@@ -14,9 +18,17 @@ type AuthStore = AuthState & {
 };
 
 // Immer: a setter changes `state` directly, and Immer makes the new state from that.
-export const useAuthStore = create<AuthStore>()(immer((set, get) => ({
-  ...initialState,
-  setAuth: patch => set(state => { Object.assign(state, patch); }),
-  getAuth: () => get(),
-  resetAuth: () => set(state => { Object.assign(state, initialState); }),
-})));
+export const useAuthStore = create<AuthStore>()(
+  immer((set, get) => ({
+    ...initialState,
+    setAuth: (patch) =>
+      set((state) => {
+        Object.assign(state, patch);
+      }),
+    getAuth: () => get(),
+    resetAuth: () =>
+      set((state) => {
+        Object.assign(state, initialState);
+      }),
+  })),
+);
