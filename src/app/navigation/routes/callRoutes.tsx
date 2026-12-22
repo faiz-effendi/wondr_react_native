@@ -1,0 +1,113 @@
+import { useCallback, useEffect } from 'react';
+import { Alert } from 'react-native';
+import { useIsFocused } from '@react-navigation/native';
+import type { NativeStackScreenProps } from '@react-navigation/native-stack';
+import { CallReasonScreen, CallScreen, CallWaitingScreen, useCall } from '@/features/call';
+import type { CallReason, ConsentDecision } from '@/features/call';
+import useAndroidBack from '@/shared/hooks/useAndroidBack';
+import { useNavigationSession } from '../NavigationSession';
+import { currentRoute, replaceFrom, returnToSupport } from '../navigationRef';
+import type { CallOrigin, RootStackParamList, RouteName } from '../routes';
+
+const callRoutes: (RouteName | undefined)[] = ['callReason', 'callWaiting', 'call'];
+
+/** What the three call screens share: starting a call, and where leaving the flow goes. */
+function useCallFlow(origin: CallOrigin) {
+  const { auth, authState, resetToWelcome } = useNavigationSession();
+  const { startGuestCall, startCustomerCall, reset } = useCall();
+  const needsSignIn = origin === 'customer' && !authState.signedIn;
+
+  const leave = useCallback(() => {
+    // reset() makes the waiting screen report "cancelled", which leaves again: only the first one may navigate.
+    if (!callRoutes.includes(currentRoute())) return;
+    if (origin === 'customer' && !auth.getSnapshot().signedIn) {
+      resetToWelcome();
+    } else {
+      reset();
+      returnToSupport();
+    }
+  }, [auth, origin, reset, resetToWelcome]);
+
+  /** False when the customer session has ended: the flow is left instead. */
+  function start(reason: CallReason, consent: ConsentDecision): boolean {
+    if (origin === 'guest') {
+      void startGuestCall(reason, consent);
+      return true;
+    }
+    if (!auth.getSnapshot().signedIn) {
+      leave();
+      return false;
+    }
+    void startCustomerCall(reason, auth.getAccessToken, consent);
+    return true;
+  }
+
+  return { needsSignIn, exitLabel: needsSignIn ? 'Masuk kembali' : 'Kembali ke Bantuan', leave, start };
+}
+
+export function CallReasonRoute({ route }: NativeStackScreenProps<RootStackParamList, 'callReason'>) {
+  const { origin } = route.params;
+  const { exitLabel, leave, start } = useCallFlow(origin);
+
+  useAndroidBack(leave, useIsFocused());
+
+  return (
+    <CallReasonScreen
+      onBack={leave}
+      backLabel={exitLabel}
+      onStart={(reason, consent) => {
+        // Start first: the waiting screen treats an idle call as cancelled.
+        if (start(reason, consent)) replaceFrom('callReason', 'callWaiting', { origin, consent });
+      }}
+    />
+  );
+}
+
+export function CallWaitingRoute({ route }: NativeStackScreenProps<RootStackParamList, 'callWaiting'>) {
+  const { origin, consent } = route.params;
+  const { needsSignIn, exitLabel, leave, start } = useCallFlow(origin);
+  const { state, cancel } = useCall();
+  const answered = state.call?.status === 'ONGOING' || state.answeredLocalAt !== null;
+
+  useEffect(() => {
+    if (answered) replaceFrom('callWaiting', 'call', { origin });
+  }, [answered, origin]);
+
+  useAndroidBack(() => {
+    if (state.phase === 'ended' || state.phase === 'idle') {
+      leave();
+      return;
+    }
+    Alert.alert('Batalkan panggilan?', 'Kamu akan keluar dari antrian Customer Service.', [
+      { text: 'Lanjut menunggu', style: 'cancel' },
+      { text: 'Batalkan', style: 'destructive', onPress: () => void cancel() },
+    ]);
+  }, useIsFocused());
+
+  return (
+    <CallWaitingScreen
+      onExit={leave}
+      onRetry={needsSignIn ? undefined : reason => { start(reason, consent); }}
+      exitLabel={origin === 'customer' ? exitLabel : undefined}
+    />
+  );
+}
+
+export function CallRoute({ route }: NativeStackScreenProps<RootStackParamList, 'call'>) {
+  const { exitLabel, leave } = useCallFlow(route.params.origin);
+  const { state, hangUp } = useCall();
+  const finished = state.phase === 'ended' || state.phase === 'idle';
+
+  useAndroidBack(() => {
+    if (finished || state.call?.status !== 'ONGOING') {
+      leave();
+      return;
+    }
+    Alert.alert('Tutup panggilan?', 'Panggilan akan diakhiri.', [
+      { text: 'Lanjutkan', style: 'cancel' },
+      { text: 'Tutup panggilan', style: 'destructive', onPress: () => void hangUp() },
+    ]);
+  }, useIsFocused());
+
+  return <CallScreen onExit={leave} returnPlace="Bantuan" exitLabel={exitLabel} />;
+}
