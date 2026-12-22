@@ -7,3 +7,5 @@ ios/
 AI_CONTEXT.md
 design/
 execution_plans/
+# Firebase settings, see .env.example
+.env
