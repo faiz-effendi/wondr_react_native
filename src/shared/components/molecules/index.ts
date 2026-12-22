@@ -9,6 +9,7 @@ export { default as InlineAlert } from './InlineAlert';
 export { default as ListRow } from './ListRow';
 export { default as LoadingState } from './LoadingState';
 export { default as PinInput } from './PinInput';
+export { default as PullToRefresh } from './PullToRefresh';
 export { default as SearchField } from './SearchField';
 export { default as SectionHeading } from './SectionHeading';
 export { default as SegmentedControl } from './SegmentedControl';

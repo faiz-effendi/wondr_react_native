@@ -1,5 +1,9 @@
 import { useEffect, useState } from "react";
-import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
+import {
+  useInfiniteQuery,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 import {
   FlatList,
   View,
@@ -10,6 +14,7 @@ import {
   ErrorState,
   InlineAlert,
   LoadingState,
+  PullToRefresh,
   ScreenTemplate,
 } from "@/shared/components";
 import useScreenStyles from "@/shared/hooks/useScreenStyles";
@@ -20,7 +25,11 @@ import ReportDetailOverlay from "../../components/ReportDetailOverlay";
 import ReportListItem from "../../components/ReportListItem";
 import ReportListSkeleton from "../../components/ReportListSkeleton";
 import { canRetry, getErrorMessage } from "../../reportErrors";
-import { reportDetailOptions, reportListOptions } from "../../reportQueries";
+import {
+  reportDetailOptions,
+  reportKeys,
+  reportListOptions,
+} from "../../reportQueries";
 import { createStyles } from "./styles";
 
 interface ReportHistoryScreenProps {
@@ -41,6 +50,7 @@ export default function ReportHistoryScreen({
 }: ReportHistoryScreenProps) {
   const { unit, styles } = useScreenStyles(createStyles);
   const insets = useSafeAreaInsets();
+  const queryClient = useQueryClient();
   const [openTicket, setOpenTicket] = useState<string | null>(null);
   const list = useInfiniteQuery(reportListOptions(getAccessToken));
   const detail = useQuery(reportDetailOptions(openTicket, getAccessToken));
@@ -59,6 +69,11 @@ export default function ReportHistoryScreen({
   }
 
   useAndroidBack(handleBack);
+
+  /** Loads the list again. The stored details are outdated too: they load again when opened. */
+  function refreshReports() {
+    return queryClient.invalidateQueries({ queryKey: reportKeys.all });
+  }
 
   // The sign-in form is about to open: no error message for that.
   const listError = sessionExpired ? null : list.error;
@@ -136,6 +151,7 @@ export default function ReportHistoryScreen({
             keyExtractor={(report) => report.ticketNumber}
             contentContainerStyle={contentStyle}
             ItemSeparatorComponent={ReportSeparator}
+            refreshControl={<PullToRefresh onRefresh={refreshReports} />}
             ListHeaderComponent={outdated}
             ListEmptyComponent={empty}
             ListFooterComponent={footer}
