@@ -16,7 +16,7 @@ Fitur utama:
 | Mobile | Expo SDK 58, React Native 0.88.1 dengan Hermes dan New Architecture, React 19.3, TypeScript 6 mode `strict` |
 | Build dan pengembangan | Node.js dan npm, Metro, Expo Dev Client, Expo Prebuild, serta Android SDK, NDK, dan Gradle |
 | UI | Komponen React Native, React Native Safe Area Context, Expo Font untuk TT Interphases, dan MaterialCommunityIcons melalui Expo Vector Icons |
-| Navigasi dan state | `useState` di `AppNavigator`. `useSyncExternalStore` membaca state `CustomerAuth` dan `CallController`. `CallProvider` membagikan state panggilan ke layar |
+| Navigasi dan state | React Navigation 7 (native stack) di `AppNavigator`, dengan `react-native-screens`. `NavigationSession` membagikan sesi nasabah ke route. `useSyncExternalStore` membaca state `CustomerAuth` dan `CallController`. `CallProvider` membagikan state panggilan ke layar |
 | HTTP | `fetch` dan `AbortController` lewat `apiRequest`, dengan timeout, bearer token, dan pemetaan error API. wondr Care memakai envelope `{ success, data }`, sedangkan core-sim mengembalikan JSON langsung |
 | Penyimpanan dan biometrik | Expo SecureStore untuk penyimpanan native dan proteksi biometrik refresh token. Expo Crypto untuk UUID perangkat. Expo Local Authentication untuk verifikasi lokal pada alur kartu |
 | Signaling | Socket.IO lewat WebSocket. Menerima perubahan status panggilan dan antrean, event persetujuan rekaman, serta nomor laporan dari agen |
@@ -178,7 +178,8 @@ Kode dikelompokkan per fitur. Setiap fitur tinggal di satu folder, dan kode yang
 src/
 ├── app/                     # Perakitan aplikasi
 │   ├── App.tsx              # SafeAreaProvider dan CallProvider
-│   └── navigation/          # AppNavigator, sesi nasabah, dan tujuan kembali tiap alur
+│   └── navigation/          # AppNavigator (daftar route), routes.ts (nama dan params), navigationRef, NavigationSession, SessionOnly
+│       └── routes/          # Pembungkus tiap layar: mengisi props dari sesi dan params, dan menentukan tujuan kembali
 ├── features/                # Satu folder per fitur, masing-masing punya index.ts
 │   ├── call/                # Telepon CS: layar, API, signaling, media
 │   │   ├── api/             # Endpoint REST panggilan dan sesi tamu
@@ -214,6 +215,15 @@ src/
     ├── fonts/               # Font antarmuka
     └── images/              # Logo, ornamen, dan gambar promo
 ```
+
+### Menambah layar
+
+1. Buat layarnya di `src/features/<fitur>/screens/` dengan props callback (`onBack`, `onOpen…`). Layar tidak mengimpor React Navigation.
+2. Daftarkan nama dan params-nya di `RootStackParamList` (`src/app/navigation/routes.ts`).
+3. Tulis pembungkusnya di `src/app/navigation/routes/`. Pakai `navigationRef.navigate` untuk maju dan `backFrom` untuk kembali. Bungkus dengan `SessionOnly` kalau layarnya butuh login.
+4. Tambahkan `<Stack.Screen>` di `AppNavigator.tsx`.
+
+Layar tetap hidup saat tertutup layar lain. Kalau layar itu memakai `useAndroidBack` atau punya permintaan yang masih berjalan, batasi dengan `useIsFocused()` dari pembungkusnya.
 
 Setiap layar adalah folder berisi `index.tsx` (komponen) dan `styles.ts` (fungsi `createStyles(u)` yang menyesuaikan ukuran dengan lebar layar). Layar dengan header standar memakai `ScreenTemplate`, yang mengatur safe area, area scroll, keyboard, dan footer.
 
