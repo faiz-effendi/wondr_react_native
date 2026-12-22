@@ -29,7 +29,7 @@ Konfigurasi origin, dependensi, dan modul native ada di [env.ts](src/lib/config/
 
 ## Penyimpanan lokal dan sesi
 
-Penyimpanan lokal di Android dan iOS menggunakan **Expo SecureStore**. State layar dan data sementara panggilan berada di memori proses aplikasi.
+Penyimpanan lokal di Android dan iOS menggunakan **Expo SecureStore** lewat [secureStorage.ts](src/lib/storage/secureStorage.ts), yang berisi daftar semua data tersimpan. State layar dan data sementara panggilan berada di memori proses aplikasi.
 
 | Data | Lokasi dan masa pakai |
 |---|---|
@@ -212,6 +212,7 @@ src/
 ├── lib/                     # Infrastruktur
 │   ├── config/              # Alamat backend
 │   ├── http/                # Klien HTTP dan format respons API
+│   ├── storage/             # secureStorage: satu-satunya akses ke SecureStore (get, set, remove)
 │   └── device/              # ID perangkat
 └── assets/
     ├── fonts/               # Font antarmuka
@@ -233,6 +234,22 @@ Aturan saat menambah store:
 - Satu store per fitur, di folder fiturnya, dengan setter dan getter di dalam store.
 - Setter hanya dipanggil oleh service fitur itu, bukan oleh layar.
 - Bukan untuk token, data dari server, isi form, atau params layar. Jangan memakai `persist` untuk data auth.
+
+### Data di SecureStore
+
+Semua data yang disimpan di HP terdaftar di [secureStorage.ts](src/lib/storage/secureStorage.ts).
+
+| Kebutuhan | Tulis |
+|---|---|
+| Membaca | `getSecureItem('deviceId')`, hasilnya `null` kalau belum ada |
+| Menyimpan | `setSecureItem('deviceId', value)` |
+| Menghapus | `removeSecureItem('deviceId')` |
+
+- `expo-secure-store` hanya diimpor di `secureStorage.ts`.
+- Untuk data baru, tambahkan satu nama di `SecureItem` dan satu baris di `items`.
+- Jangan mengubah key atau opsi yang sudah dirilis, karena data di HP pengguna tidak akan terbaca lagi.
+- Token biometrik hanya diakses lewat `BiometricVault`, supaya urutan simpan dan hapusnya terjaga.
+- Ketiga fungsi tidak menangkap error. Pemanggil yang menentukan apakah kegagalan boleh diabaikan.
 
 ### Menambah layar
 
