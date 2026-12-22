@@ -1,6 +1,3 @@
-import * as LocalAuthentication from "expo-local-authentication";
-import type { LocalAuthenticationError } from "expo-local-authentication";
-import * as SecureStore from "expo-secure-store";
 import { ApiError } from "@/lib/http/httpClient";
 import { isUnauthorized } from "@/lib/http/apiErrors";
 import { useAuthStore } from "../authStore";
@@ -9,51 +6,17 @@ import type {
   CustomerCredentials,
   CustomerSession,
 } from "../api/customerAuthApi";
+import {
+  BiometricVault,
+  isBiometricAvailable,
+  verifyBiometric,
+} from "./biometricVault";
 import { TokenRevoker } from "./tokenRevoker";
 
-/**
- * Refresh token for biometric sign-in. The fingerprint is a gate (expo-local-authentication) in front of this item, not
- * a property of it: an item with requireAuthentication prompts on every read *and* write on Android, and the token must
- * be rewritten after each rotation (the server revokes the old one), which meant two prompts per sign-in and prompts in
- * the middle of a session. Still encrypted with the Android Keystore / iOS Keychain, readable by this app only.
- */
-const SESSION_KEY = "wondr.customer.session";
-const sessionOptions: SecureStore.SecureStoreOptions = {
-  keychainService: "wondr.customer.session",  
-  keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY,
-};
-const BIOMETRIC_MARKER = "wondr.customer.biometricEnabled";
-/** Earlier versions kept the token here. Never read, only deleted together with the rest. */
-const LEGACY_KEY = "wondr.customer.refresh";
-const legacyOptions: SecureStore.SecureStoreOptions = {
-  keychainService: "wondr.customer.biometric",
-};
 const MIN_ACCESS_LIFETIME_MS = 30_000;
 
 const sessionExpired = () =>
   new ApiError(401, "CUSTOMER_SESSION_EXPIRED", "Customer sign-in required");
-
-/** The fingerprint check was cancelled or failed. Not an ApiError: the stored token stays and the user can retry. */
-export class BiometricVerificationError extends Error {
-  reason: LocalAuthenticationError;
-
-  constructor(reason: LocalAuthenticationError) {
-    super("Biometric verification failed");
-    this.name = "BiometricVerificationError";
-    this.reason = reason;
-  }
-}
-
-/** One system prompt: strong (class 3) biometrics only, no device PIN fallback, as the Keystore-bound key required. */
-async function verifyBiometric(promptMessage: string): Promise<void> {
-  const result = await LocalAuthentication.authenticateAsync({
-    promptMessage,
-    cancelLabel: "Batal",
-    disableDeviceFallback: true,
-    biometricsSecurityLevel: "strong",
-  });
-  if (!result.success) throw new BiometricVerificationError(result.error);
-}
 
 /** Owns the tokens. The UI reads the outcome from useAuthStore, which only this class writes. */
 export class CustomerAuth {
@@ -63,10 +26,8 @@ export class CustomerAuth {
   /** A rotation that was still running when the session closed; biometric sign-in waits for it (see closeSession). */
   private rotationSettling: Promise<void> = Promise.resolve();
   private biometricSignInSettling: Promise<void> = Promise.resolve();
-  private vaultUpdate: Promise<void> = Promise.resolve();
-  /** The last vault cleanup did not finish: the biometric key must not be used until it does. */
-  private vaultCleanupPending = false;
   private signingOut: Promise<void> | null = null;
+  private vault = new BiometricVault();
   private revoker = new TokenRevoker();
 
   constructor() {
@@ -77,18 +38,13 @@ export class CustomerAuth {
   initialize = async (): Promise<void> => {
     const generation = this.generation;
     try {
-      const canEnableBiometrics =
-        (await SecureStore.isAvailableAsync()) &&
-        (await LocalAuthentication.getEnrolledLevelAsync()) >=
-          LocalAuthentication.SecurityLevel.BIOMETRIC_STRONG;
-      const marker = canEnableBiometrics
-        ? await SecureStore.getItemAsync(BIOMETRIC_MARKER)
-        : null;
+      const canEnableBiometrics = await isBiometricAvailable();
+      const biometricsEnabled = canEnableBiometrics && (await this.vault.isEnabled());
       if (generation === this.generation) {
-        useAuthStore.getState().setAuth({ canEnableBiometrics, biometricsEnabled: marker === "1" });
+        useAuthStore.getState().setAuth({ canEnableBiometrics, biometricsEnabled });
       }
-      // A logout whose cleanup failed (or was interrupted) can leave the biometric key without its marker.
-      if (canEnableBiometrics && marker !== "1") void this.removeOrphanKey();
+      // A logout whose cleanup failed (or was interrupted) can leave the token without its marker.
+      if (canEnableBiometrics && !biometricsEnabled) void this.vault.removeOrphan();
     } catch {
       // Credentials remain available if the device cannot inspect its biometric store.
     }
@@ -100,7 +56,7 @@ export class CustomerAuth {
     if (generation !== this.generation) throw sessionExpired();
 
     // A credential sign-in may switch accounts. Invalidate the old device unlock before entering Home.
-    await this.configureBiometrics(null);
+    await this.forgetBiometrics();
     if (generation !== this.generation) throw sessionExpired();
     this.session = session;
     useAuthStore.getState().setAuth({ signedIn: true });
@@ -115,10 +71,10 @@ export class CustomerAuth {
     await this.refreshInFlight?.catch(() => undefined);
     const current = this.session;
     if (!current) throw sessionExpired();
-    await this.configureBiometrics(current.refreshToken);
+    await this.rememberForBiometrics(current.refreshToken);
     const latest = this.session;
     if (latest && latest.refreshToken !== current.refreshToken) {
-      await this.configureBiometrics(latest.refreshToken);
+      await this.rememberForBiometrics(latest.refreshToken);
     }
   };
 
@@ -136,22 +92,10 @@ export class CustomerAuth {
     const generation = ++this.generation;
     // A rotation that ran across a lock rewrites the vault first; reading before it lands would send a revoked token.
     await this.rotationSettling;
-    await this.vaultUpdate;
-    if (generation !== this.generation || signal?.aborted) throw sessionExpired();
-
-    // The key is used only while its marker is set and no cleanup is pending: a revoked token left behind by a failed
-    // logout must never reach /refresh, where reusing it makes the server revoke every session of the customer.
-    const marker = await SecureStore.getItemAsync(BIOMETRIC_MARKER);
-    if (generation !== this.generation || signal?.aborted) throw sessionExpired();
-    if (marker !== "1" || this.vaultCleanupPending) {
-      await this.configureBiometrics(null).catch(() => undefined);
-      throw sessionExpired();
-    }
-
-    const token = await SecureStore.getItemAsync(SESSION_KEY, sessionOptions);
+    const token = await this.vault.read();
     if (generation !== this.generation || signal?.aborted) throw sessionExpired();
     if (!token) {
-      await this.configureBiometrics(null);
+      await this.forgetBiometrics().catch(() => undefined);
       throw sessionExpired();
     }
     // The only prompt: reading the token itself does not ask.
@@ -166,14 +110,14 @@ export class CustomerAuth {
         generation === this.generation &&
         isUnauthorized(err)
       ) {
-        await this.configureBiometrics(null);
+        await this.forgetBiometrics();
         throw sessionExpired();
       }
       throw err;
     }
     if (generation !== this.generation) throw sessionExpired();
     // The server may have rotated the token before the user left. Keep the vault current for the next sign-in.
-    await this.configureBiometrics(session.refreshToken).catch(() => undefined);
+    await this.rememberForBiometrics(session.refreshToken).catch(() => undefined);
     if (generation !== this.generation || signal?.aborted) throw sessionExpired();
     this.session = session;
     useAuthStore.getState().setAuth({ signedIn: true });
@@ -228,7 +172,7 @@ export class CustomerAuth {
     this.closeSession();
     if (current) void this.revokeLatest(current.refreshToken, refreshing);
 
-    const task = this.configureBiometrics(null);
+    const task = this.forgetBiometrics();
     this.signingOut = task;
     const done = () => {
       if (this.signingOut === task) this.signingOut = null;
@@ -269,7 +213,7 @@ export class CustomerAuth {
       ) {
         // The server already refused this token: nothing to revoke.
         this.closeSession();
-        await this.configureBiometrics(null).catch(() => undefined);
+        await this.forgetBiometrics().catch(() => undefined);
         throw sessionExpired();
       }
       throw err;
@@ -278,7 +222,7 @@ export class CustomerAuth {
     // The rotation revoked the old token, so the vault must follow it even if the app locked meanwhile (a lock keeps
     // biometrics). Logout and a new sign-in switch biometricsEnabled off first, so they are never rewritten here.
     if (useAuthStore.getState().getAuth().biometricsEnabled) {
-      await this.configureBiometrics(updated.refreshToken).catch(
+      await this.rememberForBiometrics(updated.refreshToken).catch(
         () => undefined,
       );
     }
@@ -294,61 +238,23 @@ export class CustomerAuth {
     this.revoker.revoke(refreshed?.refreshToken ?? token);
   }
 
-  private configureBiometrics(token: string | null): Promise<void> {
+  /** Stores the token for the next biometric sign-in, unless a newer sign-in or sign-out comes first. */
+  private async rememberForBiometrics(token: string): Promise<void> {
     const generation = this.generation;
-    if (!token) useAuthStore.getState().setAuth({ biometricsEnabled: false });
-
-    const update = this.vaultUpdate.then(async () => {
-      // A newer sign-out or sign-in can invalidate a queued biometric write.
-      if (token && generation !== this.generation) return;
-      if (!(await SecureStore.isAvailableAsync())) return;
-      if (!token) {
-        await this.clearBiometricVault();
-        return;
-      }
-      try {
-        await SecureStore.setItemAsync(SESSION_KEY, token, sessionOptions);
-        await SecureStore.setItemAsync(BIOMETRIC_MARKER, "1");
-        this.vaultCleanupPending = false;
-        if (generation === this.generation)
-          useAuthStore.getState().setAuth({ biometricsEnabled: true });
-      } catch (err) {
-        if (generation === this.generation)
-          useAuthStore.getState().setAuth({ biometricsEnabled: false });
-        await this.clearBiometricVault().catch(() => undefined);
-        throw err;
-      }
-    });
-    this.vaultUpdate = update.catch(() => undefined);
-    return update;
+    const isCurrent = () => generation === this.generation;
+    try {
+      const saved = await this.vault.save(token, isCurrent);
+      if (saved && isCurrent()) useAuthStore.getState().setAuth({ biometricsEnabled: true });
+    } catch (err) {
+      if (isCurrent()) useAuthStore.getState().setAuth({ biometricsEnabled: false });
+      throw err;
+    }
   }
 
-  /** Deletes the marker and both token items independently, so one failure never keeps the others. */
-  private async clearBiometricVault(): Promise<void> {
-    const results = await Promise.allSettled([
-      SecureStore.deleteItemAsync(BIOMETRIC_MARKER),
-      SecureStore.deleteItemAsync(SESSION_KEY, sessionOptions),
-      SecureStore.deleteItemAsync(LEGACY_KEY, legacyOptions),
-    ]);
-    const failure = results.find(
-      (result): result is PromiseRejectedResult => result.status === "rejected",
-    );
-    this.vaultCleanupPending = failure !== undefined;
-    if (failure) throw failure.reason;
-  }
-
-  /** Startup cleanup of a biometric key whose marker is gone. Re-checked in the queue so it never races a new opt-in. */
-  private removeOrphanKey(): Promise<void> {
-    const task = this.vaultUpdate.then(async () => {
-      if ((await SecureStore.getItemAsync(BIOMETRIC_MARKER)) === "1") return;
-      await Promise.all([
-        SecureStore.deleteItemAsync(SESSION_KEY, sessionOptions),
-        SecureStore.deleteItemAsync(LEGACY_KEY, legacyOptions),
-      ]);
-      this.vaultCleanupPending = false;
-    });
-    this.vaultUpdate = task.catch(() => undefined);
-    return task.catch(() => undefined);
+  /** Switches biometric sign-in off at once; the promise settles when the stored token is deleted. */
+  private forgetBiometrics(): Promise<void> {
+    useAuthStore.getState().setAuth({ biometricsEnabled: false });
+    return this.vault.clear();
   }
 }
 

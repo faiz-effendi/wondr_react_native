@@ -5,7 +5,8 @@ import { ApiError } from '@/lib/http/httpClient';
 import { loginCustomer, logoutCustomer, refreshCustomer } from '../api/customerAuthApi';
 import type { CustomerSession } from '../api/customerAuthApi';
 import { useAuthStore } from '../authStore';
-import { BiometricVerificationError, CustomerAuth } from '../services/customerAuth';
+import { BiometricVerificationError } from '../services/biometricVault';
+import { CustomerAuth } from '../services/customerAuth';
 
 // No network, no device: an in-memory vault, a scripted fingerprint prompt and fake tokens.
 const mockVault = new Map<string, string>();
