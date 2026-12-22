@@ -4,17 +4,14 @@ import {
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
-import {
-  FlatList,
-  View,
-} from "react-native";
+import { View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
   EmptyState,
   ErrorState,
   InlineAlert,
   LoadingState,
-  PullToRefresh,
+  PullToRefreshList,
   ScreenTemplate,
 } from "@/shared/components";
 import useScreenStyles from "@/shared/hooks/useScreenStyles";
@@ -31,6 +28,9 @@ import {
   reportListOptions,
 } from "../../reportQueries";
 import { createStyles } from "./styles";
+
+/** How long a failed update of the list is reported. */
+const NOTICE_MS = 5_000;
 
 interface ReportHistoryScreenProps {
   getAccessToken: GetReportAccessToken;
@@ -60,6 +60,16 @@ export default function ReportHistoryScreen({
   useEffect(() => {
     if (sessionExpired) onSessionExpired();
   }, [sessionExpired, onSessionExpired]);
+
+  // The time of the last error that is no longer reported. An error from before this visit isn't either.
+  const [hiddenErrorAt, setHiddenErrorAt] = useState(list.errorUpdatedAt);
+  useEffect(() => {
+    const timer = setTimeout(
+      () => setHiddenErrorAt(list.errorUpdatedAt),
+      NOTICE_MS,
+    );
+    return () => clearTimeout(timer);
+  }, [list.errorUpdatedAt]);
 
   const showingDetail = openTicket !== null;
   function handleBack() {
@@ -103,7 +113,10 @@ export default function ReportHistoryScreen({
     <ReportListSkeleton />
   );
   const outdated =
-    reports && listError && list.isRefetchError ? (
+    reports &&
+    listError &&
+    list.isRefetchError &&
+    list.errorUpdatedAt !== hiddenErrorAt ? (
       <InlineAlert
         appearance="box"
         title="Laporan belum diperbarui"
@@ -146,13 +159,13 @@ export default function ReportHistoryScreen({
             showingDetail ? "no-hide-descendants" : "auto"
           }
         >
-          <FlatList
+          <PullToRefreshList
             data={reports}
             keyExtractor={(report) => report.ticketNumber}
             contentContainerStyle={contentStyle}
             ItemSeparatorComponent={ReportSeparator}
-            refreshControl={<PullToRefresh onRefresh={refreshReports} />}
-            ListHeaderComponent={outdated}
+            onRefresh={refreshReports}
+            header={outdated}
             ListEmptyComponent={empty}
             ListFooterComponent={footer}
             onEndReachedThreshold={0.3}
