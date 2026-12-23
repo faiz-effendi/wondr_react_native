@@ -9,13 +9,13 @@ import type { ReportSummary } from './api';
 /** The newest numbers only. firestore.rules allows at most 10. */
 const MAX_TICKETS = 5;
 
-/** A report number this device checked, with the status it had then. */
+/** A report number this device got from a call or checked, with the status it had then. */
 export type SavedTicket = Pick<ReportSummary, 'ticketNumber' | 'status'>;
 
 /** The device ID gives access to the list: never log it or show it. */
 const savedTickets = async () => collection(getDb(), 'guest_ticket_history', await getDeviceId(), 'tickets');
 
-/** Last checked first. Documents with another shape are left out. */
+/** Last saved or checked first (`checked_at` is set by both). Documents with another shape are left out. */
 export async function listSavedTickets(): Promise<SavedTicket[]> {
   const { docs } = await getDocs(query(await savedTickets(), orderBy('checked_at', 'desc'), limit(MAX_TICKETS)));
   return docs.flatMap(document => {

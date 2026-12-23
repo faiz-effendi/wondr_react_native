@@ -4,16 +4,16 @@ import { removeTicketOptions, saveTicketOptions, ticketHistoryKeys, ticketHistor
 
 type Fields = Record<string, unknown>;
 
-// A small Firestore: documents by path. `mockOffline` refuses every request.
+// A small Firestore: documents by path. The next `mockRefusals` requests fail.
 const mockDocuments = new Map<string, Fields>();
-let mockOffline = false;
+let mockRefusals = 0;
 let mockClock = 0;
 let mockReads = 0;
 
 jest.mock('@/lib/firebase/firestore', () => ({ getDb: () => 'db' }));
 jest.mock('@/lib/device/deviceId', () => ({ getDeviceId: async () => 'wondr-android-test' }));
 jest.mock('firebase/firestore/lite', () => {
-  const connect = () => { if (mockOffline) throw new Error('unavailable'); };
+  const connect = () => { if (mockRefusals > 0) { mockRefusals -= 1; throw new Error('unavailable'); } };
   return {
     collection: (_db: string, ...path: string[]) => path.join('/'),
     doc: (parent: string, id: string) => `${parent}/${id}`,
@@ -46,15 +46,15 @@ const remove = (n: number) => new MutationObserver(client, removeTicketOptions()
 
 beforeEach(() => {
   mockDocuments.clear();
-  mockOffline = false;
+  mockRefusals = 0;
   mockClock = 0;
   mockReads = 0;
-  client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retryDelay: 1 } } });
 });
 
 afterEach(() => client.clear());
 
-describe('saving a checked number', () => {
+describe('saving a number', () => {
   it('stores the number, status and time under the device, and nothing else', async () => {
     await save(1);
     expect([...mockDocuments]).toEqual([[path(1), { ticket_number: ticket(1), status: 'CREATED', checked_at: 1 }]]);
@@ -65,6 +65,15 @@ describe('saving a checked number', () => {
     await save(1, 'COMPLETED');
     expect([...mockDocuments.keys()]).toEqual([path(1)]);
     await expect(load()).resolves.toEqual([{ ticketNumber: ticket(1), status: 'COMPLETED' }]);
+  });
+
+  it('tries again after a failure, and gives up after the third', async () => {
+    mockRefusals = 2;
+    await save(1);
+    expect([...mockDocuments.keys()]).toEqual([path(1)]);
+    mockRefusals = 3;
+    await expect(save(2)).rejects.toThrow('unavailable');
+    expect([...mockDocuments.keys()]).toEqual([path(1)]);
   });
 
   it('marks the list as outdated', async () => {
@@ -106,7 +115,7 @@ describe('removing a number', () => {
   it('keeps the number when it fails', async () => {
     await save(1);
     await load();
-    mockOffline = true;
+    mockRefusals = 1;
     await expect(remove(1)).rejects.toThrow('unavailable');
     expect(shown()).toEqual([{ ticketNumber: ticket(1), status: 'CREATED' }]);
     expect(mockDocuments.has(path(1))).toBe(true);

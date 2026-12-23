@@ -41,7 +41,7 @@ export const reportDetailOptions = (ticketNumber: string | null, getAccessToken:
     staleTime: STALE_MS,
   });
 
-/** Report numbers this device checked before, for the "Cek laporan" form. */
+/** Report numbers this device got from a call or checked before, for the "Cek laporan" form. */
 export const ticketHistoryOptions = () =>
   queryOptions({
     queryKey: ticketHistoryKeys.all,
@@ -52,9 +52,11 @@ export const ticketHistoryOptions = () =>
 /** Returned from `onSuccess`, so an action is pending until the new list is there. */
 const refreshTicketHistory = (client: QueryClient) => client.invalidateQueries({ queryKey: ticketHistoryKeys.all });
 
+/** Tries again by itself: nobody sees it fail, and the number of a call arrives only once. */
 export const saveTicketOptions = () =>
   mutationOptions({
     mutationFn: saveTicket,
+    retry: 2,
     onSuccess: (_data, _ticket, _result, { client }) => refreshTicketHistory(client),
   });
 
