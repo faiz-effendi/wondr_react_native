@@ -1,4 +1,3 @@
-import type { ConsentDecision } from '@/features/call';
 import type { CardIntent } from '@/shared/types';
 
 /** Who places the call. Fixed when the call flow opens: a session that ends mid-call does not turn it into a guest call. */
@@ -17,8 +16,7 @@ export type RootStackParamList = {
   reportLookup: undefined;
   reportHistory: undefined;
   callReason: { origin: CallOrigin };
-  /** `consent` is the answer from the dialog before queueing (R03); "Coba Lagi" reuses it instead of asking again. */
-  callWaiting: { origin: CallOrigin; consent: ConsentDecision };
+  callWaiting: { origin: CallOrigin };
   call: { origin: CallOrigin };
   cardSettings: { intent: CardIntent };
 };
