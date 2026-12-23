@@ -30,6 +30,7 @@ export default function ReportLookupScreen({ onBack }: ReportLookupScreenProps) 
   const [report, setReport] = useState<ReportDetail | null>(null);
   const history = useTicketHistory();
   const [historyOpen, setHistoryOpen] = useState(false);
+  const [historyTop, setHistoryTop] = useState(0);
   const [ticketToDelete, setTicketToDelete] = useState<string | null>(null);
   const { run, pending: loading, busy, error, setError } = useAsyncAction<LookupError>();
   const request = useAbortableRequest();
@@ -135,7 +136,10 @@ export default function ReportLookupScreen({ onBack }: ReportLookupScreenProps) 
         <>
           <HintCard icon="ticket-confirmation-outline" text="Pakai nomor laporan yang kamu terima dari CS." />
           {historyShown ? <Pressable accessible={false} onPress={() => setHistoryOpen(false)} style={styles.outside} /> : null}
-          <View style={styles.numberField}>
+          <View
+            style={styles.numberField}
+            onLayout={({ nativeEvent: { layout } }) => setHistoryTop(layout.y + layout.height)}
+          >
             <TextField
               label="Nomor laporan"
               inputRef={reportInput}
@@ -154,24 +158,25 @@ export default function ReportLookupScreen({ onBack }: ReportLookupScreenProps) 
               submitBehavior="submit"
               value={reportNumber}
             />
-            {historyShown ? (
-              <TicketHistoryDropdown
-                tickets={history.tickets}
-                removing={history.removing}
-                removeFailed={history.removeFailed}
-                onSelect={pickTicket}
-                onRemove={askToDelete}
-                style={styles.history}
-              />
-            ) : null}
           </View>
+          {/* Not inside the field: Android gives a list no scroll gestures outside the bounds of its parent. */}
+          {historyShown ? (
+            <TicketHistoryDropdown
+              tickets={history.tickets}
+              removing={history.removing}
+              removeFailed={history.removeFailed}
+              onSelect={pickTicket}
+              onRemove={askToDelete}
+              style={[styles.history, { top: historyTop }]}
+            />
+          ) : null} 
           <TextField
             label="Nomor HP"
             inputRef={phoneInput}
             style={styles.field}
             error={showFieldError}
-            helperText="Pakai nomor HP yang dicatat CS saat laporan dibuat."
-            accessibilityHint="Pakai nomor HP yang dicatat CS saat laporan dibuat."
+            // helperText="Pakai nomor HP yang dicatat CS saat laporan dibuat."
+            // accessibilityHint="Pakai nomor HP yang dicatat CS saat laporan dibuat."
             autoComplete="off"
             autoCorrect={false}
             editable={!loading}
@@ -179,7 +184,7 @@ export default function ReportLookupScreen({ onBack }: ReportLookupScreenProps) 
             maxLength={20}
             onChangeText={value => { setPhoneNumber(value); if (showFieldError) setError(null); }}
             onSubmitEditing={() => void search()}
-            placeholder="Contoh: 08XXXXXXXXXX"
+            placeholder="08XXXXXXXXXX"
             returnKeyType="search"
             value={phoneNumber}
           />

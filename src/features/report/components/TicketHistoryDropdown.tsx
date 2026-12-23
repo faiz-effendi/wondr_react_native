@@ -44,6 +44,8 @@ export default function TicketHistoryDropdown({ tickets, removing, removeFailed,
       <ScrollView
         nestedScrollEnabled
         keyboardShouldPersistTaps="handled"
+        // The keyboard can cover the last rows, and the screen does not shrink for it.
+        keyboardDismissMode="on-drag"
         style={tickets.length > VISIBLE_ROWS && styles.scrollingList}
       >
         {tickets.map(({ ticketNumber, status }) => (
