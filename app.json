@@ -1,12 +1,17 @@
 {
   "expo": {
-    "name": "Ini Wondr KW",
+    "name": "Wondr by BNI",
     "slug": "wondr-training",
     "version": "1.0.0",
     "orientation": "portrait",
+    "icon": "./src/assets/images/app-icon.png",
     "userInterfaceStyle": "light",
     "android": {
       "package": "com.bni.wondrtraining",
+      "adaptiveIcon": {
+        "foregroundImage": "./src/assets/images/app-icon-foreground.png",
+        "backgroundColor": "#DEEF5A"
+      },
       "permissions": [
         "android.permission.RECORD_AUDIO",
         "android.permission.MODIFY_AUDIO_SETTINGS",
@@ -59,7 +64,7 @@
       [
         "expo-location",
         {
-          "locationWhenInUsePermission": "Izinkan wondr memakai lokasimu untuk menampilkan kantor cabang BNI terdekat.",
+          "locationWhenInUsePermission": "Izinkan wondr memakai lokasimu untuk menampilkan kantor cabang BNI terdekat dan membagikannya ke CS saat kamu menelepon.",
           "locationAlwaysAndWhenInUsePermission": false,
           "locationAlwaysPermission": false,
           "motionUsagePermission": false

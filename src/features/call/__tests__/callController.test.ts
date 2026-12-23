@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
-import type { CallerCall, CallStatus, RealtimeSession } from '../api/types';
+import type { CallerCall, CallerLocation, CallStatus, RealtimeSession } from '../api/types';
 import { CallController } from '../services/callController';
 import type { MicPermission } from '../services/micPermission';
 
@@ -9,6 +9,8 @@ type Handler = (payload: unknown) => void;
 interface FakeSocket { open: boolean; handlers: Map<string, Set<Handler>>; getToken: () => string }
 const mockSockets: FakeSocket[] = [];
 const mockHangUp = jest.fn<() => Promise<unknown>>();
+const mockFindLocation = jest.fn<() => Promise<CallerLocation>>();
+const mockShareLocation = jest.fn<(...args: unknown[]) => Promise<unknown>>();
 let mockCalls = 0;
 let mockMic: MicPermission = 'granted';
 
@@ -47,6 +49,7 @@ jest.mock('../services/mediaEngine', () => ({
 }));
 jest.mock('../services/audioRoute', () => ({ setSpeaker: () => {}, startCallAudio: () => {}, stopCallAudio: () => {} }));
 jest.mock('../services/micPermission', () => ({ requestMicPermission: async () => mockMic }));
+jest.mock('../services/callerLocation', () => ({ findCallerLocation: () => mockFindLocation() }));
 jest.mock('../services/activeCallStore', () => ({
   loadActiveCall: async () => null, saveActiveCall: async () => {}, clearActiveCall: async () => {},
 }));
@@ -55,8 +58,11 @@ jest.mock('../api/guestApi', () => ({ startGuestSession: async () => ({ token: '
 jest.mock('../api/callApi', () => ({
   startCall: async () => ({ ...mockCall(`call-${mockCalls += 1}`, 'QUEUED'), session: mockSession }),
   hangUpCall: () => mockHangUp(),
+  cancelCall: async (uuid: string) => mockCall(uuid, 'CANCELLED'),
+  shareLocation: (...args: unknown[]) => mockShareLocation(...args),
 }));
 
+const location: CallerLocation = { latitude: -6.2, longitude: 106.8, accuracy: 12.5, capturedAt: '2026-01-01T00:00:00.000Z' };
 const ticket = (n: number) => ({ ticketNumber: `TKT-00000000-${String(n).padStart(4, '0')}`, subject: 'Contoh' });
 
 let controller = new CallController();
@@ -84,6 +90,8 @@ beforeEach(() => {
   mockCalls = 0;
   mockMic = 'granted';
   mockHangUp.mockReset();
+  mockFindLocation.mockReset().mockResolvedValue(location);
+  mockShareLocation.mockReset().mockResolvedValue({ sharedAt: '' });
   onTicket.mockReset();
   controller = new CallController();
   controller.onGuestTicket(onTicket);
@@ -107,6 +115,66 @@ describe('a guest call without the microphone', () => {
     mockMic = 'granted';
     await callAsGuest();
     expect(state()).toMatchObject({ phase: 'active', errorMessage: null });
+  });
+});
+
+describe("the caller's location", () => {
+  const flush = () => jest.advanceTimersByTimeAsync(0);
+
+  it.each([['guest', callAsGuest], ['customer', callAsCustomer]])('is sent once for a %s call, with the call token', async (_who, call) => {
+    await call();
+    await flush();
+    sendStatus('ONGOING');
+    await flush();
+    expect(mockShareLocation.mock.calls).toEqual([['call-1', 'fake-call-token', location]]);
+  });
+
+  it('does not hold up the call while it is being found', async () => {
+    let found = (_location: CallerLocation) => {};
+    mockFindLocation.mockReturnValue(new Promise(resolve => { found = resolve; }));
+    await callAsGuest();
+    sendStatus('ONGOING');
+    expect(state()).toMatchObject({ phase: 'active', call: { status: 'ONGOING' } });
+    expect(mockShareLocation).not.toHaveBeenCalled();
+
+    found(location);
+    await flush();
+    expect(mockShareLocation).toHaveBeenCalledTimes(1);
+  });
+
+  it('changes nothing in the call when it cannot be found or sent', async () => {
+    mockFindLocation.mockRejectedValueOnce(new Error('no permission'));
+    await callAsGuest();
+    await flush();
+    expect(mockShareLocation).not.toHaveBeenCalled();
+    expect(state()).toMatchObject({ phase: 'active', errorMessage: null });
+
+    controller.reset();
+    mockShareLocation.mockRejectedValueOnce(new Error('timeout'));
+    await callAsGuest();
+    await flush();
+    expect(mockShareLocation).toHaveBeenCalledTimes(1);
+    expect(state()).toMatchObject({ phase: 'active', errorMessage: null });
+  });
+
+  it.each([
+    ['cancelled', () => controller.cancel()],
+    ['left', async () => controller.reset()],
+    ['left for a new call without location', async () => {
+      controller.reset();
+      mockFindLocation.mockRejectedValueOnce(new Error('no permission'));
+      await callAsGuest();
+    }],
+    ['ended', async () => sendStatus('ENDED')],
+  ])('is not sent when it is found after the call was %s', async (_how, leave) => {
+    let found = (_location: CallerLocation) => {};
+    mockFindLocation.mockReturnValueOnce(new Promise(resolve => { found = resolve; }));
+    await callAsGuest();
+    const leaving = leave();
+    found(location);
+    await leaving;
+    await flush();
+    expect(mockShareLocation).not.toHaveBeenCalled();
   });
 });
 

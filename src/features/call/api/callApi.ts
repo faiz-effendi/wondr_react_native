@@ -1,5 +1,5 @@
 import { apiRequest } from '@/lib/http/httpClient';
-import type { CallerCall, CallSessionResponse, QueuePosition, StartCallRequest, StartCallResponse } from './types';
+import type { CallerCall, CallerLocation, CallSessionResponse, QueuePosition, StartCallRequest, StartCallResponse } from './types';
 
 const callPath = (uuid: string, action: string) => `/api/calls/${encodeURIComponent(uuid)}/${action}`;
 
@@ -18,6 +18,11 @@ export function cancelCall(uuid: string, callToken: string): Promise<CallerCall>
 
 export function hangUpCall(uuid: string, callToken: string): Promise<CallerCall> {
   return apiRequest<CallerCall>(callPath(uuid, 'hang-up'), { method: 'POST', token: callToken });
+}
+
+/** Replaces the position sent before. Only the agent who answers sees it, and it stays on the call after the end. */
+export function shareLocation(uuid: string, callToken: string, location: CallerLocation): Promise<{ sharedAt: string }> {
+  return apiRequest<{ sharedAt: string }>(callPath(uuid, 'location'), { method: 'POST', token: callToken, body: location });
 }
 
 export function renewCallSession(uuid: string, token: string): Promise<CallSessionResponse> {
