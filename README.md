@@ -2,21 +2,125 @@
 
 Prototipe React Native untuk pembelajaran internal. Beranda menampilkan data perbankan contoh. Login akun training terhubung ke Wondr Core Simulator, sedangkan telepon CS dan pengecekan laporan memakai backend wondr Care.
 
-Fitur utama:
+**Isi:** [Menjalankan proyek](#menjalankan-proyek) · [Status fitur](#status-fitur) · [Tech stack](#tech-stack) · [Alur aplikasi](#alur-aplikasi) · [Struktur proyek](#struktur-proyek) · [Penyimpanan lokal dan sesi](#penyimpanan-lokal-dan-sesi) · [Batasan yang diketahui](#batasan-yang-diketahui)
 
-- Login dengan nomor HP dan kata sandi akun training, dengan pilihan biometrik setelah diaktifkan.
-- Halaman **Bantuan** dengan layanan blokir kartu dan ganti PIN.
-- **Telepon CS** dari **Bantuan** untuk nasabah dan tamu. Nasabah membuka Bantuan lewat **Help** di Beranda.
-- **Riwayat laporan** untuk nasabah dan **Cek laporan** untuk tamu dari Bantuan. Nomor laporan dari telepon CS dan yang pernah dicek tamu muncul saat kolom nomor ditekan.
+## Menjalankan proyek
+
+Aplikasi ini memakai modul native (misalnya `react-native-webrtc`), jadi **tidak bisa dibuka di Expo Go**. Gunakan development build.
+
+### Yang dibutuhkan
+
+- Node.js 22.13+ (seri 22), 24.3+ (seri 24), atau 26+.
+- HP Android dengan **USB debugging** aktif, terhubung lewat kabel USB.
+
+### Pertama kali
+
+1. Salin [.env.example](.env.example) menjadi `.env`, lalu isi config Firebase. Langkahnya ada di [Menyiapkan Firestore](#menyiapkan-firestore). Tanpa isian ini aplikasi tetap jalan, hanya nomor laporan tersimpan yang tidak muncul.
+2. Sambungkan HP, lalu jalankan:
+
+   ```sh
+   npm ci
+   npx expo prebuild --platform android --no-install --no-clean
+   npm run android:dev
+   ```
+
+`npm ci` memasang semua dependensi persis seperti di `package-lock.json`. `npm run android:dev` mem-build APK debug, memasangnya ke HP, lalu menjalankan Metro. Expo menyiapkan USB forwarding dan membuka aplikasi dengan alamat Metro localhost.
+
+Ulangi ketiga perintah itu setiap kali dependensi native atau `app.json` berubah. Folder `android/` dan `ios/` dibuat oleh `prebuild` dan tidak di-commit.
+
+### Sehari-hari
+
+Setelah APK debug terpasang, cukup jalankan Metro:
+
+```sh
+npm run start:dev
+```
+
+Setelah `git pull` atau pindah branch, jalankan `npm install` dulu kalau `package.json` berubah. Kalau yang berubah dependensi native, build ulang seperti di [Pertama kali](#pertama-kali).
+
+Sambungkan HP lewat USB dan tekan **a** di terminal Metro. Saat dibuka lewat ikon, development build mencoba `http://localhost:8081` dan kembali ke Expo Dev Launcher jika Metro belum bisa dijangkau.
+
+APK debug tidak membawa kode JavaScript di dalamnya. Kodenya selalu diambil dari Metro di laptop, jadi Metro harus tetap berjalan selama aplikasi dipakai.
+
+### APK yang jalan tanpa laptop
+
+APK dari EAS Build sudah membawa kode JavaScript, jadi bisa dibagikan dan dipakai tanpa Metro. Butuh akun Expo yang punya akses ke proyek ini.
+
+```sh
+npx eas-cli build --platform android --profile preview
+```
+
+Setelah selesai, buka link build di HP untuk mengunduh dan memasang APK-nya. Profil build dan config Firebase untuk EAS ada di [eas.json](eas.json), bukan di `.env`.
+
+| Profil | Hasil |
+|---|---|
+| `development` | Development build, tetap butuh Metro |
+| `preview` | APK untuk dites dan dibagikan |
+| `production` | Build rilis, nomor versinya naik otomatis |
+
+### Perintah lain
+
+| Perintah | Fungsi |
+|---|---|
+| `npm run typecheck` | Cek tipe TypeScript. Jalankan sebelum commit |
+| `npm test` | Menjalankan test (Jest, preset `jest-expo`) dari folder `__tests__/` di `src/`. Saat ini belum ada file test di `main` |
+| `npm run build:leaflet` | Membuat ulang `leafletAssets.ts`. Jalankan setelah mengganti versi `leaflet` |
+| `npx expo run:android --variant release` | Build APK release di laptop, yang jalan tanpa Metro. Masih ditandatangani dengan debug keystore |
+| `npm run web` | Menjalankan target web Expo. Fitur VoIP dan login biometrik ditargetkan ke native |
+| `npx expo start --dev-client --clear` | Jalankan Metro sambil membersihkan cache, misalnya setelah memindah file atau mengubah `.env` |
+
+### Kalau ada masalah
+
+**APK gagal dipasang ("Aplikasi tidak terpasang").** APK debug dari laptop dan APK dari EAS memakai package ID yang sama (`com.bni.wondrtraining`), tetapi tanda tangannya berbeda, sehingga Android menolak menimpanya. Hapus aplikasi training yang lama dulu, lalu pasang lagi. Menghapusnya juga menghapus pilihan biometrik dan ID perangkat, jadi daftar nomor laporan tamu yang lama tidak muncul lagi. Aplikasi wondr asli memakai package ID lain dan tidak perlu dihapus.
+
+**"There was a problem loading the project".** Error `java.net.ConnectException: Failed to connect to /10.x.x.x` artinya HP tidak bisa menjangkau Metro di laptop. Penyebab yang umum:
+
+- Wi-Fi laptop berprofil **Public**, sehingga Windows Firewall memblokir port 8081.
+- Jaringan kantor atau kampus memakai *client isolation*, sehingga perangkat di Wi-Fi yang sama tidak bisa saling terhubung.
+
+Sambungkan kembali kabel USB dan tekan **a** di terminal Metro untuk membuka alamat localhost dan memasang ulang forwarding.
+
+**Gambar atau animasi tidak muncul setelah kabel USB sempat lepas.** Di APK debug, gambar juga diambil dari Metro. Pasang ulang forwarding dengan `adb reverse tcp:8081 tcp:8081`, lalu buka lagi layarnya.
+
+### Menyiapkan Firestore
+
+Firestore menyimpan nomor laporan tamu untuk **Cek laporan**.
+
+1. Di Firebase console, buka **Project settings → Your apps** dan tambahkan app **Web**.
+2. Salin [.env.example](.env.example) menjadi `.env`, lalu isi dari `firebaseConfig` yang ditampilkan. `.env` tidak di-commit. Jangan pernah memasukkan service account key ke aplikasi.
+3. Tempel isi [firestore.rules](firestore.rules) ke **Firestore Database → Rules**, lalu **Publish**. Ulangi setiap kali file itu berubah.
+4. Jalankan ulang Metro dengan `--clear` supaya `.env` terbaca. Build release di laptop membacanya saat proses build, sedangkan EAS memakai nilai di `eas.json`.
+
+Tamu tidak login, jadi ID perangkat yang acak berfungsi sebagai kunci: siapa pun yang tahu ID itu bisa membaca dan menghapus daftarnya. Jangan menulis ID perangkat ke log, query key, atau layar.
+
+## Status fitur
+
+Yang sudah ada di `main`:
+
+| Fitur | Isi | Data |
+|---|---|---|
+| Login | Nomor HP dan kata sandi, login sidik jari, **Keluar**, dan **Log out**. Pilihan biometrik diingat setelah aplikasi ditutup | Core-sim |
+| Beranda | Rekening dengan saldo yang bisa disembunyikan, Portofolio, Detail rekening, dan Detail promo | Contoh |
+| Telepon CS | Untuk nasabah dan tamu: tombol geser untuk menelepon, antrean, panggilan suara, sambung ulang, persetujuan rekaman, dan lokasi penelepon | wondr Care |
+| Laporan | **Riwayat laporan** untuk nasabah dan **Cek laporan** untuk tamu | wondr Care |
+| Nomor laporan tersimpan | Nomor dari telepon CS dan yang pernah dicek tamu muncul saat kolom nomor ditekan | Firestore |
+| ATM & cabang terdekat | Peta, pencarian, jarak dari posisi pengguna, dan petunjuk arah | 8 cabang di dalam aplikasi |
+| Pengaturan Kartu | Blokir kartu dan ganti PIN | Simulasi, tidak tersimpan |
+
+Beberapa bagian baru berupa tampilan dan belum punya fungsi:
+
+- **Halaman sambutan:** semua pintasan (E-Wallet, QRIS, TapCash, Mobile Tunai).
+- **Beranda:** QRIS, top-up, Profile, Notifications, Receipt, tab di header, dan pintasan selain **Nearest ATM**.
+- **Bantuan:** **Transfer gagal** dan kolom pencarian.
 
 ## Tech stack
 
 | Bagian | Yang dipakai |
 |---|---|
 | Mobile | Expo SDK 58, React Native 0.88.1 dengan Hermes dan New Architecture, React 19.3, TypeScript 6 mode `strict` |
-| Build dan pengembangan | Node.js dan npm, Metro, Expo Dev Client, Expo Prebuild, serta Android SDK, NDK, dan Gradle |
+| Build dan pengembangan | Node.js dan npm, Metro, Expo Dev Client, Expo Prebuild, EAS Build, serta Android SDK, NDK, dan Gradle |
 | UI | Komponen React Native, React Native Safe Area Context, React Native Gesture Handler untuk kartu yang ditarik di peta dan tombol geser telepon, Expo Font untuk TT Interphases, dan MaterialCommunityIcons melalui Expo Vector Icons |
-| Navigasi dan state | React Navigation 7 (native stack) di `AppNavigator`, dengan `react-native-screens`. Status login dan biometrik ada di store Zustand `useAuthStore`, yang hanya ditulis oleh `CustomerAuth`. Status kartu simulasi ada di `useCardStore`. Kedua store memakai Immer. `NavigationSession` berisi alur masuk dan keluar. `useSyncExternalStore` membaca state `CallController`. `CallProvider` membagikan state panggilan ke layar |
+| Navigasi dan state | React Navigation 7 (native stack) di `AppNavigator`, dengan `react-native-screens`. Status login dan biometrik ada di store Zustand `useAuthStore`, yang hanya ditulis oleh `CustomerAuth`. Status kartu simulasi ada di `useCardStore`. Kedua store memakai Immer, dan `useAuthStore` memakai `persist` untuk mengingat pilihan biometrik. `NavigationSession` berisi alur masuk dan keluar. `useSyncExternalStore` membaca state `CallController`. `CallProvider` membagikan state panggilan ke layar |
 | HTTP | `fetch` dan `AbortController` lewat `apiRequest`, dengan timeout, bearer token, dan pemetaan error API. wondr Care memakai envelope `{ success, data }`, sedangkan core-sim mengembalikan JSON langsung |
 | Cache data server | TanStack Query 5, hanya di memori. Dipakai untuk Riwayat laporan, nomor laporan tersimpan, daftar kantor cabang, dan posisi pengguna di peta, dan dikosongkan saat sesi nasabah berakhir |
 | Riwayat nomor tamu | Cloud Firestore lewat `firebase/firestore/lite` (JavaScript saja, tanpa modul native). Aksesnya diatur [firestore.rules](firestore.rules) |
@@ -29,135 +133,6 @@ Fitur utama:
 | Autentikasi nasabah training | Wondr Core Simulator di `https://wondr-core.azzban.my.id`. Core-sim menerbitkan Customer JWT RS256, lalu wondr Care memvalidasinya lewat JWKS |
 
 Konfigurasi origin, dependensi, dan modul native ada di [env.ts](src/lib/config/env.ts), [package.json](package.json), dan [app.json](app.json). Implementasi server ada di [repo wondr Care](https://github.com/AzzBAN/wondr-call-cs-backend).
-
-## Penyimpanan lokal dan sesi
-
-Penyimpanan lokal di Android dan iOS menggunakan **Expo SecureStore** lewat [secureStorage.ts](src/lib/storage/secureStorage.ts), yang berisi daftar semua data tersimpan. State layar dan data sementara panggilan berada di memori proses aplikasi.
-
-| Data | Lokasi dan masa pakai |
-|---|---|
-| ID perangkat | SecureStore `wondr.deviceId`. UUID dibuat per instalasi dan dibaca ulang untuk sesi berikutnya. Login dan refresh core-sim mengirimnya sebagai `device_id`, sedangkan bootstrap tamu mengirimnya sebagai `deviceId`. |
-| Sesi login aktif | `CustomerAuth` menyimpan access token, refresh token, dan waktu kedaluwarsa access token di memori. Saat alur panggilan meminta access token, aplikasi me-refresh token yang tersisa 30 detik atau kurang. Respons `401` saat mulai telepon juga memicu refresh. Permintaan refresh yang bersamaan memakai operasi yang sama. |
-| Login biometrik | Setelah opt-in (satu verifikasi sidik jari), refresh token disimpan di SecureStore `wondr.customer.session` (terenkripsi Android Keystore / iOS Keychain `WHEN_UNLOCKED_THIS_DEVICE_ONLY`, tanpa `requireAuthentication`). `wondr.customer.biometricEnabled` menandai bahwa token tersimpan lengkap. Login biometrik meminta **satu** verifikasi lewat `expo-local-authentication` (biometrik kuat, tanpa fallback PIN), lalu membaca token, memanggil refresh, dan menyimpan token hasil rotasi tanpa prompt. Rotasi token di tengah sesi juga tidak memunculkan prompt. Token tidak terikat secara kriptografis ke sidik jari: sidik jari menjadi gerbang di aplikasi, dan mendaftarkan sidik jari baru tidak otomatis membatalkan token. Token versi lama di `wondr.customer.refresh` tidak dibaca lagi, hanya dihapus; pengguna versi itu masuk dengan kata sandi lalu mengaktifkan biometrik kembali. |
-| Pilihan biometrik | SecureStore `wondr.auth`, ditulis otomatis oleh `persist` di `useAuthStore`. Isinya hanya `biometricsEnabled`, yang menentukan apakah sidik jari ditawarkan. Dibaca sekali saat aplikasi dibuka. Kalau nilainya aktif tetapi tokennya tidak ada, login biometrik ditolak dan pilihannya dimatikan. |
-| Sesi tamu | Guest JWT ada di memori saat membuat panggilan. Setelah server mengembalikan sesi panggilan, UI dan signaling memakai Call Token. |
-| Panggilan aktif | SecureStore `wondr.activeCall` berisi `uuid`, `callToken`, dan `expiresAt`. Rekaman lokal mendukung pemulihan panggilan dan dibersihkan saat panggilan berakhir atau di-reset. Kredensial TURN dan state media berada di memori. |
-| Form login dan cek laporan | Nomor HP dan kata sandi hanya berada di state form **Masuk** dan dikosongkan setelah login berhasil. Aplikasi tidak menyimpan riwayat login, akun terakhir, atau nomor HP. Nomor HP untuk cek laporan ada di state layar dan dibersihkan setelah lookup berhasil atau saat keluar. |
-| Lokasi pengguna | Cache memori TanStack Query. Dibuang 5 menit setelah layar **ATM & cabang terdekat** ditutup, atau saat sesi berakhir. Dipakai untuk titik biru dan jarak, dan tidak disimpan di perangkat. Gambar peta di area yang dilihat diminta ke OpenStreetMap. Saat menelepon CS, satu posisi dibaca terpisah dan dikirim ke wondr Care. Server menyimpannya di data panggilan, juga setelah panggilan selesai, dan hanya agen yang menjawab yang melihatnya. |
-| Nomor laporan tersimpan | Cloud Firestore, di `guest_ticket_history/{ID perangkat}/tickets/{nomor laporan}`. Isinya nomor laporan, status, dan waktu terakhir disimpan atau dicek. Disimpan saat CS membuat laporan untuk panggilan tamu (status awal `CREATED`) dan setiap kali **Cek laporan** tamu berhasil. Nomor HP tidak dikirim. Statusnya bisa tertinggal dari wondr Care sampai laporan dicek lagi. Dihapus dengan tanda silang di daftar. Kalau aplikasi di-uninstall, ID perangkat berganti dan daftar lama tidak bisa dibuka lagi dari aplikasi. |
-| Autofill OS | Kolom login memakai `autoComplete` `tel` dan `current-password`, sehingga Autofill atau password manager Android bisa menawarkan menyimpan kredensial. Data itu dikelola OS, dan Log out aplikasi tidak menghapusnya. |
-
-**Log out** lewat tombol di header Beranda meminta konfirmasi dulu ("Keluar dari akun?"). **Batal** atau tombol kembali saat popup terbuka hanya menutup popup. Setelah dikonfirmasi:
-
-- sesi di memori langsung ditutup, sehingga Beranda tidak bisa dibuka lagi lewat tombol kembali;
-- `wondr.customer.biometricEnabled`, `wondr.customer.session`, dan sisa `wondr.customer.refresh` (jika ada) dihapus, begitu juga `wondr.activeCall`;
-- `biometricsEnabled` di `wondr.auth` menjadi `false`;
-- refresh token dicabut lewat `POST /wondr/auth/logout`. Saat offline atau server gagal, pencabutan diulang selama aplikasi terbuka (5 detik, 15 detik, 60 detik, lalu tiap 2 menit) dan setiap aplikasi kembali ke depan. Token tidak disimpan ulang ke perangkat, jadi kalau aplikasi ditutup sebelum berhasil, token kedaluwarsa sendiri di server.
-
-Kalau penghapusan SecureStore gagal, login biometrik tetap dinonaktifkan dan sisa datanya dibersihkan saat aplikasi dibuka lagi. Token yang tersisa tidak pernah dikirim ke server, karena memakai token yang sudah dicabut membuat core-sim mencabut semua sesi nasabah itu. `wondr.deviceId` tidak dihapus. Access token (15 menit) tidak bisa dicabut di server dan hanya dibuang dari memori.
-
-**Keluar** lewat tombol kembali Android di Beranda menampilkan popup "Keluar dari aplikasi?". Setelah dikonfirmasi, sesi di memori ditutup dan aplikasi kembali ke halaman sambutan, tetapi login biometrik **tetap tersedia**, sehingga pengguna bisa masuk lagi dengan sidik jari, termasuk dari **Bantuan → Blokir kartu / Reset PIN**. Kalau biometrik tidak aktif, refresh token dicabut karena tidak ada lagi yang bisa memakainya.
-
-| Data | Keluar (tombol kembali) | Log out (tombol header) |
-|---|---|---|
-| Sesi di memori (access dan refresh token) | Dihapus | Dihapus |
-| `wondr.customer.session` dan `wondr.customer.biometricEnabled` | Dipertahankan | Dihapus |
-| `biometricsEnabled` di `wondr.auth` | Dipertahankan | Menjadi `false` |
-| `wondr.activeCall` | Dihapus | Dihapus |
-| `wondr.deviceId` | Dipertahankan | Dipertahankan |
-| Refresh token di server | Dicabut hanya kalau biometrik tidak aktif | Selalu dicabut, dengan retry saat offline |
-
-Login dengan nomor HP dan kata sandi dapat dipakai lagi ketika refresh token ditolak. [CustomerAuth](src/features/auth/services/customerAuth.ts) · [BiometricVault](src/features/auth/services/biometricVault.ts) · [TokenRevoker](src/features/auth/services/tokenRevoker.ts) · [ID perangkat](src/lib/device/deviceId.ts) · [Penyimpanan panggilan](src/features/call/services/activeCallStore.ts)
-
-## Prasyarat
-
-- Node.js 22.13+ (seri 22), 24.3+ (seri 24), atau 26+.
-- Android SDK dan JDK 17 untuk build Android.
-- HP Android dengan **USB debugging** aktif, terhubung lewat kabel USB.
-
-## Menyiapkan Firestore
-
-Tanpa langkah ini aplikasi tetap jalan, hanya nomor laporan tersimpan yang tidak muncul.
-
-1. Di Firebase console, buka **Project settings → Your apps** dan tambahkan app **Web**.
-2. Salin [.env.example](.env.example) menjadi `.env`, lalu isi dari `firebaseConfig` yang ditampilkan. `.env` tidak di-commit. Jangan pernah memasukkan service account key ke aplikasi.
-3. Tempel isi [firestore.rules](firestore.rules) ke **Firestore Database → Rules**, lalu **Publish**. Ulangi setiap kali file itu berubah.
-4. Jalankan ulang Metro dengan `--clear` supaya `.env` terbaca. Build release membacanya saat proses build.
-
-Tamu tidak login, jadi ID perangkat yang acak berfungsi sebagai kunci: siapa pun yang tahu ID itu bisa membaca dan menghapus daftarnya. Jangan menulis ID perangkat ke log, query key, atau layar.
-
-## Menjalankan proyek
-
-Aplikasi ini memakai modul native (misalnya `react-native-webrtc`), jadi **tidak bisa dibuka di Expo Go**. Gunakan development build.
-
-**Build pertama kali**, atau setiap kali dependensi native atau `app.json` berubah:
-
-```sh
-npm ci
-npx expo prebuild --platform android --no-install --no-clean
-npm run android:dev
-```
-
-`npm run android:dev` mem-build APK debug, memasangnya ke HP, lalu menjalankan Metro. Expo menyiapkan USB forwarding dan membuka aplikasi dengan alamat Metro localhost.
-
-**Sehari-hari**, setelah APK sudah terpasang:
-
-```sh
-npm run start:dev
-```
-
-Sambungkan HP lewat USB dan tekan **a** di terminal Metro. Expo menyiapkan USB forwarding saat membuka aplikasi. Saat dibuka lewat ikon, development build Android mencoba `http://localhost:8081` dan kembali ke Expo Dev Launcher jika Metro belum bisa dijangkau.
-
-APK debug tidak membawa kode JavaScript di dalamnya. Kodenya selalu diambil dari Metro di laptop, jadi Metro harus tetap berjalan selama aplikasi dipakai.
-
-Folder `android/` dan `ios/` dibuat oleh `prebuild` dan tidak di-commit.
-
-### Kalau muncul "There was a problem loading the project"
-
-Error `java.net.ConnectException: Failed to connect to /10.x.x.x` artinya HP tidak bisa menjangkau Metro di laptop. Penyebab yang umum:
-
-- Wi-Fi laptop berprofil **Public**, sehingga Windows Firewall memblokir port 8081.
-- Jaringan kantor atau kampus memakai *client isolation*, sehingga perangkat di Wi-Fi yang sama tidak bisa saling terhubung.
-
-Sambungkan kembali kabel USB dan tekan **a** di terminal Metro untuk membuka alamat localhost dan memasang ulang forwarding.
-
-### Perintah lain
-
-| Perintah | Fungsi |
-|---|---|
-| `npm run typecheck` | Cek tipe TypeScript. Jalankan sebelum commit |
-| `npm test` | Menjalankan unit test (Jest, preset `jest-expo`) |
-| `npm run build:leaflet` | Membuat ulang `leafletAssets.ts`. Jalankan setelah mengganti versi `leaflet` |
-| `npx expo run:android --variant release` | Build APK release, yang jalan tanpa Metro. Masih ditandatangani dengan debug keystore |
-| `npm run web` | Menjalankan target web Expo. Fitur VoIP dan login biometrik ditargetkan ke native |
-| `npx expo start --dev-client --clear` | Jalankan Metro sambil membersihkan cache, misalnya setelah memindah file |
-
-## Menghubungkan FigCraft ke MCP di Windows
-
-1. Simpan perubahan desain dan tutup FigCraft jika sedang terbuka. Jalankan kembali dari PowerShell agar FigCraft membuka port kontrol `47800`.
-
-   ```powershell
-   & 'D:\APLIKASI\FigCraft\figcraft.exe' --control 47800
-   ```
-
-2. Di jendela FigCraft yang baru, buka [proyek desain wondr](design/wondr_react_native.figcraft). Biarkan jendela tersebut terbuka.
-3. Tambahkan server MCP bernama `figcraft` di klien MCP (misalnya Codex). Isi command dengan `D:/APLIKASI/FigCraft/figcraft-cli.exe` dan argumen `mcp`, `--attach`, `47800`. Jika sudah ada konfigurasi `figcraft`, sesuaikan argumennya dengan port yang dipakai saat membuka aplikasi, lalu muat ulang klien.
-
-   Untuk mengetes dari PowerShell, panggil CLI melalui path lengkap agar bisa dijalankan tanpa mengubah `PATH`.
-
-   ```powershell
-   & 'D:\APLIKASI\FigCraft\figcraft-cli.exe' mcp --attach 47800
-   ```
-
-   Jika muncul `figcraft MCP server (attached to the FigCraft app at 127.0.0.1:47800) on stdio`, koneksi berhasil. Tekan **Ctrl+C** untuk menutup tes manual. Saat memakai klien MCP, klien menjalankan proses CLI sendiri.
-
-Kalau koneksi gagal, cek apakah FigCraft sudah membuka port dari terminal PowerShell lain.
-
-```powershell
-Test-NetConnection -ComputerName 127.0.0.1 -Port 47800 -InformationLevel Quiet
-```
-
-Jika hasilnya `False`, jalankan ulang FigCraft dengan `--control 47800`. Jika memakai port lain, samakan nilainya di `--control`, `--attach`, dan perintah cek port.
 
 ## Alur aplikasi
 
@@ -182,7 +157,7 @@ Jika hasilnya `False`, jalankan ulang FigCraft dengan `--control 47800`. Jika me
 4. Jika koneksi putus, aplikasi mencoba menyambung ulang signaling dan memulihkan media melalui ICE restart atau relay TURN bila perlu. `POST /api/calls/{uuid}/session` memperbarui Call Token dan kredensial ICE. Untuk nasabah yang mendapat `409` dengan `activeCallUuid`, aplikasi memakai Customer JWT untuk menyambung kembali ke panggilan tersebut.
 5. **Akhiri Panggilan** memakai `POST /api/calls/{uuid}/hang-up`. Layar selesai menampilkan durasi, keperluan, dan status kartu jika dilaporkan agen. Bila agen membuat laporan, event `ticket_created` menampilkan kartu hijau **Nomor laporan** di atas durasi, dengan pengingat untuk menyimpan nomor dan tombol **Salin nomor laporan**. Untuk tamu, nomornya juga langsung tersimpan untuk **Cek laporan**. Kalau tamu keluar dari layar selesai, koneksi tetap terbuka sampai 60 detik setelah panggilan berakhir, hanya untuk menerima nomor laporan. Mikrofon dan audio sudah mati saat itu. Nomor tidak tersimpan otomatis kalau aplikasi ditutup sebelum laporan dibuat, laporan dibuat setelah 60 detik, atau panggilan berakhir karena terputus. Tamu masih bisa mengeceknya dengan nomor dari CS.
 
-Pengujian panggilan membutuhkan izin mikrofon dan agen yang siap menerima di konsol wondr Care. Referensi desain ada di halaman **Layar**, frame **03 Beranda** dan **R01–R11**. [Project FigCraft](design/wondr_react_native.figcraft) · [Kontrak API hosted](https://wondr-api.azzban.my.id/docs/openapi.yaml)
+Pengujian panggilan membutuhkan izin mikrofon dan agen yang siap menerima di konsol wondr Care. Referensi desain ada di proyek FigCraft, halaman **Layar**, frame **03 Beranda** dan **R01–R11**. [Kontrak API hosted](https://wondr-api.azzban.my.id/docs/openapi.yaml)
 
 ### ATM dan cabang terdekat
 
@@ -202,7 +177,7 @@ Halaman petanya satu string HTML yang ikut bundle aplikasi ([mapHtml.ts](src/fea
 
 - Tombol kembali dari **Bantuan** menuju **Beranda** saat dibuka lewat **Help** dengan sesi aktif. Dari jalur sebelum login, tombol kembali menuju halaman sambutan.
 - **Blokir kartu di wondr** dan **Lupa / reset PIN** langsung membuka **Pengaturan Kartu** saat sesi aktif. Jika pengguna belum login, biometrik yang berhasil membuka Pengaturan Kartu. Tanpa biometrik atau saat token biometrik ditolak, aplikasi membuka form **Masuk**. Login dari form tetap menuju Beranda setelah berhasil. Prompt yang dibatalkan atau koneksi bermasalah menampilkan pesan di Bantuan. Tombol kembali dari Pengaturan Kartu menuju Beranda. Aksi kartu pada layar ini merupakan simulasi UI.
-- **Cek laporan** memakai `POST /api/guest/tickets/lookup` dengan `{ ticketNumber, phone }`. Nomor HP harus cocok dengan nomor yang dicatat CS. Jika ditemukan, aplikasi menampilkan status, progres, detail, dan riwayat pembaruan publik. Tanggal target dan ringkasan penyelesaian tampil saat dikirim oleh API. [Rencana implementasi cek laporan](execution_plans/feat_voip/guest_report_history_execution_plan.md)
+- **Cek laporan** memakai `POST /api/guest/tickets/lookup` dengan `{ ticketNumber, phone }`. Nomor HP harus cocok dengan nomor yang dicatat CS. Jika ditemukan, aplikasi menampilkan status, progres, detail, dan riwayat pembaruan publik. Tanggal target dan ringkasan penyelesaian tampil saat dikirim oleh API.
 - **Riwayat laporan** muncul di **Beranda → Help → Bantuan** saat sesi nasabah aktif. Aplikasi membaca daftar berhalaman dari `GET /api/me/tickets` dan detail laporan terpilih dari `GET /api/me/tickets/{ticketNo}` memakai Customer JWT. Detail menampilkan progres, status, dan pembaruan publik. Laporan yang sudah dimuat disimpan di cache memori: dalam 1 menit tampil lagi tanpa request, setelah itu data lama tampil selagi yang baru diambil. Tarik daftar ke bawah untuk memperbarui kapan saja: lingkaran di atas kartu pertama makin penuh saat ditarik, lalu berputar sampai data baru masuk. Kalau pembaruan gagal, data lama tetap tampil dengan pesan **Laporan belum diperbarui** selama 5 detik. Cache dianggap lama setelah telepon CS, dibuang setelah 5 menit tidak dibuka, dan dihapus saat Keluar, Log out, atau sesi berakhir.
 
 ## Struktur proyek
@@ -212,7 +187,7 @@ Kode dikelompokkan per fitur. Setiap fitur tinggal di satu folder, dan kode yang
 ```text
 src/
 ├── app/                     # Perakitan aplikasi
-│   ├── App.tsx              # SafeAreaProvider, QueryClientProvider, dan CallProvider
+│   ├── App.tsx              # GestureHandlerRootView, SafeAreaProvider, QueryClientProvider, dan CallProvider
 │   ├── GuestTicketSaver.tsx # Menyimpan nomor laporan dari panggilan tamu untuk Cek laporan
 │   ├── queryClient.ts       # Cache TanStack Query, dikosongkan saat status login berubah
 │   └── navigation/          # AppNavigator (daftar route), routes.ts (nama dan params), navigationRef, NavigationSession, SessionOnly
@@ -221,7 +196,7 @@ src/
 │   ├── call/                # Telepon CS: layar, API, signaling, media
 │   │   ├── api/             # Endpoint REST panggilan dan sesi tamu
 │   │   ├── services/        # callController, signaling (Socket.IO), media (mediasoup), audio, lokasi penelepon
-│   │   ├── components/      # ReasonOption, ConsentDialog, CallIllustration, TicketNumberCard
+│   │   ├── components/      # ReasonOption, ConsentDialog, MicPermissionDialog, CallIllustration, TicketNumberCard
 │   │   └── screens/         # callReasonScreen, callWaitingScreen, callScreen
 │   ├── card/                # Pengaturan kartu: blokir dan ganti PIN
 │   │   ├── cardStore.ts     # useCardStore (Zustand): status kartu simulasi, kembali aktif saat sesi berakhir
@@ -255,7 +230,7 @@ src/
 │   ├── constants/           # Teks tetap bersama (teks legal BNI)
 │   ├── theme/               # Warna, font, gambar, gaya global, spacing, radius, typography
 │   ├── types/               # Tipe bersama (IconName, Shortcut, CardStatus, dll.)
-│   └── utils/               # noop, formatter tanggal, durasi, dan rupiah, serta penggabungan list
+│   └── utils/               # noop, formatter tanggal, durasi, dan rupiah, penggabungan list, serta hitungan tombol geser
 ├── lib/                     # Infrastruktur
 │   ├── config/              # Alamat backend dan config Firebase
 │   ├── firebase/            # getDb: satu-satunya tempat Firebase dimulai
@@ -330,7 +305,7 @@ Setiap layar adalah folder berisi `index.tsx` (komponen) dan `styles.ts` (fungsi
 - Arah import selalu `app` → `features` → `shared` / `lib`. `shared` dan `lib` tidak boleh mengimpor `features`.
 - Import antar-folder tingkat atas memakai alias `@/`, misalnya `@/shared/theme/colors`. Import di dalam folder yang sama memakai path relatif.
 - Fitur lain hanya boleh diimpor lewat `index.ts` miliknya, misalnya `import { useCall } from '@/features/call'`. Di dalam fitur sendiri, jangan mengimpor `index.ts`, karena akan terjadi import melingkar.
-- Komponen UI generik masuk ke `shared/components` sesuai levelnya (`atoms`, `molecules`, `organisms`, `templates`), walaupun baru dipakai satu fitur. Komponen yang memakai tipe atau data fitur tetap di `features/<fitur>/components`. Aturan lengkapnya ada di `docs/atomic-component-structure.md`.
+- Komponen UI generik masuk ke `shared/components` sesuai levelnya (`atoms`, `molecules`, `organisms`, `templates`), walaupun baru dipakai satu fitur. Komponen yang memakai tipe atau data fitur tetap di `features/<fitur>/components`. Aturan lengkapnya ada di [atomic-component-structure.md](docs/atomic-component-structure.md).
 - Layar dan komponen fitur mengimpor komponen shared lewat barrel: `import { PillButton, ScreenHeader } from '@/shared/components'`.
 - Di dalam `shared/components`, komponen hanya boleh mengimpor level yang sama atau lebih rendah, lewat path file langsung (`../atoms/Button`), bukan lewat barrel.
 - Kode non-UI baru masuk ke `shared/` hanya kalau dipakai oleh dua fitur atau lebih. Fitur baru dibuat sebagai folder baru di `features/`.
@@ -341,25 +316,93 @@ Setiap layar adalah folder berisi `index.tsx` (komponen) dan `styles.ts` (fungsi
 - `import type` untuk import yang hanya berisi tipe.
 - File berisi JSX memakai `.tsx`. File logika (konstanta, hook, `styles`) memakai `.ts`.
 
-## Dokumen perencanaan
+## Penyimpanan lokal dan sesi
 
-Folder [execution_plans/](execution_plans/) berisi rencana kerja yang dipakai saat mengembangkan proyek ini:
+Penyimpanan lokal di Android dan iOS menggunakan **Expo SecureStore** lewat [secureStorage.ts](src/lib/storage/secureStorage.ts), yang berisi daftar semua data tersimpan. State layar dan data sementara panggilan berada di memori proses aplikasi.
 
-| Dokumen | Isi |
+| Data | Lokasi dan masa pakai |
 |---|---|
-| [feat_voip/voip_GUEST_execution_plan.md](execution_plans/feat_voip/voip_GUEST_execution_plan.md) | Rencana telepon CS untuk tamu |
-| [feat_voip/voip_AUTHENTICATED_execution_plan.md](execution_plans/feat_voip/voip_AUTHENTICATED_execution_plan.md) | Login akun training, biometrik, dan telepon CS dari Beranda |
-| [feat_voip/voip_mobile_api_contract.md](execution_plans/feat_voip/voip_mobile_api_contract.md) | Kontrak API backend wondr Care untuk aplikasi mobile |
-| [feat_voip/ticket_number_copy_execution_plan.md](execution_plans/feat_voip/ticket_number_copy_execution_plan.md) | Rencana kartu nomor laporan yang bisa disalin di layar panggilan selesai |
-| [feat_voip/guest_report_history_execution_plan.md](execution_plans/feat_voip/guest_report_history_execution_plan.md) | Form cek laporan dan pemetaan respons API ke layar detail |
-| [refactor/folder_restructure_execution_plan.md](execution_plans/refactor/folder_restructure_execution_plan.md) | Rencana restrukturisasi folder ke model per fitur |
-| [js_ke_ts/execution_plan.md](execution_plans/js_ke_ts/execution_plan.md) | Rencana migrasi JavaScript ke TypeScript |
+| ID perangkat | SecureStore `wondr.deviceId`. UUID dibuat per instalasi dan dibaca ulang untuk sesi berikutnya. Login dan refresh core-sim mengirimnya sebagai `device_id`, sedangkan bootstrap tamu mengirimnya sebagai `deviceId`. |
+| Sesi login aktif | `CustomerAuth` menyimpan access token, refresh token, dan waktu kedaluwarsa access token di memori. Saat alur panggilan meminta access token, aplikasi me-refresh token yang tersisa 30 detik atau kurang. Respons `401` saat mulai telepon juga memicu refresh. Permintaan refresh yang bersamaan memakai operasi yang sama. |
+| Login biometrik | Setelah opt-in (satu verifikasi sidik jari), refresh token disimpan di SecureStore `wondr.customer.session` (terenkripsi Android Keystore / iOS Keychain `WHEN_UNLOCKED_THIS_DEVICE_ONLY`, tanpa `requireAuthentication`). `wondr.customer.biometricEnabled` menandai bahwa token tersimpan lengkap. Login biometrik meminta **satu** verifikasi lewat `expo-local-authentication` (biometrik kuat, tanpa fallback PIN), lalu membaca token, memanggil refresh, dan menyimpan token hasil rotasi tanpa prompt. Rotasi token di tengah sesi juga tidak memunculkan prompt. Token tidak terikat secara kriptografis ke sidik jari: sidik jari menjadi gerbang di aplikasi, dan mendaftarkan sidik jari baru tidak otomatis membatalkan token. Token versi lama di `wondr.customer.refresh` tidak dibaca lagi, hanya dihapus; pengguna versi itu masuk dengan kata sandi lalu mengaktifkan biometrik kembali. |
+| Pilihan biometrik | SecureStore `wondr.auth`, ditulis otomatis oleh `persist` di `useAuthStore`. Isinya hanya `biometricsEnabled`, yang menentukan apakah sidik jari ditawarkan. Dibaca sekali saat aplikasi dibuka. Kalau nilainya aktif tetapi tokennya tidak ada, login biometrik ditolak dan pilihannya dimatikan. |
+| Sesi tamu | Guest JWT ada di memori saat membuat panggilan. Setelah server mengembalikan sesi panggilan, UI dan signaling memakai Call Token. |
+| Panggilan aktif | SecureStore `wondr.activeCall` berisi `uuid`, `callToken`, dan `expiresAt`. Rekaman lokal mendukung pemulihan panggilan dan dibersihkan saat panggilan berakhir atau di-reset. Kredensial TURN dan state media berada di memori. |
+| Form login dan cek laporan | Nomor HP dan kata sandi hanya berada di state form **Masuk** dan dikosongkan setelah login berhasil. Aplikasi tidak menyimpan riwayat login, akun terakhir, atau nomor HP. Nomor HP untuk cek laporan ada di state layar dan dibersihkan setelah lookup berhasil atau saat keluar. |
+| Lokasi pengguna | Cache memori TanStack Query. Dibuang 5 menit setelah layar **ATM & cabang terdekat** ditutup, atau saat sesi berakhir. Dipakai untuk titik biru dan jarak, dan tidak disimpan di perangkat. Gambar peta di area yang dilihat diminta ke OpenStreetMap. Saat menelepon CS, satu posisi dibaca terpisah dan dikirim ke wondr Care. Server menyimpannya di data panggilan, juga setelah panggilan selesai, dan hanya agen yang menjawab yang melihatnya. |
+| Nomor laporan tersimpan | Cloud Firestore, di `guest_ticket_history/{ID perangkat}/tickets/{nomor laporan}`. Isinya nomor laporan, status, dan waktu terakhir disimpan atau dicek. Disimpan saat CS membuat laporan untuk panggilan tamu (status awal `CREATED`) dan setiap kali **Cek laporan** tamu berhasil. Nomor HP tidak dikirim. Statusnya bisa tertinggal dari wondr Care sampai laporan dicek lagi. Dihapus dengan tanda silang di daftar. Kalau aplikasi di-uninstall, ID perangkat berganti dan daftar lama tidak bisa dibuka lagi dari aplikasi. |
+| Autofill OS | Kolom login memakai `autoComplete` `tel` dan `current-password`, sehingga Autofill atau password manager Android bisa menawarkan menyimpan kredensial. Data itu dikelola OS, dan Log out aplikasi tidak menghapusnya. |
+
+**Log out** lewat tombol di header Beranda meminta konfirmasi dulu ("Keluar dari akun?"). **Batal** atau tombol kembali saat popup terbuka hanya menutup popup. Setelah dikonfirmasi:
+
+- sesi di memori langsung ditutup, sehingga Beranda tidak bisa dibuka lagi lewat tombol kembali;
+- `wondr.customer.biometricEnabled`, `wondr.customer.session`, dan sisa `wondr.customer.refresh` (jika ada) dihapus, begitu juga `wondr.activeCall`;
+- `biometricsEnabled` di `wondr.auth` menjadi `false`;
+- refresh token dicabut lewat `POST /wondr/auth/logout`. Saat offline atau server gagal, pencabutan diulang selama aplikasi terbuka (5 detik, 15 detik, 60 detik, lalu tiap 2 menit) dan setiap aplikasi kembali ke depan. Token tidak disimpan ulang ke perangkat, jadi kalau aplikasi ditutup sebelum berhasil, token kedaluwarsa sendiri di server.
+
+Kalau penghapusan SecureStore gagal, login biometrik tetap dinonaktifkan dan sisa datanya dibersihkan saat aplikasi dibuka lagi. Token yang tersisa tidak pernah dikirim ke server, karena memakai token yang sudah dicabut membuat core-sim mencabut semua sesi nasabah itu. `wondr.deviceId` tidak dihapus. Access token (15 menit) tidak bisa dicabut di server dan hanya dibuang dari memori.
+
+**Keluar** lewat tombol kembali Android di Beranda menampilkan popup "Keluar dari aplikasi?". Setelah dikonfirmasi, sesi di memori ditutup dan aplikasi kembali ke halaman sambutan, tetapi login biometrik **tetap tersedia**, sehingga pengguna bisa masuk lagi dengan sidik jari, termasuk dari **Bantuan → Blokir kartu / Reset PIN**. Kalau biometrik tidak aktif, refresh token dicabut karena tidak ada lagi yang bisa memakainya.
+
+| Data | Keluar (tombol kembali) | Log out (tombol header) |
+|---|---|---|
+| Sesi di memori (access dan refresh token) | Dihapus | Dihapus |
+| `wondr.customer.session` dan `wondr.customer.biometricEnabled` | Dipertahankan | Dihapus |
+| `biometricsEnabled` di `wondr.auth` | Dipertahankan | Menjadi `false` |
+| `wondr.activeCall` | Dihapus | Dihapus |
+| `wondr.deviceId` | Dipertahankan | Dipertahankan |
+| Refresh token di server | Dicabut hanya kalau biometrik tidak aktif | Selalu dicabut, dengan retry saat offline |
+
+Login dengan nomor HP dan kata sandi dapat dipakai lagi ketika refresh token ditolak. [CustomerAuth](src/features/auth/services/customerAuth.ts) · [BiometricVault](src/features/auth/services/biometricVault.ts) · [TokenRevoker](src/features/auth/services/tokenRevoker.ts) · [ID perangkat](src/lib/device/deviceId.ts) · [Penyimpanan panggilan](src/features/call/services/activeCallStore.ts)
 
 ## Batasan yang diketahui
 
-- Android adalah target verifikasi saat ini. Verifikasi iOS serta uji login biometrik dan audio dua arah alur nasabah di HP fisik masih terbuka.
+- Android adalah target verifikasi saat ini. Login biometrik sudah dites di HP Android 11. Verifikasi iOS dan uji audio dua arah alur nasabah di HP fisik masih terbuka.
+- Sesi login tidak bertahan setelah aplikasi ditutup. Pengguna masuk lagi dengan sidik jari atau kata sandi.
+- Status blokir kartu hanya ada di memori, jadi kartu aktif lagi setelah sesi berakhir atau aplikasi ditutup.
+- Belum ada test otomatis di `main`.
+- APK debug dari laptop dan APK dari EAS tidak bisa terpasang bersamaan, karena package ID-nya sama.
 - Panggilan bisa terputus kalau aplikasi masuk ke background, karena belum ada foreground service.
 - Fitur telepon tidak berjalan di web.
+
+## Dokumen
+
+| Dokumen | Isi |
+|---|---|
+| [atomic-component-structure.md](docs/atomic-component-structure.md) | Aturan level komponen di `shared/components` |
+| [refactor-report.md](docs/refactor-report.md) | Temuan duplikasi komponen, fungsi, dan hooks sebelum refactor (21 Desember 2026) |
+| [Kontrak API wondr Care](https://wondr-api.azzban.my.id/docs/openapi.yaml) | Endpoint telepon CS dan laporan |
+
+Rencana kerja di folder `execution_plans/` hanya ada di laptop pengembang dan tidak di-commit.
+
+## Menghubungkan FigCraft ke MCP di Windows
+
+Hanya untuk yang mengerjakan desain. File desain ada di folder `design/`, yang tidak di-commit. Sesuaikan path di bawah dengan lokasi FigCraft di laptopmu.
+
+1. Simpan perubahan desain dan tutup FigCraft jika sedang terbuka. Jalankan kembali dari PowerShell agar FigCraft membuka port kontrol `47800`.
+
+   ```powershell
+   & 'D:\APLIKASI\FigCraft\figcraft.exe' --control 47800
+   ```
+
+2. Di jendela FigCraft yang baru, buka `design/wondr_react_native.figcraft`. Biarkan jendela tersebut terbuka.
+3. Tambahkan server MCP bernama `figcraft` di klien MCP (misalnya Codex). Isi command dengan `D:/APLIKASI/FigCraft/figcraft-cli.exe` dan argumen `mcp`, `--attach`, `47800`. Jika sudah ada konfigurasi `figcraft`, sesuaikan argumennya dengan port yang dipakai saat membuka aplikasi, lalu muat ulang klien.
+
+   Untuk mengetes dari PowerShell, panggil CLI melalui path lengkap agar bisa dijalankan tanpa mengubah `PATH`.
+
+   ```powershell
+   & 'D:\APLIKASI\FigCraft\figcraft-cli.exe' mcp --attach 47800
+   ```
+
+   Jika muncul `figcraft MCP server (attached to the FigCraft app at 127.0.0.1:47800) on stdio`, koneksi berhasil. Tekan **Ctrl+C** untuk menutup tes manual. Saat memakai klien MCP, klien menjalankan proses CLI sendiri.
+
+Kalau koneksi gagal, cek apakah FigCraft sudah membuka port dari terminal PowerShell lain.
+
+```powershell
+Test-NetConnection -ComputerName 127.0.0.1 -Port 47800 -InformationLevel Quiet
+```
+
+Jika hasilnya `False`, jalankan ulang FigCraft dengan `--control 47800`. Jika memakai port lain, samakan nilainya di `--control`, `--attach`, dan perintah cek port.
 
 ## Sumber aset
 
