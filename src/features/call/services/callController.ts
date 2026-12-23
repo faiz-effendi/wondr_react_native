@@ -1,5 +1,5 @@
 import { Platform } from 'react-native';
-import { cancelCall, getQueuePosition, hangUpCall, renewCallSession, startCall } from '../api/callApi';
+import { cancelCall, getQueuePosition, hangUpCall, renewCallSession, shareLocation, startCall } from '../api/callApi';
 import { toUserMessage } from '../api/errorMessages';
 import { startGuestSession } from '../api/guestApi';
 import { isApiError } from '@/lib/http/apiErrors';
@@ -9,8 +9,9 @@ import type { CallerCall, CallReason, CallSessionResponse, CallStatus, RealtimeS
 import { getDeviceId } from '@/lib/device/deviceId';
 import { clearActiveCall, loadActiveCall, saveActiveCall } from './activeCallStore';
 import { setSpeaker, startCallAudio, stopCallAudio } from './audioRoute';
+import { findCallerLocation } from './callerLocation';
 import { MediaEngine } from './mediaEngine';
-import { ensureMicPermission } from './micPermission';
+import { requestMicPermission } from './micPermission';
 import { SignalingClient } from './signalingClient';
 import type {
   CallState,
@@ -131,10 +132,16 @@ export class CallController {
     this.setState({});
 
     try {
-      const micGranted = await ensureMicPermission();
+      // The screen before this asked already. This is for a permission that ended since then, for example "only this time".
+      const mic = await requestMicPermission();
       if (gen !== this.generation || this.cancelRequested) return;
-      if (!micGranted) {
-        this.setState({ phase: 'ended', errorMessage: 'Izin mikrofon dibutuhkan untuk menelepon CS.' });
+      if (mic !== 'granted') {
+        this.setState({
+          phase: 'ended',
+          errorMessage: mic === 'blocked'
+            ? 'Izinkan mikrofon di Pengaturan HP, lalu coba lagi.'
+            : 'Izin mikrofon dibutuhkan untuk menelepon CS.',
+        });
         return;
       }
 
@@ -292,11 +299,25 @@ export class CallController {
     this.setState({ phase: 'active', call });
     this.connectSignaling(session);
     this.applyCall(call);
+    void this.shareCallerLocation(call.uuid);
 
     if (this.cancelRequested) {
       this.cancelRequested = false;
       this.setState({ ending: false });
       void this.cancel();
+    }
+  }
+
+  /** Sends one position in the background. The call never waits for it, and a failure is not shown. */
+  private async shareCallerLocation(uuid: string): Promise<void> {
+    const gen = this.generation;
+    try {
+      const location = await findCallerLocation();
+      // Finding it can take a while: the caller may have left by now.
+      if (gen !== this.generation || this.state.phase !== 'active' || this.state.ending || !this.callToken) return;
+      await shareLocation(uuid, this.callToken, location);
+    } catch {
+      // Sharing is optional: no permission, location off, or the request failed.
     }
   }
 

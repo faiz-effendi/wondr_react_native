@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Image, StyleSheet, View } from 'react-native';
 import { AppText, Badge, Button, WondrIcon } from '@/shared/components';
 import useScreenStyles from '@/shared/hooks/useScreenStyles';
@@ -50,13 +51,14 @@ const createStyles = (u: number) => StyleSheet.create({
 
 interface AccountCardProps {
   account: Account;
-  /** 'carousel': the Home card with hidden balance. 'detail': the account-detail balance card. */
+  /** 'carousel': the Home card, its balance hidden until the eye is tapped. 'detail': the account-detail balance card. */
   variant: 'carousel' | 'detail';
   onPress?: () => void;
 }
 
 export default function AccountCard({ account, variant, onPress }: AccountCardProps) {
   const { unit, styles } = useScreenStyles(createStyles);
+  const [balanceVisible, setBalanceVisible] = useState(false);
 
   if (variant === 'detail') {
     const ink = account.lightText ? colors.white : colors.ink;
@@ -89,9 +91,16 @@ export default function AccountCard({ account, variant, onPress }: AccountCardPr
       <AppText variant="subtitle" style={[styles.accountNumber, ink]}>{account.number}</AppText>
       <AppText variant="caption" style={[styles.balanceCaption, ink]}>Available balance</AppText>
       <View style={styles.balanceRow}>
-        <AppText variant="section" style={ink} accessibilityLabel="Balance hidden">Rp********</AppText>
-        <Button label="Show balance" style={styles.eye}>
-          <WondrIcon name="eye-outline" size={15 * unit} color={account.lightText ? colors.white : colors.ink} />
+        <AppText variant="section" style={ink} accessibilityLabel={balanceVisible ? undefined : 'Balance hidden'}>
+          {balanceVisible ? formatRupiah(account.balance) : 'Rp********'}
+        </AppText>
+        <Button
+          label={balanceVisible ? 'Hide balance' : 'Show balance'}
+          hitSlop={12 * unit}
+          onPress={() => setBalanceVisible(visible => !visible)}
+          style={styles.eye}
+        >
+          <WondrIcon name={balanceVisible ? 'eye-off-outline' : 'eye-outline'} size={15 * unit} color={account.lightText ? colors.white : colors.ink} />
         </Button>
       </View>
     </Button>

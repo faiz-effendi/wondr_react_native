@@ -23,4 +23,7 @@ export type StartCallResponse = CallerCall & { session: RealtimeSession };
 export interface CallSessionResponse { call: CallerCall; session: RealtimeSession }
 export interface QueuePosition { status: CallStatus; position: number | null }
 
+/** One position of the caller. `accuracy` is in metres; `capturedAt` is ISO-8601. */
+export interface CallerLocation { latitude: number; longitude: number; accuracy: number | null; capturedAt: string }
+
 export const TERMINAL_STATUSES: readonly CallStatus[] = ['ENDED', 'MISSED', 'CANCELLED', 'FAILED'];

@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { ComponentRef } from 'react';
 import { Keyboard, TextInput, View } from 'react-native';
 import { Button, HintCard, InlineAlert, PillButton, ScreenFooter, ScreenTemplate, TextField, WondrIcon } from '@/shared/components';
@@ -7,6 +7,7 @@ import useAndroidBack from '@/shared/hooks/useAndroidBack';
 import useAsyncAction from '@/shared/hooks/useAsyncAction';
 import { getApiErrorMessage } from '@/lib/http/apiErrors';
 import type { CustomerCredentials } from '../../api/customerAuthApi';
+import { BiometricVerificationError } from '../../services/biometricVault';
 import { createStyles } from './styles';
 
 function signInError(err: unknown, biometric: boolean): string {
@@ -21,6 +22,8 @@ function signInError(err: unknown, biometric: boolean): string {
   });
 }
 
+const isCancelled = (err: unknown) => err instanceof BiometricVerificationError && err.reason === 'user_cancel';
+
 interface SignInScreenProps {
   canEnableBiometrics: boolean;
   biometricsEnabled: boolean;
@@ -33,7 +36,10 @@ interface SignInScreenProps {
   onHelp: () => void;
 }
 
-/** Customer sign-in (FigCraft M01–M05) and the "enable biometrics" step that follows a password sign-in (M06). */
+/**
+ * Customer sign-in (FigCraft M01–M05) and the "enable biometrics" step that follows a password sign-in (M06). With
+ * biometrics enabled it asks for the fingerprint as soon as it opens; the form is what is left when that is cancelled.
+ */
 export default function SignInScreen({
   canEnableBiometrics, biometricsEnabled, onSignIn, onBiometricSignIn, onEnableBiometrics, onDone, onBack, onHelp,
 }: SignInScreenProps) {
@@ -52,7 +58,7 @@ export default function SignInScreen({
   });
 
   // Same order as before: guard, reset the error, hide the keyboard, then the request.
-  function submit(action: () => Promise<void>, onError: (err: unknown) => string) {
+  function submit(action: () => Promise<void>, onError: (err: unknown) => string | null) {
     return run(async () => {
       Keyboard.dismiss();
       await action();
@@ -74,8 +80,13 @@ export default function SignInScreen({
     void submit(async () => {
       await onBiometricSignIn();
       onDone();
-    }, err => signInError(err, true));
+    }, err => isCancelled(err) ? null : signInError(err, true));
   }
+
+  // Only when the screen opens: enabling biometrics later must not ask again.
+  useEffect(() => {
+    if (biometricsEnabled) handleBiometrics();
+  }, []);
 
   function handleEnrollment() {
     void submit(async () => {

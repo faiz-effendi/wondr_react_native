@@ -1,18 +1,31 @@
 {
   "expo": {
-    "name": "Wondr ALP",
+    "name": "Wondr by BNI",
     "slug": "wondr-training",
     "version": "1.0.0",
     "orientation": "portrait",
+    "icon": "./src/assets/images/app-icon.png",
     "userInterfaceStyle": "light",
     "android": {
       "package": "com.bni.wondrtraining",
+      "adaptiveIcon": {
+        "foregroundImage": "./src/assets/images/app-icon-foreground.png",
+        "backgroundColor": "#DEEF5A"
+      },
       "permissions": [
         "android.permission.RECORD_AUDIO",
         "android.permission.MODIFY_AUDIO_SETTINGS",
         "android.permission.ACCESS_NETWORK_STATE",
         "android.permission.INTERNET",
-        "android.permission.BLUETOOTH_CONNECT"
+        "android.permission.BLUETOOTH_CONNECT",
+        "android.permission.CAMERA",
+        "android.permission.SYSTEM_ALERT_WINDOW",
+        "android.permission.WAKE_LOCK",
+        "android.permission.BLUETOOTH",
+        "android.permission.USE_BIOMETRIC",
+        "android.permission.USE_FINGERPRINT",
+        "android.permission.ACCESS_COARSE_LOCATION",
+        "android.permission.ACCESS_FINE_LOCATION"
       ]
     },
     "ios": {
@@ -22,7 +35,8 @@
         "UIBackgroundModes": [
           "audio"
         ]
-      }
+      },
+      "bitcode": false
     },
     "plugins": [
       [
@@ -50,13 +64,17 @@
       [
         "expo-location",
         {
-          "locationWhenInUsePermission": "Izinkan wondr memakai lokasimu untuk menampilkan kantor cabang BNI terdekat.",
+          "locationWhenInUsePermission": "Izinkan wondr memakai lokasimu untuk menampilkan kantor cabang BNI terdekat dan membagikannya ke CS saat kamu menelepon.",
           "locationAlwaysAndWhenInUsePermission": false,
           "locationAlwaysPermission": false,
           "motionUsagePermission": false
         }
-      ],
-      "expo-status-bar"
-    ]
+      ]
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "14550ed6-66a4-41f1-8035-4f728bf596a3"
+      }
+    }
   }
 }
