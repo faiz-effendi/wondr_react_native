@@ -37,12 +37,6 @@ function isTransient(err: unknown): boolean {
   return err instanceof SignalingError && ['TIMEOUT', 'NOT_CONNECTED', 'SERVICE_UNAVAILABLE'].includes(err.code);
 }
 
-function readNumber(report: unknown, key: string): number | undefined {
-  if (typeof report !== 'object' || report === null) return undefined;
-  const value: unknown = Reflect.get(report, key);
-  return typeof value === 'number' && Number.isFinite(value) ? value : undefined;
-}
-
 /**
  * Caller-side mediasoup session: one send transport (mic producer) and one recv transport
  * (agent consumer). Order follows the backend's realtime-api.md §5.
@@ -71,7 +65,6 @@ export class MediaEngine {
   private policy: IcePolicy = 'all';
   private relayRetried = false;
   private notFoundRestarted = false;
-  private audioStatsTimer: ReturnType<typeof setTimeout> | undefined;
 
   constructor(signaling: SignalingClient, onState: (state: MediaState, candidate?: CandidateType) => void) {
     this.signaling = signaling;
@@ -139,7 +132,6 @@ export class MediaEngine {
       if (gen !== this.generation) return;
       this.producer = producer;
       if (this.muted) producer.pause();
-      if (__DEV__) this.sampleOutgoingAudio(producer, sendTransport, 10);
 
       this.unsubscribers.push(this.signaling.on<ProducerReadyEvent>('producer_ready', ({ role }) => {
         // The agent produced (again, e.g. after its reconnect): the server-side consumer we had is gone.
@@ -210,8 +202,6 @@ export class MediaEngine {
   /** Safe to call more than once. Never stops the remote track while the call is live: only on close. */
   close(): void {
     this.generation += 1;
-    clearTimeout(this.audioStatsTimer);
-    this.audioStatsTimer = undefined;
     this.unsubscribers.forEach(unsubscribe => unsubscribe());
     this.unsubscribers = [];
     this.producer?.close();
@@ -349,39 +339,6 @@ export class MediaEngine {
       return;
     }
     this.onState('failed');
-  }
-
-  private sampleOutgoingAudio(producer: msTypes.Producer, transport: msTypes.Transport, samplesLeft: number): void {
-    this.audioStatsTimer = setTimeout(async () => {
-      if (this.producer !== producer || producer.closed) return;
-      try {
-        const stats = await producer.getStats();
-        if (this.producer !== producer || producer.closed) return;
-        const reports: unknown[] = [];
-        stats.forEach((report: unknown) => reports.push(report));
-        const source = reports.find(report => readString(report, 'type') === 'media-source');
-        const outgoing = reports.find(report => readString(report, 'type') === 'outbound-rtp');
-        const remote = reports.find(report => readString(report, 'type') === 'remote-inbound-rtp');
-        console.info('[GuestCallAudio]', JSON.stringify({
-          sendState: transport.connectionState,
-          paused: producer.paused,
-          micEnabled: producer.track?.enabled,
-          micState: producer.track?.readyState,
-          audioLevel: readNumber(source, 'audioLevel'),
-          audioEnergy: readNumber(source, 'totalAudioEnergy'),
-          samplesDuration: readNumber(source, 'totalSamplesDuration'),
-          packetsSent: readNumber(outgoing, 'packetsSent'),
-          bytesSent: readNumber(outgoing, 'bytesSent'),
-          remotePacketsLost: readNumber(remote, 'packetsLost'),
-          remoteRoundTripTime: readNumber(remote, 'roundTripTime'),
-        }));
-      } catch {
-        if (this.producer === producer) console.info('[GuestCallAudio] Sender stats unavailable');
-      }
-      if (this.producer === producer && !producer.closed && samplesLeft > 1) {
-        this.sampleOutgoingAudio(producer, transport, samplesLeft - 1);
-      }
-    }, 2000);
   }
 
   private async detectCandidateType(): Promise<CandidateType> {
