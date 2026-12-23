@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "Ini Wondr KW",
+    "name": "Wondr ALP",
     "slug": "wondr-training",
     "version": "1.0.0",
     "orientation": "portrait",
@@ -19,7 +19,9 @@
       "bundleIdentifier": "com.bni.wondrtraining",
       "infoPlist": {
         "NSMicrophoneUsageDescription": "Izinkan wondr mengakses mikrofon untuk menelepon Customer Service.",
-        "UIBackgroundModes": ["audio"]
+        "UIBackgroundModes": [
+          "audio"
+        ]
       }
     },
     "plugins": [
@@ -34,12 +36,16 @@
       ],
       [
         "@config-plugins/react-native-webrtc",
-        { "microphonePermission": "Izinkan wondr mengakses mikrofon untuk menelepon Customer Service." }
+        {
+          "microphonePermission": "Izinkan wondr mengakses mikrofon untuk menelepon Customer Service."
+        }
       ],
       "expo-secure-store",
       [
         "expo-local-authentication",
-        { "faceIDPermission": "Izinkan wondr memakai Face ID untuk masuk." }
+        {
+          "faceIDPermission": "Izinkan wondr memakai Face ID untuk masuk."
+        }
       ],
       [
         "expo-location",
@@ -49,7 +55,8 @@
           "locationAlwaysPermission": false,
           "motionUsagePermission": false
         }
-      ]
+      ],
+      "expo-status-bar"
     ]
   }
 }
