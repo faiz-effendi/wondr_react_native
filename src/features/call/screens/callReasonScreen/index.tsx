@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Text, View } from 'react-native';
-import { ConfirmDialog, PillButton, ScreenFooter, ScreenTemplate, StatusCard, WondrIcon } from '@/shared/components';
+import { ConfirmDialog, ScreenFooter, ScreenTemplate, StatusCard, SwipeButton, WondrIcon } from '@/shared/components';
 import useScreenStyles from '@/shared/hooks/useScreenStyles';
 import { colors } from '@/shared/theme/colors';
 import type { CallReason } from '../../api/types';
@@ -12,6 +12,9 @@ import { requestCallPermissions } from '../../services/callPermissions';
 import { requestMicPermission } from '../../services/micPermission';
 import { createStyles } from './styles';
 
+/** What happens after the swipe. The cards only show at the end of it, and the handle stays there until they are closed. */
+type Step = 'preparing' | 'consent' | 'denied' | 'blocked';
+
 interface CallReasonScreenProps {
   onBack: () => void;
   backLabel: string;
@@ -22,23 +25,23 @@ interface CallReasonScreenProps {
 export default function CallReasonScreen({ onBack, backLabel, onStart }: CallReasonScreenProps) {
   const { unit, styles } = useScreenStyles(createStyles);
   const [reason, setReason] = useState<CallReason | null>(null);
-  const [card, setCard] = useState<'consent' | 'denied' | 'blocked' | null>(null);
+  const [step, setStep] = useState<Step | null>(null);
 
   useEffect(() => {
     void requestCallPermissions();
   }, []);
 
-  const closeCard = () => setCard(null);
+  const cancel = () => setStep(null);
 
   /** A call needs the microphone; location may stay refused. */
   async function prepareCall() {
-    closeCard();
-    const mic = await requestMicPermission();
-    setCard(mic === 'granted' ? 'consent' : mic);
+    setStep('preparing');
+    const mic = await requestMicPermission().catch(() => 'denied' as const);
+    setStep(mic === 'granted' ? 'consent' : mic);
   }
 
   function startCall() {
-    closeCard();
+    setStep('preparing');
     if (reason) onStart(reason);
   }
 
@@ -54,24 +57,33 @@ export default function CallReasonScreen({ onBack, backLabel, onStart }: CallRea
             <WondrIcon name="information-outline" size={16 * unit} color={colors.muted} />
             <Text style={styles.noteText}>Panggilan dapat direkam untuk menjaga kualitas layanan.</Text>
           </View>
-          <PillButton label="Telepon Sekarang" icon="phone-outline" disabled={!reason} onPress={() => void prepareCall()} />
+          <SwipeButton
+            label="Geser untuk telepon"
+            disabledLabel="Pilih keperluan dulu"
+            tapAgainLabel="Ketuk lagi untuk telepon"
+            pendingLabel="Menyiapkan…"
+            icon="phone-outline"
+            disabled={!reason}
+            completed={step !== null}
+            onComplete={() => void prepareCall()}
+          />
         </ScreenFooter>
       }
       overlay={
         <>
           <ConfirmDialog
-            visible={card === 'consent'}
+            visible={step === 'consent'}
             title={PRE_CALL_CONSENT.title}
             message={PRE_CALL_CONSENT.body}
             confirmLabel="Lanjutkan"
             density="compact"
             onConfirm={startCall}
-            onCancel={closeCard}
+            onCancel={cancel}
           />
           <MicPermissionDialog
-            status={card === 'consent' ? null : card}
+            status={step === 'denied' || step === 'blocked' ? step : null}
             onAskAgain={() => void prepareCall()}
-            onClose={closeCard}
+            onClose={cancel}
           />
         </>
       }

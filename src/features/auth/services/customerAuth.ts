@@ -31,19 +31,26 @@ export class CustomerAuth {
   private rotationSettling: Promise<void> = Promise.resolve();
   private biometricSignInSettling: Promise<void> = Promise.resolve();
   private signingOut: Promise<void> | null = null;
+  /** The saved part of useAuthStore is being read. A sign-in waits for it, or the old value would replace the new one. */
+  private hydration: Promise<void> = Promise.resolve();
   private vault = new BiometricVault();
   private revoker = new TokenRevoker();
 
   constructor() {
-    // A new instance holds no session, whatever the store said before.
-    useAuthStore.getState().resetAuth();
+    // A new instance holds no session, whatever the store said before. Only when needed: every setAuth is also saved,
+    // and before the hydration that would replace the saved value.
+    const { getAuth, setAuth } = useAuthStore.getState();
+    if (getAuth().signedIn) setAuth({ signedIn: false });
   }
 
   initialize = async (): Promise<void> => {
     const generation = this.generation;
+    // Settles even when SecureStore cannot be read; biometrics then stay off.
+    this.hydration = Promise.resolve(useAuthStore.persist.rehydrate());
+    await this.hydration;
     try {
       const canEnableBiometrics = await isBiometricAvailable();
-      const biometricsEnabled = canEnableBiometrics && (await this.vault.isEnabled());
+      const biometricsEnabled = canEnableBiometrics && useAuthStore.getState().getAuth().biometricsEnabled;
       if (generation === this.generation) {
         useAuthStore.getState().setAuth({ canEnableBiometrics, biometricsEnabled });
       }
@@ -56,6 +63,7 @@ export class CustomerAuth {
 
   signIn = async (credentials: CustomerCredentials): Promise<void> => {
     const generation = ++this.generation;
+    await this.hydration;
     const session = await loginCustomer(credentials);
     this.assertCurrent(generation);
 

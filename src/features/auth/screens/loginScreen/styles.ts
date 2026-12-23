@@ -4,7 +4,7 @@ import { font } from '@/shared/theme/fonts';
 
 export const createStyles = (u: number) => StyleSheet.create({
   scroll: { flexGrow: 1 },
-  content: { flexGrow: 1, width: '100%', position: 'relative', backgroundColor: colors.white, paddingTop: 364 * u },
+  content: { flexGrow: 1, width: '100%', position: 'relative', backgroundColor: colors.white, paddingTop: 364 * u, paddingBottom: 24 * u },
   bottomArtwork: { width: '100%', height: 112.7 * u, position: 'absolute', bottom: 0 },
   dots: { position: 'absolute', top: 273 * u, left: 0, right: 0 },
   help: {

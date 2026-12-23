@@ -16,4 +16,5 @@ export { default as SegmentedControl } from './SegmentedControl';
 export { default as ShortcutTile } from './ShortcutTile';
 export { default as SkeletonGroup } from './SkeletonGroup';
 export { default as StatusCard } from './StatusCard';
+export { default as SwipeButton } from './SwipeButton';
 export { default as TextField } from './TextField';

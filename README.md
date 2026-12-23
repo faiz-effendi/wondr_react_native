@@ -15,7 +15,7 @@ Fitur utama:
 |---|---|
 | Mobile | Expo SDK 58, React Native 0.88.1 dengan Hermes dan New Architecture, React 19.3, TypeScript 6 mode `strict` |
 | Build dan pengembangan | Node.js dan npm, Metro, Expo Dev Client, Expo Prebuild, serta Android SDK, NDK, dan Gradle |
-| UI | Komponen React Native, React Native Safe Area Context, Expo Font untuk TT Interphases, dan MaterialCommunityIcons melalui Expo Vector Icons |
+| UI | Komponen React Native, React Native Safe Area Context, React Native Gesture Handler untuk kartu yang ditarik di peta dan tombol geser telepon, Expo Font untuk TT Interphases, dan MaterialCommunityIcons melalui Expo Vector Icons |
 | Navigasi dan state | React Navigation 7 (native stack) di `AppNavigator`, dengan `react-native-screens`. Status login dan biometrik ada di store Zustand `useAuthStore`, yang hanya ditulis oleh `CustomerAuth`. Status kartu simulasi ada di `useCardStore`. Kedua store memakai Immer. `NavigationSession` berisi alur masuk dan keluar. `useSyncExternalStore` membaca state `CallController`. `CallProvider` membagikan state panggilan ke layar |
 | HTTP | `fetch` dan `AbortController` lewat `apiRequest`, dengan timeout, bearer token, dan pemetaan error API. wondr Care memakai envelope `{ success, data }`, sedangkan core-sim mengembalikan JSON langsung |
 | Cache data server | TanStack Query 5, hanya di memori. Dipakai untuk Riwayat laporan, nomor laporan tersimpan, daftar kantor cabang, dan posisi pengguna di peta, dan dikosongkan saat sesi nasabah berakhir |
@@ -38,7 +38,8 @@ Penyimpanan lokal di Android dan iOS menggunakan **Expo SecureStore** lewat [sec
 |---|---|
 | ID perangkat | SecureStore `wondr.deviceId`. UUID dibuat per instalasi dan dibaca ulang untuk sesi berikutnya. Login dan refresh core-sim mengirimnya sebagai `device_id`, sedangkan bootstrap tamu mengirimnya sebagai `deviceId`. |
 | Sesi login aktif | `CustomerAuth` menyimpan access token, refresh token, dan waktu kedaluwarsa access token di memori. Saat alur panggilan meminta access token, aplikasi me-refresh token yang tersisa 30 detik atau kurang. Respons `401` saat mulai telepon juga memicu refresh. Permintaan refresh yang bersamaan memakai operasi yang sama. |
-| Login biometrik | Setelah opt-in (satu verifikasi sidik jari), refresh token disimpan di SecureStore `wondr.customer.session` (terenkripsi Android Keystore / iOS Keychain `WHEN_UNLOCKED_THIS_DEVICE_ONLY`, tanpa `requireAuthentication`). `wondr.customer.biometricEnabled` menyimpan penanda pilihan login. Login biometrik meminta **satu** verifikasi lewat `expo-local-authentication` (biometrik kuat, tanpa fallback PIN), lalu membaca token, memanggil refresh, dan menyimpan token hasil rotasi tanpa prompt. Rotasi token di tengah sesi juga tidak memunculkan prompt. Token tidak terikat secara kriptografis ke sidik jari: sidik jari menjadi gerbang di aplikasi, dan mendaftarkan sidik jari baru tidak otomatis membatalkan token. Token versi lama di `wondr.customer.refresh` tidak dibaca lagi, hanya dihapus; pengguna versi itu masuk dengan kata sandi lalu mengaktifkan biometrik kembali. |
+| Login biometrik | Setelah opt-in (satu verifikasi sidik jari), refresh token disimpan di SecureStore `wondr.customer.session` (terenkripsi Android Keystore / iOS Keychain `WHEN_UNLOCKED_THIS_DEVICE_ONLY`, tanpa `requireAuthentication`). `wondr.customer.biometricEnabled` menandai bahwa token tersimpan lengkap. Login biometrik meminta **satu** verifikasi lewat `expo-local-authentication` (biometrik kuat, tanpa fallback PIN), lalu membaca token, memanggil refresh, dan menyimpan token hasil rotasi tanpa prompt. Rotasi token di tengah sesi juga tidak memunculkan prompt. Token tidak terikat secara kriptografis ke sidik jari: sidik jari menjadi gerbang di aplikasi, dan mendaftarkan sidik jari baru tidak otomatis membatalkan token. Token versi lama di `wondr.customer.refresh` tidak dibaca lagi, hanya dihapus; pengguna versi itu masuk dengan kata sandi lalu mengaktifkan biometrik kembali. |
+| Pilihan biometrik | SecureStore `wondr.auth`, ditulis otomatis oleh `persist` di `useAuthStore`. Isinya hanya `biometricsEnabled`, yang menentukan apakah sidik jari ditawarkan. Dibaca sekali saat aplikasi dibuka. Kalau nilainya aktif tetapi tokennya tidak ada, login biometrik ditolak dan pilihannya dimatikan. |
 | Sesi tamu | Guest JWT ada di memori saat membuat panggilan. Setelah server mengembalikan sesi panggilan, UI dan signaling memakai Call Token. |
 | Panggilan aktif | SecureStore `wondr.activeCall` berisi `uuid`, `callToken`, dan `expiresAt`. Rekaman lokal mendukung pemulihan panggilan dan dibersihkan saat panggilan berakhir atau di-reset. Kredensial TURN dan state media berada di memori. |
 | Form login dan cek laporan | Nomor HP dan kata sandi hanya berada di state form **Masuk** dan dikosongkan setelah login berhasil. Aplikasi tidak menyimpan riwayat login, akun terakhir, atau nomor HP. Nomor HP untuk cek laporan ada di state layar dan dibersihkan setelah lookup berhasil atau saat keluar. |
@@ -50,6 +51,7 @@ Penyimpanan lokal di Android dan iOS menggunakan **Expo SecureStore** lewat [sec
 
 - sesi di memori langsung ditutup, sehingga Beranda tidak bisa dibuka lagi lewat tombol kembali;
 - `wondr.customer.biometricEnabled`, `wondr.customer.session`, dan sisa `wondr.customer.refresh` (jika ada) dihapus, begitu juga `wondr.activeCall`;
+- `biometricsEnabled` di `wondr.auth` menjadi `false`;
 - refresh token dicabut lewat `POST /wondr/auth/logout`. Saat offline atau server gagal, pencabutan diulang selama aplikasi terbuka (5 detik, 15 detik, 60 detik, lalu tiap 2 menit) dan setiap aplikasi kembali ke depan. Token tidak disimpan ulang ke perangkat, jadi kalau aplikasi ditutup sebelum berhasil, token kedaluwarsa sendiri di server.
 
 Kalau penghapusan SecureStore gagal, login biometrik tetap dinonaktifkan dan sisa datanya dibersihkan saat aplikasi dibuka lagi. Token yang tersisa tidak pernah dikirim ke server, karena memakai token yang sudah dicabut membuat core-sim mencabut semua sesi nasabah itu. `wondr.deviceId` tidak dihapus. Access token (15 menit) tidak bisa dicabut di server dan hanya dibuang dari memori.
@@ -60,6 +62,7 @@ Kalau penghapusan SecureStore gagal, login biometrik tetap dinonaktifkan dan sis
 |---|---|---|
 | Sesi di memori (access dan refresh token) | Dihapus | Dihapus |
 | `wondr.customer.session` dan `wondr.customer.biometricEnabled` | Dipertahankan | Dihapus |
+| `biometricsEnabled` di `wondr.auth` | Dipertahankan | Menjadi `false` |
 | `wondr.activeCall` | Dihapus | Dihapus |
 | `wondr.deviceId` | Dipertahankan | Dipertahankan |
 | Refresh token di server | Dicabut hanya kalau biometrik tidak aktif | Selalu dicabut, dengan retry saat offline |
@@ -173,7 +176,7 @@ Jika hasilnya `False`, jalankan ulang FigCraft dengan `--control 47800`. Jika me
 | Pengguna login | **Beranda → Help → Bantuan → Telepon bebas pulsa**. Aplikasi mengirim `POST /api/calls` dengan Customer JWT dan `{ callReason }`. | **Bantuan**, atau **Login** jika sesi nasabah sudah berakhir. |
 | Tamu | **Login → Bantuan → Telepon bebas pulsa**. Aplikasi mengirim `POST /api/guest/session` dengan `{ deviceId }`, lalu memakai Guest JWT untuk `POST /api/calls`. | **Bantuan**. |
 
-1. Pilih **Pertanyaan umum**, **Kendala login**, **Blokir kartu**, atau **Laporan penipuan**. Begitu layar ini dibuka, aplikasi meminta izin mikrofon lalu izin lokasi. **Telepon Sekarang** membuka kartu rekaman panggilan dan akses lokasi. **Lanjutkan** menyetujui rekaman dan memulai panggilan. **Batal** atau tombol kembali Android menutup kartu tanpa menelepon. Tanpa izin mikrofon, **Telepon Sekarang** memintanya lagi. Kalau tetap ditolak, muncul kartu dengan tombol **Izinkan**, atau **Buka Pengaturan** bila Android tidak lagi menampilkan dialognya. Panggilan baru dimulai setelah mikrofon diizinkan. Izin lokasi boleh ditolak: panggilan tetap berjalan tanpa mengirim lokasi. **Coba Lagi** memulai ulang tanpa menampilkan kartu.
+1. Pilih **Pertanyaan umum**, **Kendala login**, **Blokir kartu**, atau **Laporan penipuan**. Begitu layar ini dibuka, aplikasi meminta izin mikrofon lalu izin lokasi. Geser lingkaran **Geser untuk telepon** sampai ujung untuk membuka kartu rekaman panggilan dan akses lokasi. Latar tombolnya abu lalu makin hijau, dan lingkaran yang dilepas sebelum 90% kembali ke awal. Mengetuk tombolnya dua kali sama dengan menggeser. **Lanjutkan** menyetujui rekaman dan memulai panggilan. **Batal** atau tombol kembali Android menutup kartu tanpa menelepon, dan lingkarannya kembali ke awal. Tanpa izin mikrofon, menggeser tombol memintanya lagi. Kalau tetap ditolak, muncul kartu dengan tombol **Izinkan**, atau **Buka Pengaturan** bila Android tidak lagi menampilkan dialognya. Panggilan baru dimulai setelah mikrofon diizinkan. Izin lokasi boleh ditolak: panggilan tetap berjalan tanpa mengirim lokasi. **Coba Lagi** memulai ulang tanpa menampilkan kartu.
 2. Backend mengembalikan status panggilan, Call Token, path signaling, ICE servers, dan pengaturan reconnect. Aplikasi membuka Socket.IO dengan Call Token dan memakai `GET /api/calls/{uuid}/queue-position` saat signaling antrean putus. **Batalkan Panggilan** memakai `POST /api/calls/{uuid}/cancel`. Dengan izin lokasi, satu posisi dikirim di latar belakang lewat `POST /api/calls/{uuid}/location`. Izin yang ditolak, GPS yang mati, atau request yang gagal tidak menahan panggilan dan tidak menampilkan pesan.
 3. Saat agen menjawab, status `ONGOING` membuka layar panggilan. Satu transport WebRTC mengirim audio mikrofon ke SFU dan satu menerima audio agen. Layar menyediakan timer, Speaker, dan Bisukan. Saat backend mengirim `consent_prompt`, aplikasi langsung mengirim persetujuan dari kartu sebelum antre, apa pun versi teks yang dikirim server. Dialog persetujuan hanya muncul di dalam panggilan jika tidak ada persetujuan sebelum antre (panggilan dipulihkan setelah aplikasi dibuka ulang) atau pengiriman gagal. **Catatan:** backend mencatat persetujuan dengan versi teks aktifnya (saat ini `v1.0`), bukan teks R03 di `src/features/call/consentText.ts`. Agar catatan persetujuan sama dengan teks yang dilihat nasabah, daftarkan teks R03 sebagai versi aktif di tabel `consent_text` backend.
 4. Jika koneksi putus, aplikasi mencoba menyambung ulang signaling dan memulihkan media melalui ICE restart atau relay TURN bila perlu. `POST /api/calls/{uuid}/session` memperbarui Call Token dan kredensial ICE. Untuk nasabah yang mendapat `409` dengan `activeCallUuid`, aplikasi memakai Customer JWT untuk menyambung kembali ke panggilan tersebut.
@@ -224,7 +227,7 @@ src/
 │   │   ├── cardStore.ts     # useCardStore (Zustand): status kartu simulasi, kembali aktif saat sesi berakhir
 │   │   └── components/      # DigitalCard, MenuRow, CardInfoPanel, CardMenu, CardSheetContent
 │   ├── auth/                # Halaman sambutan, form masuk, login core-sim, refresh/logout, dan biometrik
-│   │   ├── authStore.ts     # useAuthStore (Zustand): signedIn, canEnableBiometrics, biometricsEnabled
+│   │   ├── authStore.ts     # useAuthStore (Zustand): signedIn, canEnableBiometrics, biometricsEnabled (tersimpan)
 │   │   ├── services/        # customerAuth (sesi, refresh), biometricVault (SecureStore, sidik jari), tokenRevoker (pencabutan)
 │   │   └── components/      # LoginPromo
 │   ├── home/                # Dashboard, detail rekening, portofolio, dan detail promo (data contoh di data.ts)
@@ -245,7 +248,7 @@ src/
 ├── shared/                  # UI generik dan utilitas; tidak tahu soal fitur apa pun
 │   ├── components/          # Komponen UI bertingkat (atomic design), di-re-export oleh index.ts
 │   │   ├── atoms/           # Button, PillButton, WondrIcon, AppText, IconTile, Badge, Card, Divider, Brand, PartnerMarks, CarouselDots, SheetHandle, Skeleton, ProgressRing, StatusDot
-│   │   ├── molecules/       # TextField, PinInput, ActionTile, StatusCard, ListRow, InfoRow, SectionHeading, InlineAlert, HintCard, ShortcutTile, SearchField, IconLabelButton, SegmentedControl, Loading/Error/EmptyState, SkeletonGroup, PullToRefreshList
+│   │   ├── molecules/       # TextField, PinInput, ActionTile, StatusCard, ListRow, InfoRow, SectionHeading, InlineAlert, HintCard, ShortcutTile, SearchField, IconLabelButton, SegmentedControl, SwipeButton (tombol yang digeser), Loading/Error/EmptyState, SkeletonGroup, PullToRefreshList
 │   │   ├── organisms/       # ScreenHeader (termasuk varian besar), ConfirmDialog, BottomSheetModal, SnapSheet (kartu bawah yang bisa ditarik), ShortcutGrid, HorizontalCarousel, StepProgress, Timeline, ResultView, SheetMessage
 │   │   └── templates/       # ScreenTemplate, ScreenFooter
 │   ├── hooks/               # useScreenStyles, useAndroidBack, useTimeout, useCooldown, useLatestRef, useCopyToClipboard, useElapsedSeconds, useKeyboardOverlap, useAsyncAction, useAbortableRequest
@@ -257,7 +260,7 @@ src/
 │   ├── config/              # Alamat backend dan config Firebase
 │   ├── firebase/            # getDb: satu-satunya tempat Firebase dimulai
 │   ├── http/                # Klien HTTP dan format respons API
-│   ├── storage/             # secureStorage: satu-satunya akses ke SecureStore (get, set, remove)
+│   ├── storage/             # secureStorage: satu-satunya akses ke SecureStore (get, set, remove, penghubung persist)
 │   └── device/              # ID perangkat
 └── assets/
     ├── fonts/               # Font antarmuka
@@ -279,7 +282,9 @@ Aturan saat menambah store:
 - Satu store per fitur, di folder fiturnya, dengan setter dan getter di dalam store.
 - Di setter, ubah `state` langsung **atau** kembalikan objek baru, jangan dua-duanya. Di luar setter, state tidak boleh diubah.
 - Setter hanya dipanggil oleh service fitur itu atau pembungkus route-nya, bukan oleh layar.
-- Bukan untuk token, data dari server, isi form, atau params layar. Jangan memakai `persist` untuk data auth.
+- Bukan untuk token, data dari server, isi form, atau params layar.
+- `persist` hanya untuk pilihan yang harus diingat setelah aplikasi ditutup. Pilih field-nya dengan `partialize` dan pakai `secureStateStorage` sebagai penyimpanannya. Di `useAuthStore` hanya `biometricsEnabled`; token dan `signedIn` tidak boleh ikut.
+- Data tersimpan dibaca secara async (hydration), dan nilainya menimpa state di memori. Aksi yang mengubah field itu harus menunggu hydration selesai, seperti `signIn` di `customerAuth.ts`.
 
 ### Data dari server
 
@@ -300,12 +305,14 @@ Semua data yang disimpan di HP terdaftar di [secureStorage.ts](src/lib/storage/s
 | Membaca | `getSecureItem('deviceId')`, hasilnya `null` kalau belum ada |
 | Menyimpan | `setSecureItem('deviceId', value)` |
 | Menghapus | `removeSecureItem('deviceId')` |
+| Menyimpan store Zustand | `createJSONStorage(() => secureStateStorage('auth'))` di opsi `persist` |
 
 - `expo-secure-store` hanya diimpor di `secureStorage.ts`.
 - Untuk data baru, tambahkan satu nama di `SecureItem` dan satu baris di `items`.
 - Jangan mengubah key atau opsi yang sudah dirilis, karena data di HP pengguna tidak akan terbaca lagi.
 - Token biometrik hanya diakses lewat `BiometricVault`, supaya urutan simpan dan hapusnya terjaga.
-- Ketiga fungsi tidak menangkap error. Pemanggil yang menentukan apakah kegagalan boleh diabaikan.
+- Item milik `persist` hanya ditulis lewat store-nya, karena perubahan langsung di SecureStore tidak terbaca oleh store.
+- Fungsi baca, simpan, dan hapus tidak menangkap error. Pemanggil yang menentukan apakah kegagalan boleh diabaikan. `secureStateStorage` mengabaikan kegagalan menulis.
 
 ### Menambah layar
 
