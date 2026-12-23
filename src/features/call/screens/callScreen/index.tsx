@@ -166,7 +166,6 @@ export default function CallScreen({ onExit, returnPlace, exitLabel }: CallScree
       <Card style={styles.info}>
         <InfoRow label="Agen" value="Customer Service BNI" />
         <InfoRow label="Keperluan" value={reasonLabel} />
-        <InfoRow label="Biaya" value="Gratis" tone="success" />
         {cardBlocked ? (
           <InfoRow label="Status kartu" value="Diblokir" tone="danger" />
         ) : null}

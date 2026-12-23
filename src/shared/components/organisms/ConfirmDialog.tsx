@@ -47,7 +47,8 @@ const createStyles = (u: number) =>
 interface ConfirmDialogProps {
   visible: boolean;
   title: string;
-  message: string;
+  /** Leave out when the title says enough. */
+  message?: string;
   confirmLabel: string;
   confirmVariant?: PillButtonVariant;
   cancelLabel?: string;
@@ -97,9 +98,11 @@ export default function ConfirmDialog({
           <Text accessibilityRole="header" style={styles.title}>
             {title}
           </Text>
-          <Text style={[styles.body, compact && styles.bodyCompact]}>
-            {message}
-          </Text>
+          {message ? (
+            <Text style={[styles.body, compact && styles.bodyCompact]}>
+              {message}
+            </Text>
+          ) : null}
           <View style={[styles.actions, compact && styles.actionsCompact]}>
             <PillButton
               label={confirmLabel}

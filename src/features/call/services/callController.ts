@@ -66,6 +66,7 @@ function readActiveCallUuid(err: ApiError): string | null {
 export class CallController {
   private state: CallState = initialState;
   private listeners = new Set<() => void>();
+  private guestTicketListeners = new Set<(ticket: TicketCreatedEvent) => void>();
 
   private generation = 0;
   private starting = false;
@@ -104,6 +105,14 @@ export class CallController {
     this.state = { ...this.state, ...patch };
     this.listeners.forEach(listener => listener());
   }
+
+  /** Report numbers of guest calls. Also called for a report that arrives after reset(), when the state is idle again. */
+  onGuestTicket = (listener: (ticket: TicketCreatedEvent) => void): (() => void) => {
+    this.guestTicketListeners.add(listener);
+    return () => {
+      this.guestTicketListeners.delete(listener);
+    };
+  };
 
   // ---- public actions ------------------------------------------------------
 
@@ -200,6 +209,7 @@ export class CallController {
     const { call, ending } = this.state;
     const token = this.callToken;
     if (!call || !token || ending || call.status !== 'ONGOING') return;
+    const gen = this.generation;
 
     // Set before the request: the socket's call_state ENDED can arrive before the REST response.
     this.setState({ ending: true, endedByMe: true });
@@ -211,6 +221,8 @@ export class CallController {
         await this.reconcile();
         return;
       }
+      // The socket already reported the end, or the user left: keep the socket that waits for the report.
+      if (gen !== this.generation || this.state.phase !== 'active') return;
       // A failed hang-up does not prove the call ended; release locally, the server fails it after the grace period.
       this.teardown();
       this.disconnectSignaling();
@@ -244,7 +256,9 @@ export class CallController {
   };
 
   reset = (): void => {
-    this.releaseEverything();
+    // After a guest call the agent can still create the report, and the guest has no other way to get its number.
+    if (this.wrapUpTimer && !this.customerToken) this.keepOnlyTicketListener();
+    else this.releaseEverything();
     this.cancelRequested = false;
     this.state = initialState;
     this.setState({});
@@ -301,7 +315,7 @@ export class CallController {
       s.on('consent_recorded', () => this.setState({ consentPrompt: null })),
       s.on<PeerConnectionEvent>('peer_connection', event => this.handlePeerConnection(event)),
       s.on<CardBlockedEvent>('card_blocked', event => this.setState({ cardBlocked: event })),
-      s.on<TicketCreatedEvent>('ticket_created', event => this.setState({ ticket: event })),
+      s.on<TicketCreatedEvent>('ticket_created', this.handleTicketCreated),
       s.on('server_shutdown', () => {
         if (this.state.call?.status === 'ONGOING') this.setState({ mediaState: 'reconnecting' });
       }),
@@ -309,6 +323,11 @@ export class CallController {
       s.onConnectError((code, retryAfterSec) => void this.handleConnectError(code, retryAfterSec)),
     ];
   }
+
+  private handleTicketCreated = (ticket: TicketCreatedEvent): void => {
+    if (this.state.phase !== 'idle') this.setState({ ticket });
+    if (!this.customerToken) this.guestTicketListeners.forEach(listener => listener(ticket));
+  };
 
   /**
    * The server asks once the call is ONGOING, and again after a rejoin while unanswered. The pre-queue answer (R03) is
@@ -435,6 +454,8 @@ export class CallController {
   // ---- call state -----------------------------------------------------------
 
   private applyCall(call: CallerCall): void {
+    // A late answer for a call the user already left.
+    if (this.state.phase === 'idle' || this.state.phase === 'starting') return;
     const current = this.state.call;
     if (current && current.uuid !== call.uuid) return;
 
@@ -448,7 +469,10 @@ export class CallController {
       this.setState({ call, phase: 'ended', ending: false, endedLocalAt: Date.now(), consentPrompt: null, queuePosition: null });
       if (call.status === 'ENDED') {
         // The server keeps the socket ~60 s so ticket_created can still arrive during agent wrap-up.
-        this.wrapUpTimer = setTimeout(() => this.disconnectSignaling(), WRAP_UP_SOCKET_MS);
+        this.wrapUpTimer = setTimeout(() => {
+          this.disconnectSignaling();
+          this.callToken = null;
+        }, WRAP_UP_SOCKET_MS);
       } else {
         this.disconnectSignaling();
       }
@@ -564,6 +588,19 @@ export class CallController {
     this.renewTimer = null;
     this.stopPolling();
     if (clearStoredCall) void clearActiveCall().catch(() => undefined);
+  }
+
+  /**
+   * For a guest who leaves during the wrap-up window: everything of the call is released except the socket, its token
+   * (for a reconnect) and wrapUpTimer, which closes them. The next call closes them earlier.
+   */
+  private keepOnlyTicketListener(): void {
+    this.generation += 1;
+    this.teardown();
+    this.media = null;
+    this.session = null;
+    this.socketUnsubscribers.forEach(unsubscribe => unsubscribe());
+    this.socketUnsubscribers = [this.signaling.on<TicketCreatedEvent>('ticket_created', this.handleTicketCreated)];
   }
 
   private releaseEverything(clearStoredCall = true): void {

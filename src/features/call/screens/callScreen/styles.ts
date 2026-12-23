@@ -4,11 +4,11 @@ import { font } from "@/shared/theme/fonts";
 
 export const createStyles = (u: number) =>
   StyleSheet.create({
-    // FigCraft R05: status card at y 194 (header ends at y 88), "Info panggilan" at y 320, controls + button docked at the bottom.
+    // FigCraft R05: status card at y 99 (header ends at y 88), "Info panggilan" at y 212, controls + button docked at the bottom.
     content: {
       flexGrow: 1,
       paddingHorizontal: 24 * u,
-      paddingTop: 106 * u,
+      paddingTop: 11 * u,
       paddingBottom: 16 * u,
     },
     note: {
@@ -23,7 +23,7 @@ export const createStyles = (u: number) =>
       fontSize: 20 * u,
       lineHeight: 25 * u,
       color: colors.ink,
-      marginTop: 26 * u,
+      marginTop: 13 * u,
     },
     info: { marginTop: 12 * u, padding: 16 * u, gap: 12 * u },
     controls: { flexDirection: "row", justifyContent: "center", gap: 40 * u },

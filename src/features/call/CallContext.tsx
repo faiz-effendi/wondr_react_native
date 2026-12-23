@@ -24,6 +24,7 @@ export interface UseCallResult {
   toggleSpeaker: CallController['toggleSpeaker'];
   answerConsent: CallController['answerConsent'];
   reset: CallController['reset'];
+  onGuestTicket: CallController['onGuestTicket'];
 }
 
 export function useCall(): UseCallResult {
@@ -41,5 +42,6 @@ export function useCall(): UseCallResult {
     toggleSpeaker: controller.toggleSpeaker,
     answerConsent: controller.answerConsent,
     reset: controller.reset,
+    onGuestTicket: controller.onGuestTicket,
   }), [controller, state]);
 }

@@ -55,6 +55,8 @@ function isOneOf<T extends string>(value: unknown, choices: readonly T[]): value
   return choices.some(choice => value === choice);
 }
 
+export const isReportStatus = (value: unknown): value is ReportStatus => isOneOf(value, reportStatuses);
+
 function isNullableString(value: unknown): value is string | null {
   return value === null || typeof value === 'string';
 }

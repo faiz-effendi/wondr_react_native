@@ -3,10 +3,14 @@ import { beforeEach, describe, expect, it, jest } from '@jest/globals';
 // Stands in for the device: it survives the module reset that simulates an app restart.
 const mockVault = new Map<string, string>();
 let mockUuid = 0;
+let mockWriteFails = false;
 
 jest.mock('expo-secure-store', () => ({
   getItemAsync: async (key: string) => mockVault.get(key) ?? null,
-  setItemAsync: async (key: string, value: string) => { mockVault.set(key, value); },
+  setItemAsync: async (key: string, value: string) => {
+    if (mockWriteFails) throw new Error('Keystore is locked');
+    mockVault.set(key, value);
+  },
 }));
 jest.mock('expo-crypto', () => ({ randomUUID: () => `uuid-${(mockUuid += 1)}` }));
 
@@ -19,6 +23,7 @@ function startApp() {
 beforeEach(() => {
   mockVault.clear();
   mockUuid = 0;
+  mockWriteFails = false;
 });
 
 describe('getDeviceId', () => {
@@ -39,5 +44,21 @@ describe('getDeviceId', () => {
     const { getDeviceId } = startApp();
     await expect(getDeviceId()).resolves.toBe('wondr-android-stored');
     expect(mockUuid).toBe(0);
+  });
+
+  it('creates one ID when two callers ask at the same time', async () => {
+    const { getDeviceId } = startApp();
+    const [first, second] = await Promise.all([getDeviceId(), getDeviceId()]);
+    expect(second).toBe(first);
+    expect(mockUuid).toBe(1);
+  });
+
+  it('tries again after a failure', async () => {
+    const { getDeviceId } = startApp();
+    mockWriteFails = true;
+    await expect(getDeviceId()).rejects.toThrow('Keystore is locked');
+    mockWriteFails = false;
+    const id = await getDeviceId();
+    expect([...mockVault]).toEqual([['wondr.deviceId', id]]);
   });
 });

@@ -1,0 +1,29 @@
+rules_version = '2';
+
+// Paste into Firebase console > Firestore Database > Rules, then Publish.
+// Every path without a rule is refused, so nobody can list the device IDs.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Report numbers a guest checked. There is no sign-in: only someone who knows the random device ID can reach them.
+    match /guest_ticket_history/{deviceId}/tickets/{ticketNumber} {
+      function validDevice() {
+        return deviceId.matches('^wondr-(android|ios)-[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$');
+      }
+
+      function validTicket() {
+        let ticket = request.resource.data;
+        return ticket.keys().hasAll(['ticket_number', 'status', 'checked_at'])
+          && ticket.keys().hasOnly(['ticket_number', 'status', 'checked_at'])
+          && ticket.ticket_number == ticketNumber
+          && ticketNumber.size() <= 30
+          && ticket.status in ['CREATED', 'IN_PROGRESS', 'WAITING_CUSTOMER', 'COMPLETED', 'CANCELLED']
+          && ticket.checked_at == request.time;
+      }
+
+      allow get, delete: if validDevice();
+      allow list: if validDevice() && request.query.limit <= 10;
+      allow create, update: if validDevice() && validTicket();
+    }
+  }
+}

@@ -1,3 +1,4 @@
+import { colors } from '@/shared/theme/colors';
 import type { ReportCategory, ReportStatus } from './api';
 
 export const categoryLabels = {
@@ -14,4 +15,13 @@ export const statusLabels: Record<ReportStatus, string> = {
   WAITING_CUSTOMER: 'Menunggu tanggapan',
   COMPLETED: 'Selesai',
   CANCELLED: 'Dibatalkan',
+};
+
+/** Dot colours. Always shown together with the label. */
+export const statusColors: Record<ReportStatus, string> = {
+  CREATED: colors.muted,
+  IN_PROGRESS: colors.turquoise,
+  WAITING_CUSTOMER: colors.orange,
+  COMPLETED: colors.success,
+  CANCELLED: colors.danger,
 };
