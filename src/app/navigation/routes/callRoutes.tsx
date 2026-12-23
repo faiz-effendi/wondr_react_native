@@ -6,7 +6,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { customerAuth, useAuthStore } from '@/features/auth';
 import { CallReasonScreen, CallScreen, CallWaitingScreen, useCall } from '@/features/call';
 import { reportKeys } from '@/features/report';
-import type { CallReason, ConsentDecision } from '@/features/call';
+import type { CallReason } from '@/features/call';
 import useAndroidBack from '@/shared/hooks/useAndroidBack';
 import { useNavigationSession } from '../NavigationSession';
 import { currentRoute, replaceFrom, returnToSupport } from '../navigationRef';
@@ -32,17 +32,20 @@ function useCallFlow(origin: CallOrigin) {
     }
   }, [origin, reset, resetToWelcome]);
 
-  /** False when the customer session has ended: the flow is left instead. */
-  function start(reason: CallReason, consent: ConsentDecision): boolean {
+  /**
+   * False when the customer session has ended: the flow is left instead. Every call has the recording consent: without
+   * "Lanjutkan" on the card before it, no call starts.
+   */
+  function start(reason: CallReason): boolean {
     if (origin === 'guest') {
-      void startGuestCall(reason, consent);
+      void startGuestCall(reason, 'GIVEN');
       return true;
     }
     if (!useAuthStore.getState().getAuth().signedIn) {
       leave();
       return false;
     }
-    void startCustomerCall(reason, customerAuth.getAccessToken, consent);
+    void startCustomerCall(reason, customerAuth.getAccessToken, 'GIVEN');
     return true;
   }
 
@@ -59,16 +62,16 @@ export function CallReasonRoute({ route }: NativeStackScreenProps<RootStackParam
     <CallReasonScreen
       onBack={leave}
       backLabel={exitLabel}
-      onStart={(reason, consent) => {
+      onStart={reason => {
         // Start first: the waiting screen treats an idle call as cancelled.
-        if (start(reason, consent)) replaceFrom('callReason', 'callWaiting', { origin, consent });
+        if (start(reason)) replaceFrom('callReason', 'callWaiting', { origin });
       }}
     />
   );
 }
 
 export function CallWaitingRoute({ route }: NativeStackScreenProps<RootStackParamList, 'callWaiting'>) {
-  const { origin, consent } = route.params;
+  const { origin } = route.params;
   const { needsSignIn, exitLabel, leave, start } = useCallFlow(origin);
   const { state, cancel } = useCall();
   const answered = state.call?.status === 'ONGOING' || state.answeredLocalAt !== null;
@@ -91,7 +94,7 @@ export function CallWaitingRoute({ route }: NativeStackScreenProps<RootStackPara
   return (
     <CallWaitingScreen
       onExit={leave}
-      onRetry={needsSignIn ? undefined : reason => { start(reason, consent); }}
+      onRetry={needsSignIn ? undefined : reason => { start(reason); }}
       exitLabel={origin === 'customer' ? exitLabel : undefined}
     />
   );

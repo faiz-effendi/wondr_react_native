@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
 import type { CallerCall, CallStatus, RealtimeSession } from '../api/types';
 import { CallController } from '../services/callController';
+import type { MicPermission } from '../services/micPermission';
 
 type Handler = (payload: unknown) => void;
 
@@ -9,6 +10,7 @@ interface FakeSocket { open: boolean; handlers: Map<string, Set<Handler>>; getTo
 const mockSockets: FakeSocket[] = [];
 const mockHangUp = jest.fn<() => Promise<unknown>>();
 let mockCalls = 0;
+let mockMic: MicPermission = 'granted';
 
 const mockCall = (uuid: string, status: CallStatus): CallerCall => ({
   uuid, status, callReason: 'GENERAL', verificationStatus: 'UNVERIFIED', queuedAt: '', answeredAt: null, endedAt: null,
@@ -44,7 +46,7 @@ jest.mock('../services/mediaEngine', () => ({
   MediaEngine: class { start() {} close() {} setMuted() {} },
 }));
 jest.mock('../services/audioRoute', () => ({ setSpeaker: () => {}, startCallAudio: () => {}, stopCallAudio: () => {} }));
-jest.mock('../services/micPermission', () => ({ ensureMicPermission: async () => true }));
+jest.mock('../services/micPermission', () => ({ requestMicPermission: async () => mockMic }));
 jest.mock('../services/activeCallStore', () => ({
   loadActiveCall: async () => null, saveActiveCall: async () => {}, clearActiveCall: async () => {},
 }));
@@ -80,6 +82,7 @@ beforeEach(() => {
   jest.useFakeTimers();
   mockSockets.length = 0;
   mockCalls = 0;
+  mockMic = 'granted';
   mockHangUp.mockReset();
   onTicket.mockReset();
   controller = new CallController();
@@ -89,6 +92,22 @@ beforeEach(() => {
 afterEach(() => {
   jest.clearAllTimers();
   jest.useRealTimers();
+});
+
+describe('a guest call without the microphone', () => {
+  it.each([
+    ['denied', 'Izin mikrofon dibutuhkan untuk menelepon CS.'],
+    ['blocked', 'Izinkan mikrofon di Pengaturan HP, lalu coba lagi.'],
+  ] as const)('is not placed when it is %s, and says what to do', async (mic, errorMessage) => {
+    mockMic = mic;
+    await callAsGuest();
+    expect(state()).toMatchObject({ phase: 'ended', call: null, errorMessage });
+    expect(mockCalls).toBe(0);
+
+    mockMic = 'granted';
+    await callAsGuest();
+    expect(state()).toMatchObject({ phase: 'active', errorMessage: null });
+  });
 });
 
 describe('the report of a guest call', () => {

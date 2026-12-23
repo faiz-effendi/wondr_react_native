@@ -1,0 +1,34 @@
+{
+  "cli": {
+    "version": ">= 28.5.0",
+    "appVersionSource": "remote"
+  },
+  "build": {
+    "base": {
+      "env": {
+        "EXPO_PUBLIC_FIREBASE_API_KEY": "AIzaSyC0uT9mV6yMPwg7S6rWoKGf9p0_800GIMY",
+        "EXPO_PUBLIC_FIREBASE_PROJECT_ID": "wondrcs-1bd69",
+        "EXPO_PUBLIC_FIREBASE_APP_ID": "1:420025559198:android:ea0b727e742163a578738f"
+      }
+    },
+    "development": {
+      "extends": "base",
+      "developmentClient": true,
+      "distribution": "internal"
+    },
+    "preview": {
+      "extends": "base",
+      "distribution": "internal",
+      "android": {
+        "buildType": "apk"
+      }
+    },
+    "production": {
+      "extends": "base",
+      "autoIncrement": true
+    }
+  },
+  "submit": {
+    "production": {}
+  }
+}

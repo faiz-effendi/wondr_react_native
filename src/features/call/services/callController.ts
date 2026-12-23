@@ -10,7 +10,7 @@ import { getDeviceId } from '@/lib/device/deviceId';
 import { clearActiveCall, loadActiveCall, saveActiveCall } from './activeCallStore';
 import { setSpeaker, startCallAudio, stopCallAudio } from './audioRoute';
 import { MediaEngine } from './mediaEngine';
-import { ensureMicPermission } from './micPermission';
+import { requestMicPermission } from './micPermission';
 import { SignalingClient } from './signalingClient';
 import type {
   CallState,
@@ -131,10 +131,16 @@ export class CallController {
     this.setState({});
 
     try {
-      const micGranted = await ensureMicPermission();
+      // The screen before this asked already. This is for a permission that ended since then, for example "only this time".
+      const mic = await requestMicPermission();
       if (gen !== this.generation || this.cancelRequested) return;
-      if (!micGranted) {
-        this.setState({ phase: 'ended', errorMessage: 'Izin mikrofon dibutuhkan untuk menelepon CS.' });
+      if (mic !== 'granted') {
+        this.setState({
+          phase: 'ended',
+          errorMessage: mic === 'blocked'
+            ? 'Izinkan mikrofon di Pengaturan HP, lalu coba lagi.'
+            : 'Izin mikrofon dibutuhkan untuk menelepon CS.',
+        });
         return;
       }
 
