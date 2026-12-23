@@ -126,7 +126,7 @@ Sambungkan kembali kabel USB dan tekan **a** di terminal Metro untuk membuka ala
 | Perintah | Fungsi |
 |---|---|
 | `npm run typecheck` | Cek tipe TypeScript. Jalankan sebelum commit |
-| `npm test` | Menjalankan unit test (Jest, preset `jest-expo`) |
+| `npm test` | Menjalankan test (Jest, preset `jest-expo`, dan React Native Testing Library). File test ada di `__tests__/` di sebelah kodenya, dengan pola Arrange, Act, Assert. Laporan coverage ditulis ke `coverage/` |
 | `npm run build:leaflet` | Membuat ulang `leafletAssets.ts`. Jalankan setelah mengganti versi `leaflet` |
 | `npx expo run:android --variant release` | Build APK release, yang jalan tanpa Metro. Masih ditandatangani dengan debug keystore |
 | `npm run web` | Menjalankan target web Expo. Fitur VoIP dan login biometrik ditargetkan ke native |

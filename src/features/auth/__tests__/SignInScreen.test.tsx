@@ -1,0 +1,188 @@
+import type { ComponentProps } from 'react';
+import { afterEach, describe, expect, jest, test } from '@jest/globals';
+import { cleanup, render, screen, userEvent } from '@testing-library/react-native';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { ApiError } from '@/lib/http/httpClient';
+import SignInScreen from '../screens/signInScreen';
+import { BiometricVerificationError } from '../services/biometricVault';
+
+type Props = ComponentProps<typeof SignInScreen>;
+
+const metrics = {
+  frame: { x: 0, y: 0, width: 360, height: 800 },
+  insets: { top: 0, right: 0, bottom: 0, left: 0 },
+};
+
+/** The callbacks of the screen. By default every request succeeds, on a phone without biometrics. */
+function createProps(overrides: Partial<Props> = {}): Props {
+  return {
+    canEnableBiometrics: false,
+    biometricsEnabled: false,
+    onSignIn: jest.fn<Props['onSignIn']>().mockResolvedValue(undefined),
+    onBiometricSignIn: jest.fn<Props['onBiometricSignIn']>().mockResolvedValue(undefined),
+    onEnableBiometrics: jest.fn<Props['onEnableBiometrics']>().mockResolvedValue(undefined),
+    onDone: jest.fn(),
+    onBack: jest.fn(),
+    onHelp: jest.fn(),
+    ...overrides,
+  };
+}
+
+const renderScreen = (props: Props) =>
+  render(<SignInScreen {...props} />, {
+    wrapper: ({ children }) => <SafeAreaProvider initialMetrics={metrics}>{children}</SafeAreaProvider>,
+  });
+
+/** The title and the button can have the same text, so buttons are found by their role. */
+const button = (name: string) => screen.getByRole('button', { name });
+
+async function fillForm(user: ReturnType<typeof userEvent.setup>) {
+  await user.type(screen.getByLabelText('Nomor HP'), '081200000000');
+  await user.type(screen.getByLabelText('Kata sandi'), 'fake-password');
+}
+
+afterEach(async () => {
+  await cleanup();
+});
+
+describe('SignInScreen', () => {
+  describe('password form', () => {
+    test('shows both fields', async () => {
+      // Arrange
+      const props = createProps();
+
+      // Act
+      await renderScreen(props);
+
+      // Assert
+      expect(screen.getByText('Nomor HP')).toBeTruthy();
+      expect(screen.getByText('Kata sandi')).toBeTruthy();
+      expect(screen.queryByText('Masuk dengan biometrik')).toBeNull();
+    });
+
+    test('does not sign in while the form is empty', async () => {
+      // Arrange
+      const user = userEvent.setup();
+      const props = createProps();
+      await renderScreen(props);
+
+      // Act
+      await user.press(button('Masuk'));
+
+      // Assert
+      expect(props.onSignIn).not.toHaveBeenCalled();
+    });
+
+    test('signs in with the typed credentials and opens the dashboard', async () => {
+      // Arrange
+      const user = userEvent.setup();
+      const props = createProps();
+      await renderScreen(props);
+      await fillForm(user);
+
+      // Act
+      await user.press(button('Masuk'));
+
+      // Assert
+      expect(props.onSignIn).toHaveBeenCalledWith({ phone: '081200000000', password: 'fake-password' });
+      expect(props.onDone).toHaveBeenCalledTimes(1);
+    });
+
+    test('shows an error and stays on the form when the credentials are wrong', async () => {
+      // Arrange
+      const user = userEvent.setup();
+      const refused = new ApiError(401, 'INVALID_CREDENTIALS', 'Refused');
+      const props = createProps({ onSignIn: jest.fn<Props['onSignIn']>().mockRejectedValue(refused) });
+      await renderScreen(props);
+      await fillForm(user);
+
+      // Act
+      await user.press(button('Masuk'));
+
+      // Assert
+      expect(screen.getByText('Nomor HP atau kata sandi salah.')).toBeTruthy();
+      expect(props.onDone).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('enabling biometrics after a password sign-in', () => {
+    test('offers biometrics before the dashboard', async () => {
+      // Arrange
+      const user = userEvent.setup();
+      const props = createProps({ canEnableBiometrics: true });
+      await renderScreen(props);
+      await fillForm(user);
+
+      // Act
+      await user.press(button('Masuk'));
+
+      // Assert
+      expect(screen.getByText('Masuk lebih cepat dengan biometrik di perangkat ini.')).toBeTruthy();
+      expect(props.onDone).not.toHaveBeenCalled();
+    });
+
+    test('"Aktifkan biometrik" enables it and opens the dashboard', async () => {
+      // Arrange
+      const user = userEvent.setup();
+      const props = createProps({ canEnableBiometrics: true });
+      await renderScreen(props);
+      await fillForm(user);
+      await user.press(button('Masuk'));
+
+      // Act
+      await user.press(button('Aktifkan biometrik'));
+
+      // Assert
+      expect(props.onEnableBiometrics).toHaveBeenCalledTimes(1);
+      expect(props.onDone).toHaveBeenCalledTimes(1);
+    });
+
+    test('"Nanti saja" opens the dashboard without enabling it', async () => {
+      // Arrange
+      const user = userEvent.setup();
+      const props = createProps({ canEnableBiometrics: true });
+      await renderScreen(props);
+      await fillForm(user);
+      await user.press(button('Masuk'));
+
+      // Act
+      await user.press(screen.getByText('Nanti saja'));
+
+      // Assert
+      expect(props.onEnableBiometrics).not.toHaveBeenCalled();
+      expect(props.onDone).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe('biometric sign-in', () => {
+    test('asks for the fingerprint as soon as the screen opens', async () => {
+      // Arrange
+      const props = createProps({ canEnableBiometrics: true, biometricsEnabled: true });
+
+      // Act
+      await renderScreen(props);
+
+      // Assert
+      expect(props.onBiometricSignIn).toHaveBeenCalledTimes(1);
+      expect(props.onDone).toHaveBeenCalledTimes(1);
+    });
+
+    test('can be tried again after the fingerprint was cancelled', async () => {
+      // Arrange
+      const user = userEvent.setup();
+      const onBiometricSignIn = jest.fn<Props['onBiometricSignIn']>()
+        .mockRejectedValueOnce(new BiometricVerificationError('user_cancel'))
+        .mockResolvedValueOnce(undefined);
+      const props = createProps({ canEnableBiometrics: true, biometricsEnabled: true, onBiometricSignIn });
+      await renderScreen(props);
+      expect(props.onDone).not.toHaveBeenCalled();
+
+      // Act
+      await user.press(screen.getByText('Masuk dengan biometrik'));
+
+      // Assert
+      expect(onBiometricSignIn).toHaveBeenCalledTimes(2);
+      expect(props.onDone).toHaveBeenCalledTimes(1);
+    });
+  });
+});
