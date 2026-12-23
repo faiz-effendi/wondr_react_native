@@ -38,7 +38,8 @@ Penyimpanan lokal di Android dan iOS menggunakan **Expo SecureStore** lewat [sec
 |---|---|
 | ID perangkat | SecureStore `wondr.deviceId`. UUID dibuat per instalasi dan dibaca ulang untuk sesi berikutnya. Login dan refresh core-sim mengirimnya sebagai `device_id`, sedangkan bootstrap tamu mengirimnya sebagai `deviceId`. |
 | Sesi login aktif | `CustomerAuth` menyimpan access token, refresh token, dan waktu kedaluwarsa access token di memori. Saat alur panggilan meminta access token, aplikasi me-refresh token yang tersisa 30 detik atau kurang. Respons `401` saat mulai telepon juga memicu refresh. Permintaan refresh yang bersamaan memakai operasi yang sama. |
-| Login biometrik | Setelah opt-in (satu verifikasi sidik jari), refresh token disimpan di SecureStore `wondr.customer.session` (terenkripsi Android Keystore / iOS Keychain `WHEN_UNLOCKED_THIS_DEVICE_ONLY`, tanpa `requireAuthentication`). `wondr.customer.biometricEnabled` menyimpan penanda pilihan login. Login biometrik meminta **satu** verifikasi lewat `expo-local-authentication` (biometrik kuat, tanpa fallback PIN), lalu membaca token, memanggil refresh, dan menyimpan token hasil rotasi tanpa prompt. Rotasi token di tengah sesi juga tidak memunculkan prompt. Token tidak terikat secara kriptografis ke sidik jari: sidik jari menjadi gerbang di aplikasi, dan mendaftarkan sidik jari baru tidak otomatis membatalkan token. Token versi lama di `wondr.customer.refresh` tidak dibaca lagi, hanya dihapus; pengguna versi itu masuk dengan kata sandi lalu mengaktifkan biometrik kembali. |
+| Login biometrik | Setelah opt-in (satu verifikasi sidik jari), refresh token disimpan di SecureStore `wondr.customer.session` (terenkripsi Android Keystore / iOS Keychain `WHEN_UNLOCKED_THIS_DEVICE_ONLY`, tanpa `requireAuthentication`). `wondr.customer.biometricEnabled` menandai bahwa token tersimpan lengkap. Login biometrik meminta **satu** verifikasi lewat `expo-local-authentication` (biometrik kuat, tanpa fallback PIN), lalu membaca token, memanggil refresh, dan menyimpan token hasil rotasi tanpa prompt. Rotasi token di tengah sesi juga tidak memunculkan prompt. Token tidak terikat secara kriptografis ke sidik jari: sidik jari menjadi gerbang di aplikasi, dan mendaftarkan sidik jari baru tidak otomatis membatalkan token. Token versi lama di `wondr.customer.refresh` tidak dibaca lagi, hanya dihapus; pengguna versi itu masuk dengan kata sandi lalu mengaktifkan biometrik kembali. |
+| Pilihan biometrik | SecureStore `wondr.auth`, ditulis otomatis oleh `persist` di `useAuthStore`. Isinya hanya `biometricsEnabled`, yang menentukan apakah sidik jari ditawarkan. Dibaca sekali saat aplikasi dibuka. Kalau nilainya aktif tetapi tokennya tidak ada, login biometrik ditolak dan pilihannya dimatikan. |
 | Sesi tamu | Guest JWT ada di memori saat membuat panggilan. Setelah server mengembalikan sesi panggilan, UI dan signaling memakai Call Token. |
 | Panggilan aktif | SecureStore `wondr.activeCall` berisi `uuid`, `callToken`, dan `expiresAt`. Rekaman lokal mendukung pemulihan panggilan dan dibersihkan saat panggilan berakhir atau di-reset. Kredensial TURN dan state media berada di memori. |
 | Form login dan cek laporan | Nomor HP dan kata sandi hanya berada di state form **Masuk** dan dikosongkan setelah login berhasil. Aplikasi tidak menyimpan riwayat login, akun terakhir, atau nomor HP. Nomor HP untuk cek laporan ada di state layar dan dibersihkan setelah lookup berhasil atau saat keluar. |
@@ -50,6 +51,7 @@ Penyimpanan lokal di Android dan iOS menggunakan **Expo SecureStore** lewat [sec
 
 - sesi di memori langsung ditutup, sehingga Beranda tidak bisa dibuka lagi lewat tombol kembali;
 - `wondr.customer.biometricEnabled`, `wondr.customer.session`, dan sisa `wondr.customer.refresh` (jika ada) dihapus, begitu juga `wondr.activeCall`;
+- `biometricsEnabled` di `wondr.auth` menjadi `false`;
 - refresh token dicabut lewat `POST /wondr/auth/logout`. Saat offline atau server gagal, pencabutan diulang selama aplikasi terbuka (5 detik, 15 detik, 60 detik, lalu tiap 2 menit) dan setiap aplikasi kembali ke depan. Token tidak disimpan ulang ke perangkat, jadi kalau aplikasi ditutup sebelum berhasil, token kedaluwarsa sendiri di server.
 
 Kalau penghapusan SecureStore gagal, login biometrik tetap dinonaktifkan dan sisa datanya dibersihkan saat aplikasi dibuka lagi. Token yang tersisa tidak pernah dikirim ke server, karena memakai token yang sudah dicabut membuat core-sim mencabut semua sesi nasabah itu. `wondr.deviceId` tidak dihapus. Access token (15 menit) tidak bisa dicabut di server dan hanya dibuang dari memori.
@@ -60,6 +62,7 @@ Kalau penghapusan SecureStore gagal, login biometrik tetap dinonaktifkan dan sis
 |---|---|---|
 | Sesi di memori (access dan refresh token) | Dihapus | Dihapus |
 | `wondr.customer.session` dan `wondr.customer.biometricEnabled` | Dipertahankan | Dihapus |
+| `biometricsEnabled` di `wondr.auth` | Dipertahankan | Menjadi `false` |
 | `wondr.activeCall` | Dihapus | Dihapus |
 | `wondr.deviceId` | Dipertahankan | Dipertahankan |
 | Refresh token di server | Dicabut hanya kalau biometrik tidak aktif | Selalu dicabut, dengan retry saat offline |
@@ -224,7 +227,7 @@ src/
 │   │   ├── cardStore.ts     # useCardStore (Zustand): status kartu simulasi, kembali aktif saat sesi berakhir
 │   │   └── components/      # DigitalCard, MenuRow, CardInfoPanel, CardMenu, CardSheetContent
 │   ├── auth/                # Halaman sambutan, form masuk, login core-sim, refresh/logout, dan biometrik
-│   │   ├── authStore.ts     # useAuthStore (Zustand): signedIn, canEnableBiometrics, biometricsEnabled
+│   │   ├── authStore.ts     # useAuthStore (Zustand): signedIn, canEnableBiometrics, biometricsEnabled (tersimpan)
 │   │   ├── services/        # customerAuth (sesi, refresh), biometricVault (SecureStore, sidik jari), tokenRevoker (pencabutan)
 │   │   └── components/      # LoginPromo
 │   ├── home/                # Dashboard, detail rekening, portofolio, dan detail promo (data contoh di data.ts)
@@ -257,7 +260,7 @@ src/
 │   ├── config/              # Alamat backend dan config Firebase
 │   ├── firebase/            # getDb: satu-satunya tempat Firebase dimulai
 │   ├── http/                # Klien HTTP dan format respons API
-│   ├── storage/             # secureStorage: satu-satunya akses ke SecureStore (get, set, remove)
+│   ├── storage/             # secureStorage: satu-satunya akses ke SecureStore (get, set, remove, penghubung persist)
 │   └── device/              # ID perangkat
 └── assets/
     ├── fonts/               # Font antarmuka
@@ -279,7 +282,9 @@ Aturan saat menambah store:
 - Satu store per fitur, di folder fiturnya, dengan setter dan getter di dalam store.
 - Di setter, ubah `state` langsung **atau** kembalikan objek baru, jangan dua-duanya. Di luar setter, state tidak boleh diubah.
 - Setter hanya dipanggil oleh service fitur itu atau pembungkus route-nya, bukan oleh layar.
-- Bukan untuk token, data dari server, isi form, atau params layar. Jangan memakai `persist` untuk data auth.
+- Bukan untuk token, data dari server, isi form, atau params layar.
+- `persist` hanya untuk pilihan yang harus diingat setelah aplikasi ditutup. Pilih field-nya dengan `partialize` dan pakai `secureStateStorage` sebagai penyimpanannya. Di `useAuthStore` hanya `biometricsEnabled`; token dan `signedIn` tidak boleh ikut.
+- Data tersimpan dibaca secara async (hydration), dan nilainya menimpa state di memori. Aksi yang mengubah field itu harus menunggu hydration selesai, seperti `signIn` di `customerAuth.ts`.
 
 ### Data dari server
 
@@ -300,12 +305,14 @@ Semua data yang disimpan di HP terdaftar di [secureStorage.ts](src/lib/storage/s
 | Membaca | `getSecureItem('deviceId')`, hasilnya `null` kalau belum ada |
 | Menyimpan | `setSecureItem('deviceId', value)` |
 | Menghapus | `removeSecureItem('deviceId')` |
+| Menyimpan store Zustand | `createJSONStorage(() => secureStateStorage('auth'))` di opsi `persist` |
 
 - `expo-secure-store` hanya diimpor di `secureStorage.ts`.
 - Untuk data baru, tambahkan satu nama di `SecureItem` dan satu baris di `items`.
 - Jangan mengubah key atau opsi yang sudah dirilis, karena data di HP pengguna tidak akan terbaca lagi.
 - Token biometrik hanya diakses lewat `BiometricVault`, supaya urutan simpan dan hapusnya terjaga.
-- Ketiga fungsi tidak menangkap error. Pemanggil yang menentukan apakah kegagalan boleh diabaikan.
+- Item milik `persist` hanya ditulis lewat store-nya, karena perubahan langsung di SecureStore tidak terbaca oleh store.
+- Fungsi baca, simpan, dan hapus tidak menangkap error. Pemanggil yang menentukan apakah kegagalan boleh diabaikan. `secureStateStorage` mengabaikan kegagalan menulis.
 
 ### Menambah layar
 
