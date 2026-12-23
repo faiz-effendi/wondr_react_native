@@ -1,14 +1,14 @@
 import type { ReactNode } from 'react';
 import { useEffect, useRef, useState } from 'react';
-import type { GestureResponderEvent, PanResponderGestureState } from 'react-native';
-import { Animated, Easing, Keyboard, PanResponder, StyleSheet, View } from 'react-native';
-import useLatestRef from '../../hooks/useLatestRef';
+import { Animated, Easing, Keyboard, StyleSheet, View } from 'react-native';
+import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
+import type { PanGestureConfig } from 'react-native-gesture-handler';
 import useScreenStyles from '../../hooks/useScreenStyles';
 import { colors } from '../../theme/colors';
 import SheetHandle from '../atoms/SheetHandle';
 
-/** A flick counts as this much more movement (ms at the speed of release). */
-const FLICK_MS = 120;
+/** A flick counts as this much more movement (seconds at the speed of release). */
+const FLICK_SECONDS = 0.12;
 
 const createStyles = (u: number) => StyleSheet.create({
   sheet: {
@@ -56,41 +56,41 @@ export default function SnapSheet({ heights, level, onLevelChange, lift = 0, hea
 
   useEffect(() => moveTo(target), [target]);
 
-  const drag = useLatestRef({
-    start() {
+  const drag: PanGestureConfig = {
+    // Taps go to what is on the sheet: only a vertical movement is a drag.
+    activeOffsetY: [-6, 6],
+    failOffsetX: [-12, 12],
+    onActivate() {
       dragStart.current = target;
       // Picked up while it was still moving.
       height.stopAnimation(value => { dragStart.current = value; });
       Keyboard.dismiss();
     },
-    move(_event: GestureResponderEvent, { dy }: PanResponderGestureState) {
-      height.setValue(Math.min(highest + lift, Math.max(lowest, dragStart.current - dy)));
+    onUpdate({ translationY }) {
+      height.setValue(Math.min(highest + lift, Math.max(lowest, dragStart.current - translationY)));
     },
-    end(_event: GestureResponderEvent, { dy, vy }: PanResponderGestureState) {
-      const next = nearestLevel(heights, dragStart.current - dy - vy * FLICK_MS);
+    onDeactivate({ translationY, velocityY }) {
+      const next = nearestLevel(heights, dragStart.current - translationY - velocityY * FLICK_SECONDS);
       if (next === level) moveTo(target);
       else onLevelChange(next);
     },
-  });
-
-  // Taps go to what is on the sheet: only a vertical movement is a drag.
-  const [{ panHandlers }] = useState(() => PanResponder.create({
-    onMoveShouldSetPanResponderCapture: (_event, { dx, dy }) => Math.abs(dy) > 6 && Math.abs(dy) > Math.abs(dx),
-    onPanResponderGrant: () => drag.current.start(),
-    onPanResponderMove: (event, gesture) => drag.current.move(event, gesture),
-    onPanResponderRelease: (event, gesture) => drag.current.end(event, gesture),
-    onPanResponderTerminate: (event, gesture) => drag.current.end(event, gesture),
-  }));
+  };
+  const headerDrag = usePanGesture(drag);
+  const bodyDrag = usePanGesture({ ...drag, enabled: level < heights.length - 1 });
 
   return (
     <>
       <Animated.View pointerEvents="box-none" style={[styles.floating, raised]}>{floating}</Animated.View>
       <Animated.View style={[styles.sheet, { height: highest }, raised]}>
-        <View {...panHandlers} style={styles.header}>
-          <SheetHandle style={styles.handle} />
-          {header}
-        </View>
-        <View {...(level < heights.length - 1 ? panHandlers : undefined)} style={styles.body}>{children}</View>
+        <GestureDetector gesture={headerDrag}>
+          <View collapsable={false} style={styles.header}>
+            <SheetHandle style={styles.handle} />
+            {header}
+          </View>
+        </GestureDetector>
+        <GestureDetector gesture={bodyDrag}>
+          <View collapsable={false} style={styles.body}>{children}</View>
+        </GestureDetector>
       </Animated.View>
     </>
   );
