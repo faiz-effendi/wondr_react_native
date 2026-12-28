@@ -53,7 +53,7 @@ function useCallFlow(origin: CallOrigin) {
 }
 
 export function CallReasonRoute({ route }: NativeStackScreenProps<RootStackParamList, 'callReason'>) {
-  const { origin } = route.params;
+  const { origin, reason: initialReason } = route.params;
   const { exitLabel, leave, start } = useCallFlow(origin);
 
   useAndroidBack(leave, useIsFocused());
@@ -62,6 +62,7 @@ export function CallReasonRoute({ route }: NativeStackScreenProps<RootStackParam
     <CallReasonScreen
       onBack={leave}
       backLabel={exitLabel}
+      initialReason={initialReason}
       onStart={reason => {
         // Start first: the waiting screen treats an idle call as cancelled.
         if (start(reason)) replaceFrom('callReason', 'callWaiting', { origin });

@@ -1,3 +1,4 @@
+import type { CallReason } from '@/features/call';
 import type { CardIntent } from '@/shared/types';
 
 /** Who places the call. Fixed when the call flow opens: a session that ends mid-call does not turn it into a guest call. */
@@ -15,7 +16,8 @@ export type RootStackParamList = {
   support: undefined;
   reportLookup: undefined;
   reportHistory: undefined;
-  callReason: { origin: CallOrigin };
+  /** `reason` is selected when the screen opens; the user can still change it. */
+  callReason: { origin: CallOrigin; reason?: CallReason };
   callWaiting: { origin: CallOrigin };
   call: { origin: CallOrigin };
   cardSettings: { intent: CardIntent };
