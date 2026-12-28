@@ -63,7 +63,7 @@ Setelah selesai, buka link build di HP untuk mengunduh dan memasang APK-nya. Pro
 | Perintah | Fungsi |
 |---|---|
 | `npm run typecheck` | Cek tipe TypeScript. Jalankan sebelum commit |
-| `npm test` | Menjalankan test (Jest, preset `jest-expo`) dari folder `__tests__/` di `src/`. Saat ini belum ada file test di `main` |
+| `npm test` | Menjalankan semua test dan menulis laporan coverage ke `coverage/`. Penjelasannya ada di [Testing](#testing) |
 | `npm run build:leaflet` | Membuat ulang `leafletAssets.ts`. Jalankan setelah mengganti versi `leaflet` |
 | `npx expo run:android --variant release` | Build APK release di laptop, yang jalan tanpa Metro. Masih ditandatangani dengan debug keystore |
 | `npm run web` | Menjalankan target web Expo. Fitur VoIP dan login biometrik ditargetkan ke native |
@@ -111,7 +111,7 @@ Beberapa bagian baru berupa tampilan dan belum punya fungsi:
 
 - **Halaman sambutan:** semua pintasan (E-Wallet, QRIS, TapCash, Mobile Tunai).
 - **Beranda:** QRIS, top-up, Profile, Notifications, Receipt, tab di header, dan pintasan selain **Nearest ATM**.
-- **Bantuan:** **Transfer gagal** dan kolom pencarian.
+- **Bantuan:** kolom pencarian.
 
 ## Tech stack
 
@@ -151,7 +151,7 @@ Konfigurasi origin, dependensi, dan modul native ada di [env.ts](src/lib/config/
 | Pengguna login | **Beranda → Help → Bantuan → Telepon bebas pulsa**. Aplikasi mengirim `POST /api/calls` dengan Customer JWT dan `{ callReason }`. | **Bantuan**, atau **Login** jika sesi nasabah sudah berakhir. |
 | Tamu | **Login → Bantuan → Telepon bebas pulsa**. Aplikasi mengirim `POST /api/guest/session` dengan `{ deviceId }`, lalu memakai Guest JWT untuk `POST /api/calls`. | **Bantuan**. |
 
-1. Pilih **Pertanyaan umum**, **Kendala login**, **Blokir kartu**, atau **Laporan penipuan**. Begitu layar ini dibuka, aplikasi meminta izin mikrofon lalu izin lokasi. Geser lingkaran **Geser untuk telepon** sampai ujung untuk membuka kartu rekaman panggilan dan akses lokasi. Latar tombolnya abu lalu makin hijau, dan lingkaran yang dilepas sebelum 90% kembali ke awal. Mengetuk tombolnya dua kali sama dengan menggeser. **Lanjutkan** menyetujui rekaman dan memulai panggilan. **Batal** atau tombol kembali Android menutup kartu tanpa menelepon, dan lingkarannya kembali ke awal. Tanpa izin mikrofon, menggeser tombol memintanya lagi. Kalau tetap ditolak, muncul kartu dengan tombol **Izinkan**, atau **Buka Pengaturan** bila Android tidak lagi menampilkan dialognya. Panggilan baru dimulai setelah mikrofon diizinkan. Izin lokasi boleh ditolak: panggilan tetap berjalan tanpa mengirim lokasi. **Coba Lagi** memulai ulang tanpa menampilkan kartu.
+1. Pilih **Transaksi gagal**, **Pertanyaan umum**, **Kendala login**, **Blokir kartu**, atau **Laporan penipuan**. Pilihan ini dikirim sebagai `callReason`. Backend mendahulukan **Transaksi gagal** (`FAILED_TRANSACTION`), **Blokir kartu**, dan **Laporan penipuan** di antrean. Begitu layar ini dibuka, aplikasi meminta izin mikrofon lalu izin lokasi. Geser lingkaran **Geser untuk telepon** sampai ujung untuk membuka kartu rekaman panggilan dan akses lokasi. Latar tombolnya abu lalu makin hijau, dan lingkaran yang dilepas sebelum 90% kembali ke awal. Mengetuk tombolnya dua kali sama dengan menggeser. **Lanjutkan** menyetujui rekaman dan memulai panggilan. **Batal** atau tombol kembali Android menutup kartu tanpa menelepon, dan lingkarannya kembali ke awal. Tanpa izin mikrofon, menggeser tombol memintanya lagi. Kalau tetap ditolak, muncul kartu dengan tombol **Izinkan**, atau **Buka Pengaturan** bila Android tidak lagi menampilkan dialognya. Panggilan baru dimulai setelah mikrofon diizinkan. Izin lokasi boleh ditolak: panggilan tetap berjalan tanpa mengirim lokasi. **Coba Lagi** memulai ulang tanpa menampilkan kartu.
 2. Backend mengembalikan status panggilan, Call Token, path signaling, ICE servers, dan pengaturan reconnect. Aplikasi membuka Socket.IO dengan Call Token dan memakai `GET /api/calls/{uuid}/queue-position` saat signaling antrean putus. **Batalkan Panggilan** memakai `POST /api/calls/{uuid}/cancel`. Dengan izin lokasi, satu posisi dikirim di latar belakang lewat `POST /api/calls/{uuid}/location`. Izin yang ditolak, GPS yang mati, atau request yang gagal tidak menahan panggilan dan tidak menampilkan pesan.
 3. Saat agen menjawab, status `ONGOING` membuka layar panggilan. Satu transport WebRTC mengirim audio mikrofon ke SFU dan satu menerima audio agen. Layar menyediakan timer, Speaker, dan Bisukan. Saat backend mengirim `consent_prompt`, aplikasi langsung mengirim persetujuan dari kartu sebelum antre, apa pun versi teks yang dikirim server. Dialog persetujuan hanya muncul di dalam panggilan jika tidak ada persetujuan sebelum antre (panggilan dipulihkan setelah aplikasi dibuka ulang) atau pengiriman gagal. **Catatan:** backend mencatat persetujuan dengan versi teks aktifnya (saat ini `v1.0`), bukan teks R03 di `src/features/call/consentText.ts`. Agar catatan persetujuan sama dengan teks yang dilihat nasabah, daftarkan teks R03 sebagai versi aktif di tabel `consent_text` backend.
 4. Jika koneksi putus, aplikasi mencoba menyambung ulang signaling dan memulihkan media melalui ICE restart atau relay TURN bila perlu. `POST /api/calls/{uuid}/session` memperbarui Call Token dan kredensial ICE. Untuk nasabah yang mendapat `409` dengan `activeCallUuid`, aplikasi memakai Customer JWT untuk menyambung kembali ke panggilan tersebut.
@@ -177,6 +177,7 @@ Halaman petanya satu string HTML yang ikut bundle aplikasi ([mapHtml.ts](src/fea
 
 - Tombol kembali dari **Bantuan** menuju **Beranda** saat dibuka lewat **Help** dengan sesi aktif. Dari jalur sebelum login, tombol kembali menuju halaman sambutan.
 - **Blokir kartu di wondr** dan **Lupa / reset PIN** langsung membuka **Pengaturan Kartu** saat sesi aktif. Jika pengguna belum login, biometrik yang berhasil membuka Pengaturan Kartu. Tanpa biometrik atau saat token biometrik ditolak, aplikasi membuka form **Masuk**. Login dari form tetap menuju Beranda setelah berhasil. Prompt yang dibatalkan atau koneksi bermasalah menampilkan pesan di Bantuan. Tombol kembali dari Pengaturan Kartu menuju Beranda. Aksi kartu pada layar ini merupakan simulasi UI.
+- **Transfer gagal** membuka layar telepon CS dengan **Transaksi gagal** sudah terpilih. Pilihannya masih bisa diganti.
 - **Cek laporan** memakai `POST /api/guest/tickets/lookup` dengan `{ ticketNumber, phone }`. Nomor HP harus cocok dengan nomor yang dicatat CS. Jika ditemukan, aplikasi menampilkan status, progres, detail, dan riwayat pembaruan publik. Tanggal target dan ringkasan penyelesaian tampil saat dikirim oleh API.
 - **Riwayat laporan** muncul di **Beranda → Help → Bantuan** saat sesi nasabah aktif. Aplikasi membaca daftar berhalaman dari `GET /api/me/tickets` dan detail laporan terpilih dari `GET /api/me/tickets/{ticketNo}` memakai Customer JWT. Detail menampilkan progres, status, dan pembaruan publik. Laporan yang sudah dimuat disimpan di cache memori: dalam 1 menit tampil lagi tanpa request, setelah itu data lama tampil selagi yang baru diambil. Tarik daftar ke bawah untuk memperbarui kapan saja: lingkaran di atas kartu pertama makin penuh saat ditarik, lalu berputar sampai data baru masuk. Kalau pembaruan gagal, data lama tetap tampil dengan pesan **Laporan belum diperbarui** selama 5 detik. Cache dianggap lama setelah telepon CS, dibuang setelah 5 menit tidak dibuka, dan dihapus saat Keluar, Log out, atau sesi berakhir.
 
@@ -237,6 +238,7 @@ src/
 │   ├── http/                # Klien HTTP dan format respons API
 │   ├── storage/             # secureStorage: satu-satunya akses ke SecureStore (get, set, remove, penghubung persist)
 │   └── device/              # ID perangkat
+├── testing/                 # Pembantu test: renderScreen dan data palsu. Bukan bagian aplikasi
 └── assets/
     ├── fonts/               # Font antarmuka
     └── images/              # Logo, ornamen, dan gambar promo
@@ -316,6 +318,34 @@ Setiap layar adalah folder berisi `index.tsx` (komponen) dan `styles.ts` (fungsi
 - `import type` untuk import yang hanya berisi tipe.
 - File berisi JSX memakai `.tsx`. File logika (konstanta, hook, `styles`) memakai `.ts`.
 
+### Testing
+
+Test memakai Jest (preset `jest-expo`) dan React Native Testing Library. Server, SecureStore, lokasi, dan modul native dipalsukan, jadi test jalan tanpa HP, internet, dan `.env`.
+
+| Kebutuhan | Perintah |
+|---|---|
+| Semua test dengan coverage | `npm test` |
+| Satu file atau fitur | `npx jest --coverage=false ReportHistoryScreen` |
+| Test berjalan ulang saat file berubah | `npx jest --coverage=false --watch` |
+
+| Bagian | Yang dijaga |
+|---|---|
+| `app` | Alur lengkap dari login sampai Log out, sesi yang ditolak server, dan data nasabah A yang tidak boleh terlihat oleh B |
+| `auth` | Form masuk, biometrik, refresh token, serta data yang boleh disimpan di HP |
+| `call` | Keperluan dan persetujuan, izin mikrofon, antrean, sambung ulang, dan ringkasan panggilan |
+| `report` | Daftar dan cek laporan, API gagal lalu **Coba lagi**, dan nomor tersimpan |
+| `card` | Aturan PIN, ganti PIN, dan blokir kartu |
+| `branch`, `support`, `home` | Pencarian cabang, layanan di Bantuan, dan saldo yang disembunyikan |
+| `lib`, `shared` | Request dan error HTTP, komponen, hook, dan format |
+
+Aturan saat menambah test:
+
+- Taruh di `__tests__/` milik fiturnya, tanpa subfolder. Nama file mengikuti yang dites, misalnya `CallScreen.test.tsx`.
+- Susun dengan `describe` dan `test`, lalu tandai bagiannya dengan komentar Arrange, Act, dan Assert.
+- Render layar lewat `renderScreen` dan cari elemen dari teks atau role yang dilihat pengguna.
+- Pakai data palsu dari `src/testing/`. Jangan memakai akun, nomor HP, atau token sungguhan.
+- Untuk membersihkan mock di test layar, pakai `jest.clearAllMocks()`. `resetAllMocks()` ikut merusak mock bawaan React Native.
+
 ## Penyimpanan lokal dan sesi
 
 Penyimpanan lokal di Android dan iOS menggunakan **Expo SecureStore** lewat [secureStorage.ts](src/lib/storage/secureStorage.ts), yang berisi daftar semua data tersimpan. State layar dan data sementara panggilan berada di memori proses aplikasi.
@@ -360,7 +390,7 @@ Login dengan nomor HP dan kata sandi dapat dipakai lagi ketika refresh token dit
 - Android adalah target verifikasi saat ini. Login biometrik sudah dites di HP Android 11. Verifikasi iOS dan uji audio dua arah alur nasabah di HP fisik masih terbuka.
 - Sesi login tidak bertahan setelah aplikasi ditutup. Pengguna masuk lagi dengan sidik jari atau kata sandi.
 - Status blokir kartu hanya ada di memori, jadi kartu aktif lagi setelah sesi berakhir atau aplikasi ditutup.
-- Belum ada test otomatis di `main`.
+- Test otomatis tidak mencakup audio panggilan (WebRTC), dialog sidik jari dan izin Android, serta peta yang sebenarnya. Bagian itu dicek di HP. Pembungkus route untuk telepon dan kartu juga belum punya test.
 - APK debug dari laptop dan APK dari EAS tidak bisa terpasang bersamaan, karena package ID-nya sama.
 - Panggilan bisa terputus kalau aplikasi masuk ke background, karena belum ada foreground service.
 - Fitur telepon tidak berjalan di web.

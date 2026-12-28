@@ -10,7 +10,9 @@ export interface CallReasonOption {
   tint: string;
 }
 
+/** In the order of the screen. */
 export const callReasonOptions: CallReasonOption[] = [
+  { value: 'FAILED_TRANSACTION', label: 'Transaksi gagal', description: 'Saldo terpotong, transfer atau QRIS gagal', icon: 'bank-transfer', tint: colors.yellow },
   { value: 'GENERAL', label: 'Pertanyaan umum', description: 'Info produk, layanan, dan lainnya', icon: 'help-circle-outline', tint: colors.turquoise },
   { value: 'LOGIN_ISSUE', label: 'Kendala login', description: 'Lupa PIN, akun terkunci, atau gagal masuk', icon: 'account-key-outline', tint: colors.lilac },
   { value: 'BLOCK_CARD', label: 'Blokir kartu', description: 'Kartu debit hilang atau dicuri', icon: 'credit-card-lock-outline', tint: colors.orange },
