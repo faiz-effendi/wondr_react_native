@@ -1,17 +1,12 @@
 import type { ComponentProps } from 'react';
 import { afterEach, describe, expect, jest, test } from '@jest/globals';
-import { cleanup, render, screen, userEvent } from '@testing-library/react-native';
-import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { cleanup, screen, userEvent } from '@testing-library/react-native';
 import { ApiError } from '@/lib/http/httpClient';
+import { renderScreen as renderInApp } from '@/testing/renderScreen';
 import SignInScreen from '../screens/signInScreen';
 import { BiometricVerificationError } from '../services/biometricVault';
 
 type Props = ComponentProps<typeof SignInScreen>;
-
-const metrics = {
-  frame: { x: 0, y: 0, width: 360, height: 800 },
-  insets: { top: 0, right: 0, bottom: 0, left: 0 },
-};
 
 /** The callbacks of the screen. By default every request succeeds, on a phone without biometrics. */
 function createProps(overrides: Partial<Props> = {}): Props {
@@ -28,10 +23,7 @@ function createProps(overrides: Partial<Props> = {}): Props {
   };
 }
 
-const renderScreen = (props: Props) =>
-  render(<SignInScreen {...props} />, {
-    wrapper: ({ children }) => <SafeAreaProvider initialMetrics={metrics}>{children}</SafeAreaProvider>,
-  });
+const renderScreen = (props: Props) => renderInApp(<SignInScreen {...props} />);
 
 /** The title and the button can have the same text, so buttons are found by their role. */
 const button = (name: string) => screen.getByRole('button', { name });

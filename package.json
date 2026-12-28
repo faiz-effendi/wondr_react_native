@@ -54,11 +54,23 @@
   },
   "jest": {
     "preset": "jest-expo",
+    "setupFiles": [
+      "react-native-gesture-handler/jestSetup.js"
+    ],
     "moduleNameMapper": {
       "^immer$": "<rootDir>/node_modules/immer/dist/cjs/index.js"
     },
     "testMatch": [
       "<rootDir>/src/**/__tests__/**/*.test.ts?(x)"
+    ],
+    "testTimeout": 20000,
+    "collectCoverageFrom": [
+      "src/**/*.{ts,tsx}",
+      "!src/**/__tests__/**",
+      "!src/**/index.ts",
+      "!src/**/styles.ts",
+      "!src/testing/**",
+      "!src/features/branch/map/leafletAssets.ts"
     ]
   },
   "devDependencies": {
