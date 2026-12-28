@@ -63,7 +63,7 @@ Setelah selesai, buka link build di HP untuk mengunduh dan memasang APK-nya. Pro
 | Perintah | Fungsi |
 |---|---|
 | `npm run typecheck` | Cek tipe TypeScript. Jalankan sebelum commit |
-| `npm test` | Menjalankan test (Jest, preset `jest-expo`, dan React Native Testing Library). File test ada di `__tests__/` di sebelah kodenya, dengan pola Arrange, Act, Assert. Laporan coverage ditulis ke `coverage/` |
+| `npm test` | Menjalankan semua test dan menulis laporan coverage ke `coverage/`. Penjelasannya ada di [Testing](#testing) |
 | `npm run build:leaflet` | Membuat ulang `leafletAssets.ts`. Jalankan setelah mengganti versi `leaflet` |
 | `npx expo run:android --variant release` | Build APK release di laptop, yang jalan tanpa Metro. Masih ditandatangani dengan debug keystore |
 | `npm run web` | Menjalankan target web Expo. Fitur VoIP dan login biometrik ditargetkan ke native |
@@ -238,6 +238,7 @@ src/
 │   ├── http/                # Klien HTTP dan format respons API
 │   ├── storage/             # secureStorage: satu-satunya akses ke SecureStore (get, set, remove, penghubung persist)
 │   └── device/              # ID perangkat
+├── testing/                 # Pembantu test: renderScreen dan data palsu. Bukan bagian aplikasi
 └── assets/
     ├── fonts/               # Font antarmuka
     └── images/              # Logo, ornamen, dan gambar promo
@@ -317,6 +318,34 @@ Setiap layar adalah folder berisi `index.tsx` (komponen) dan `styles.ts` (fungsi
 - `import type` untuk import yang hanya berisi tipe.
 - File berisi JSX memakai `.tsx`. File logika (konstanta, hook, `styles`) memakai `.ts`.
 
+### Testing
+
+Test memakai Jest (preset `jest-expo`) dan React Native Testing Library. Server, SecureStore, lokasi, dan modul native dipalsukan, jadi test jalan tanpa HP, internet, dan `.env`.
+
+| Kebutuhan | Perintah |
+|---|---|
+| Semua test dengan coverage | `npm test` |
+| Satu file atau fitur | `npx jest --coverage=false ReportHistoryScreen` |
+| Test berjalan ulang saat file berubah | `npx jest --coverage=false --watch` |
+
+| Bagian | Yang dijaga |
+|---|---|
+| `app` | Alur lengkap dari login sampai Log out, sesi yang ditolak server, dan data nasabah A yang tidak boleh terlihat oleh B |
+| `auth` | Form masuk, biometrik, refresh token, serta data yang boleh disimpan di HP |
+| `call` | Keperluan dan persetujuan, izin mikrofon, antrean, sambung ulang, dan ringkasan panggilan |
+| `report` | Daftar dan cek laporan, API gagal lalu **Coba lagi**, dan nomor tersimpan |
+| `card` | Aturan PIN, ganti PIN, dan blokir kartu |
+| `branch`, `support`, `home` | Pencarian cabang, layanan di Bantuan, dan saldo yang disembunyikan |
+| `lib`, `shared` | Request dan error HTTP, komponen, hook, dan format |
+
+Aturan saat menambah test:
+
+- Taruh di `__tests__/` milik fiturnya, tanpa subfolder. Nama file mengikuti yang dites, misalnya `CallScreen.test.tsx`.
+- Susun dengan `describe` dan `test`, lalu tandai bagiannya dengan komentar Arrange, Act, dan Assert.
+- Render layar lewat `renderScreen` dan cari elemen dari teks atau role yang dilihat pengguna.
+- Pakai data palsu dari `src/testing/`. Jangan memakai akun, nomor HP, atau token sungguhan.
+- Untuk membersihkan mock di test layar, pakai `jest.clearAllMocks()`. `resetAllMocks()` ikut merusak mock bawaan React Native.
+
 ## Penyimpanan lokal dan sesi
 
 Penyimpanan lokal di Android dan iOS menggunakan **Expo SecureStore** lewat [secureStorage.ts](src/lib/storage/secureStorage.ts), yang berisi daftar semua data tersimpan. State layar dan data sementara panggilan berada di memori proses aplikasi.
@@ -361,7 +390,7 @@ Login dengan nomor HP dan kata sandi dapat dipakai lagi ketika refresh token dit
 - Android adalah target verifikasi saat ini. Login biometrik sudah dites di HP Android 11. Verifikasi iOS dan uji audio dua arah alur nasabah di HP fisik masih terbuka.
 - Sesi login tidak bertahan setelah aplikasi ditutup. Pengguna masuk lagi dengan sidik jari atau kata sandi.
 - Status blokir kartu hanya ada di memori, jadi kartu aktif lagi setelah sesi berakhir atau aplikasi ditutup.
-- Test otomatis baru mencakup layar **Masuk** dan `PillButton`.
+- Test otomatis tidak mencakup audio panggilan (WebRTC), dialog sidik jari dan izin Android, serta peta yang sebenarnya. Bagian itu dicek di HP. Pembungkus route untuk telepon dan kartu juga belum punya test.
 - APK debug dari laptop dan APK dari EAS tidak bisa terpasang bersamaan, karena package ID-nya sama.
 - Panggilan bisa terputus kalau aplikasi masuk ke background, karena belum ada foreground service.
 - Fitur telepon tidak berjalan di web.
