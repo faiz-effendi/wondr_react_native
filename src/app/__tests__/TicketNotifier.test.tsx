@@ -1,7 +1,5 @@
 import { afterEach, beforeEach, describe, expect, jest, test } from '@jest/globals';
 import { act, cleanup } from '@testing-library/react-native';
-import { AppState } from 'react-native';
-import type { AppStateStatus } from 'react-native';
 import { useAuthStore } from '@/features/auth';
 import type { CallOrigin, CallState } from '@/features/call';
 import { reportKeys } from '@/features/report';
@@ -9,7 +7,7 @@ import { clearNotifications, showNotification } from '@/lib/device/notifications
 import { fakeCall } from '@/testing/callState';
 import { renderScreen } from '@/testing/renderScreen';
 import { ticketNumber } from '@/testing/reports';
-import { currentRoute, openReport } from '../navigation/navigationRef';
+import { openReport } from '../navigation/navigationRef';
 import TicketNotifier from '../navigation/TicketNotifier';
 
 let mockCall = fakeCall();
@@ -17,7 +15,7 @@ let mockTap: (data: Record<string, unknown>) => void = () => {};
 const mockRequestSignIn = jest.fn();
 jest.mock('@/features/call', () => ({ useCall: () => mockCall }));
 jest.mock('../navigation/NavigationSession', () => ({ useNavigationSession: () => ({ requestReportSignIn: mockRequestSignIn }) }));
-jest.mock('../navigation/navigationRef', () => ({ currentRoute: jest.fn(), openReport: jest.fn() }));
+jest.mock('../navigation/navigationRef', () => ({ openReport: jest.fn() }));
 jest.mock('@/lib/device/notifications', () => ({
   showNotification: jest.fn(async () => undefined),
   clearNotifications: jest.fn(async () => undefined),
@@ -28,7 +26,6 @@ jest.mock('@/lib/device/notifications', () => ({
 }));
 
 const { setAuth } = useAuthStore.getState();
-const route = jest.mocked(currentRoute);
 const SUBJECT = 'Kartu tertelan';
 
 async function start(state: Partial<CallState> = { phase: 'idle' }) {
@@ -38,13 +35,10 @@ async function start(state: Partial<CallState> = { phase: 'idle' }) {
 }
 const createReport = (origin: CallOrigin) =>
   mockCall.onTicket.mock.calls[0]?.[0]({ ticketNumber: ticketNumber(1), subject: SUBJECT }, origin);
-const setAppState = (state: AppStateStatus) => { AppState.currentState = state; };
 
 beforeEach(() => {
   setAuth({ signedIn: false });
   jest.clearAllMocks();
-  route.mockReturnValue('support');
-  setAppState('active');
 });
 
 afterEach(async () => {
@@ -71,21 +65,18 @@ describe('a report the agent creates', () => {
   });
 
   test.each([
-    ['active', 'call', 0],
-    ['background', 'call', 1],
-    ['active', 'home', 1],
-    ['background', 'home', 1],
-  ] as const)('with the app %s on %s gives %i notifications', async (appState, screen, count) => {
+    ['during the call', 'active'],
+    ['on the summary, which shows the number too', 'ended'],
+    ['after leaving the call', 'idle'],
+  ] as const)('gives a notification %s', async (_when, phase) => {
     // Arrange
-    setAppState(appState);
-    route.mockReturnValue(screen);
-    await start();
+    await start({ phase });
 
     // Act
     createReport('guest');
 
     // Assert
-    expect(showNotification).toHaveBeenCalledTimes(count);
+    expect(showNotification).toHaveBeenCalledTimes(1);
   });
 
   test('of a customer also makes the report list load again', async () => {

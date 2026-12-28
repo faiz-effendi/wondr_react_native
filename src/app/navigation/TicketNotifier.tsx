@@ -1,5 +1,4 @@
 import { useEffect } from 'react';
-import { AppState } from 'react-native';
 import { useQueryClient } from '@tanstack/react-query';
 import { useAuthStore } from '@/features/auth';
 import { useCall } from '@/features/call';
@@ -8,7 +7,7 @@ import { reportKeys } from '@/features/report';
 import { clearNotifications, onNotificationTap, showNotification } from '@/lib/device/notifications';
 import useLatestRef from '@/shared/hooks/useLatestRef';
 import { useNavigationSession } from './NavigationSession';
-import { currentRoute, openReport } from './navigationRef';
+import { openReport } from './navigationRef';
 
 type ReportNotification = { ticketNumber: string; origin: CallOrigin };
 
@@ -20,7 +19,7 @@ function readReport({ ticketNumber, origin }: Record<string, unknown>): ReportNo
 
 const isSignedIn = () => useAuthStore.getState().getAuth().signedIn;
 
-/** Shows a notification for every report the agent creates, and opens the report when it is tapped. */
+/** Shows a notification for every report the agent creates, on any screen, and opens the report when it is tapped. */
 export default function TicketNotifier() {
   const { state, onTicket, reset } = useCall();
   const { requestReportSignIn } = useNavigationSession();
@@ -32,8 +31,6 @@ export default function TicketNotifier() {
       if (!isSignedIn()) return;
       void queryClient.invalidateQueries({ queryKey: reportKeys.all });
     }
-    // The call screen shows the number itself.
-    if (AppState.currentState === 'active' && currentRoute() === 'call') return;
 
     const data: ReportNotification = { ticketNumber, origin };
     // Without the subject: the lock screen shows a notification to everyone.
