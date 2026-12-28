@@ -11,7 +11,10 @@ const metrics = {
 
 /** Renders a screen or component inside the providers of App.tsx, with an empty query cache of its own. */
 export async function renderScreen(screen: ReactElement) {
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } });
+  // Without a gcTime no timer stays behind after the test.
+  const queryClient = new QueryClient({
+    defaultOptions: { queries: { retry: false, gcTime: Infinity }, mutations: { gcTime: Infinity } },
+  });
   const result = await render(screen, {
     wrapper: ({ children }) => (
       <GestureHandlerRootView>
