@@ -126,7 +126,7 @@ beforeEach(() => {
   mockShareLocation.mockReset().mockResolvedValue({ sharedAt: '' });
   onTicket.mockReset();
   controller = new CallController();
-  controller.onGuestTicket(onTicket);
+  controller.onTicket(onTicket);
 });
 
 afterEach(() => {
@@ -256,7 +256,7 @@ describe('the report of a guest call', () => {
     send('ticket_created', ticket(1));
 
     // Assert
-    expect(onTicket.mock.calls).toEqual([[ticket(1)]]);
+    expect(onTicket.mock.calls).toEqual([[ticket(1), 'guest']]);
     expect(state()).toMatchObject({ phase: 'active', ticket: ticket(1) });
   });
 
@@ -269,7 +269,7 @@ describe('the report of a guest call', () => {
     send('ticket_created', ticket(2));
 
     // Assert
-    expect(onTicket.mock.calls).toEqual([[ticket(1)], [ticket(2)]]);
+    expect(onTicket.mock.calls).toEqual([[ticket(1), 'guest'], [ticket(2), 'guest']]);
     expect(state()).toMatchObject({ phase: 'ended', ticket: ticket(2) });
   });
 
@@ -283,7 +283,7 @@ describe('the report of a guest call', () => {
     send('ticket_created', ticket(1));
 
     // Assert
-    expect(onTicket.mock.calls).toEqual([[ticket(1)]]);
+    expect(onTicket.mock.calls).toEqual([[ticket(1), 'guest']]);
     expect(state()).toMatchObject({ phase: 'idle', call: null, ticket: null });
     expect(mockSockets[0]?.getToken()).toBe('fake-call-token');
   });
@@ -291,7 +291,7 @@ describe('the report of a guest call', () => {
   test('is not reported to a listener that was removed', async () => {
     // Arrange
     const other = jest.fn();
-    controller.onGuestTicket(other)();
+    controller.onTicket(other)();
     await finishCall();
 
     // Act
@@ -358,7 +358,7 @@ describe('leaving the ended screen of a guest call', () => {
     send('ticket_created', ticket(2));
 
     // Assert
-    expect(onTicket.mock.calls).toEqual([[ticket(2)]]);
+    expect(onTicket.mock.calls).toEqual([[ticket(2), 'guest']]);
   });
 });
 
@@ -374,22 +374,57 @@ describe('leaving in other cases', () => {
     expect(openSockets()).toBe(0);
   });
 
-  test('closes the socket at once after a customer call, whose reports are never passed on', async () => {
+  test('closes the socket at once after a customer call, for example when the customer logs out', async () => {
     // Arrange
     await finishCall(callAsCustomer);
-
-    // Act
-    send('ticket_created', ticket(1));
-
-    // Assert
-    expect(state().ticket).toEqual(ticket(1));
 
     // Act
     controller.reset();
 
     // Assert
     expect(openSockets()).toBe(0);
-    expect(onTicket).not.toHaveBeenCalled();
+  });
+});
+
+describe('leaving the ended screen of a customer call with keepCustomerTickets', () => {
+  const leave = () => controller.reset({ keepCustomerTickets: true });
+
+  test('still reports what the agent creates, as a customer report', async () => {
+    // Arrange
+    await finishCall(callAsCustomer);
+    leave();
+
+    // Act
+    send('ticket_created', ticket(1));
+
+    // Assert
+    expect(onTicket.mock.calls).toEqual([[ticket(1), 'customer']]);
+    expect(state()).toMatchObject({ phase: 'idle', ticket: null });
+  });
+
+  test('closes the socket 60 seconds after the call', async () => {
+    // Arrange
+    await finishCall(callAsCustomer);
+    leave();
+
+    // Act
+    jest.advanceTimersByTime(60_000);
+
+    // Assert
+    expect(openSockets()).toBe(0);
+  });
+
+  test('closes the socket when the session ends before that', async () => {
+    // Arrange
+    await finishCall(callAsCustomer);
+    leave();
+    expect(openSockets()).toBe(1);
+
+    // Act
+    controller.reset();
+
+    // Assert
+    expect(openSockets()).toBe(0);
   });
 });
 
@@ -427,7 +462,7 @@ describe('a hang-up answer that comes after the socket reported the end', () => 
     send('ticket_created', ticket(1));
 
     // Assert
-    expect(onTicket.mock.calls).toEqual([[ticket(1)]]);
+    expect(onTicket.mock.calls).toEqual([[ticket(1), 'guest']]);
     expect(state()).toMatchObject({ phase: 'ended', errorMessage: null });
   });
 });

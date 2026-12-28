@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, jest, test } from '@jest/globa
 import { act, cleanup, render, screen, userEvent, waitFor } from '@testing-library/react-native';
 import { customerAuth, useAuthStore } from '@/features/auth';
 import { failure, json, mockFetch, success } from '@/testing/fetch';
-import { report, reportDetail, reportPage } from '@/testing/reports';
+import { report, reportDetail, reportPage, ticketNumber } from '@/testing/reports';
 import App from '../App';
 import { currentRoute, navigationRef } from '../navigation/navigationRef';
 import { queryClient } from '../queryClient';
@@ -28,6 +28,16 @@ jest.mock('expo-font', () => ({
 jest.mock('expo-local-authentication', () => ({
   SecurityLevel: { BIOMETRIC_STRONG: 3 },
   getEnrolledLevelAsync: async () => 0,
+}));
+let mockTap: ((response: unknown) => void) | undefined;
+jest.mock('expo-notifications', () => ({
+  getLastNotificationResponse: () => null,
+  clearLastNotificationResponse: () => {},
+  dismissAllNotificationsAsync: async () => {},
+  addNotificationResponseReceivedListener: (listener: (response: unknown) => void) => {
+    mockTap = listener;
+    return { remove: () => { mockTap = undefined; } };
+  },
 }));
 jest.mock('react-native-webview', () => ({ WebView: () => null }));
 jest.mock('@/features/call/services/mediaEngine', () => ({ MediaEngine: class {} }));
@@ -86,6 +96,12 @@ async function signIn(user: User, phone: string) {
 async function openReports(user: User) {
   await user.press(button('Help'));
   await user.press(button('Riwayat laporan'));
+}
+
+async function tapNotification(origin: 'customer' | 'guest') {
+  // The app listens just after the first screen appears.
+  await waitFor(() => expect(mockTap).toBeDefined());
+  await act(async () => mockTap?.({ notification: { request: { content: { data: { ticketNumber: ticketNumber(1), origin } } } } }));
 }
 
 async function logOut(user: User) {
@@ -193,6 +209,40 @@ describe('the app', () => {
     // Assert
     expect(await screen.findByText(SUBJECT_B)).toBeTruthy();
     expect(screen.queryByText(SUBJECT_A)).toBeNull();
+  });
+
+  test('a tapped notification opens the report of the customer, and back leads to the dashboard', async () => {
+    // Arrange
+    const user = userEvent.setup();
+    await openApp();
+    await signIn(user, CUSTOMER_A);
+
+    // Act
+    await tapNotification('customer');
+
+    // Assert
+    expect(currentRoute()).toBe('reportHistory');
+    expect(await screen.findByText('Progres penanganan')).toBeTruthy();
+
+    // Act
+    await user.press(button('Kembali ke riwayat laporan'));
+    await user.press(button('Kembali ke Bantuan'));
+    await user.press(button('Kembali ke beranda'));
+
+    // Assert
+    expect(currentRoute()).toBe('home');
+  });
+
+  test('a tapped notification of a customer whose session has ended leads to the sign-in form', async () => {
+    // Arrange
+    await openApp();
+
+    // Act
+    await tapNotification('customer');
+
+    // Assert
+    expect(currentRoute()).toBe('signIn');
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 
   test('a guest without an account can open Bantuan, but no report history', async () => {
