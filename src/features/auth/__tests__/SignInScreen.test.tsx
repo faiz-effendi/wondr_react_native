@@ -52,6 +52,23 @@ describe('SignInScreen', () => {
       expect(screen.queryByText('Masuk dengan biometrik')).toBeNull();
     });
 
+    test('can show the password, without signing in', async () => {
+      // Arrange
+      const user = userEvent.setup();
+      const props = createProps();
+      await renderScreen(props);
+      await fillForm(user);
+      expect(screen.getByLabelText('Kata sandi').props.secureTextEntry).toBe(true);
+
+      // Act
+      await user.press(button('Tampilkan kata sandi'));
+
+      // Assert
+      expect(screen.getByLabelText('Kata sandi').props.secureTextEntry).toBe(false);
+      expect(screen.getByLabelText('Kata sandi')).toHaveDisplayValue('fake-password');
+      expect(props.onSignIn).not.toHaveBeenCalled();
+    });
+
     test('does not sign in while the form is empty', async () => {
       // Arrange
       const user = userEvent.setup();

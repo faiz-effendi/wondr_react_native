@@ -34,4 +34,33 @@ describe('TextField', () => {
     // Assert
     expect(onChangeText).not.toHaveBeenCalled();
   });
+
+  test('has no eye when the text is not secret', async () => {
+    // Act
+    await renderScreen(<TextField label="Nomor HP" />);
+
+    // Assert
+    expect(screen.queryByRole('button')).toBeNull();
+  });
+
+  test('hides a secret until the eye is tapped, and hides it again after the next tap', async () => {
+    // Arrange
+    const user = userEvent.setup();
+    await renderScreen(<TextField label="Kata sandi" secureTextEntry value="fake-password" />);
+    const isHidden = () => screen.getByLabelText('Kata sandi').props.secureTextEntry;
+    expect(isHidden()).toBe(true);
+
+    // Act
+    await user.press(screen.getByRole('button', { name: 'Tampilkan kata sandi' }));
+
+    // Assert
+    expect(isHidden()).toBe(false);
+    expect(screen.getByLabelText('Kata sandi')).toHaveDisplayValue('fake-password');
+
+    // Act
+    await user.press(screen.getByRole('button', { name: 'Sembunyikan kata sandi' }));
+
+    // Assert
+    expect(isHidden()).toBe(true);
+  });
 });

@@ -99,7 +99,7 @@ Yang sudah ada di `main`:
 
 | Fitur | Isi | Data |
 |---|---|---|
-| Login | Nomor HP dan kata sandi, login sidik jari, **Keluar**, dan **Log out**. Pilihan biometrik diingat setelah aplikasi ditutup | Core-sim |
+| Login | Nomor HP dan kata sandi (bisa ditampilkan dengan ikon mata), login sidik jari, **Keluar**, dan **Log out**. Pilihan biometrik diingat setelah aplikasi ditutup | Core-sim |
 | Beranda | Rekening dengan saldo yang bisa disembunyikan, Portofolio, Detail rekening, dan Detail promo | Contoh |
 | Telepon CS | Untuk nasabah dan tamu: tombol geser untuk menelepon, antrean, panggilan suara, sambung ulang, persetujuan rekaman, dan lokasi penelepon | wondr Care |
 | Laporan | **Riwayat laporan** untuk nasabah dan **Cek laporan** untuk tamu | wondr Care |
