@@ -18,13 +18,15 @@ type Step = 'preparing' | 'consent' | 'denied' | 'blocked';
 interface CallReasonScreenProps {
   onBack: () => void;
   backLabel: string;
+  /** Selected when the screen opens. */
+  initialReason?: CallReason;
   /** Called after "Lanjutkan" on the recording and location card (R03), which gives the recording consent. */
   onStart: (reason: CallReason) => void;
 }
 
-export default function CallReasonScreen({ onBack, backLabel, onStart }: CallReasonScreenProps) {
+export default function CallReasonScreen({ onBack, backLabel, initialReason, onStart }: CallReasonScreenProps) {
   const { unit, styles } = useScreenStyles(createStyles);
-  const [reason, setReason] = useState<CallReason | null>(null);
+  const [reason, setReason] = useState<CallReason | null>(initialReason ?? null);
   const [step, setStep] = useState<Step | null>(null);
 
   useEffect(() => {

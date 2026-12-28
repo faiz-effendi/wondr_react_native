@@ -9,6 +9,7 @@ import useScreenStyles from '@/shared/hooks/useScreenStyles';
 import { noop } from '@/shared/utils/noop';
 import { createStyles } from './styles';
 
+/** With an intent: a card service. Without: a call to CS about a failed transaction. */
 const popularComplaints: Shortcut[] = [
   { label: 'Blokir kartu di wondr', icon: 'credit-card-lock-outline', color: colors.turquoise, intent: 'block' },
   { label: 'Lupa / reset PIN', icon: 'lock-reset', color: colors.violet, intent: 'changePin' },
@@ -28,12 +29,15 @@ interface SupportScreenProps {
   backLabel: string;
   onBack: () => void;
   onOpenCall: () => void;
+  /** "Transfer gagal": the call screen with that reason already selected. */
+  onOpenTransactionCall: () => void;
   onOpenReports: () => void;
   onOpenCardSettings: (intent: CardIntent) => void;
 }
 
 export default function SupportScreen({
-  focused, signedIn, biometricsEnabled, onBiometricSignIn, onSignInRequired, backLabel, onBack, onOpenCall, onOpenReports, onOpenCardSettings,
+  focused, signedIn, biometricsEnabled, onBiometricSignIn, onSignInRequired, backLabel, onBack, onOpenCall, onOpenTransactionCall,
+  onOpenReports, onOpenCardSettings,
 }: SupportScreenProps) {
   const { styles } = useScreenStyles(createStyles);
   const [error, setError] = useState('');
@@ -118,7 +122,7 @@ export default function SupportScreen({
               label={label}
               color={color}
               iconSize={30}
-              onPress={intent ? () => handleCardService(intent) : noop}
+              onPress={intent ? () => handleCardService(intent) : onOpenTransactionCall}
               style={styles.shortcut}
               labelStyle={styles.shortcutLabel}
             />

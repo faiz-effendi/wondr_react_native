@@ -1,5 +1,6 @@
 import { useIsFocused, useNavigationState } from '@react-navigation/native';
 import { customerAuth, useAuthStore } from '@/features/auth';
+import type { CallReason } from '@/features/call';
 import { SupportScreen } from '@/features/support';
 import useAndroidBack from '@/shared/hooks/useAndroidBack';
 import type { CardIntent } from '@/shared/types';
@@ -33,6 +34,10 @@ export function SupportRoute() {
     else navigationRef.navigate('signIn');
   }
 
+  function openCall(reason?: CallReason) {
+    navigationRef.navigate('callReason', { origin: useAuthStore.getState().getAuth().signedIn ? 'customer' : 'guest', reason });
+  }
+
   useAndroidBack(leave, focused);
 
   return (
@@ -44,9 +49,8 @@ export function SupportRoute() {
       onSignInRequired={() => navigationRef.navigate('signIn')}
       backLabel={openedFromHome && signedIn ? 'Kembali ke beranda' : 'Kembali ke login'}
       onBack={leave}
-      onOpenCall={() =>
-        navigationRef.navigate('callReason', { origin: useAuthStore.getState().getAuth().signedIn ? 'customer' : 'guest' })
-      }
+      onOpenCall={() => openCall()}
+      onOpenTransactionCall={() => openCall('FAILED_TRANSACTION')}
       onOpenReports={openReports}
       onOpenCardSettings={openCardSettings}
     />
