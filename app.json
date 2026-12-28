@@ -66,6 +66,13 @@
           "motionUsagePermission": false
         }
       ],
+      [
+        "expo-notifications",
+        {
+          "icon": "./src/assets/images/notification-icon.png",
+          "color": "#3AA7A1"
+        }
+      ],
       "expo-status-bar"
     ],
     "extra": {
