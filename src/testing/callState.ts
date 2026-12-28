@@ -27,5 +27,5 @@ export const fakeCall = (state: Partial<CallState> = {}) => ({
   toggleSpeaker: jest.fn<UseCallResult['toggleSpeaker']>(),
   answerConsent: jest.fn<UseCallResult['answerConsent']>().mockResolvedValue(undefined),
   reset: jest.fn<UseCallResult['reset']>(),
-  onGuestTicket: jest.fn<UseCallResult['onGuestTicket']>(),
+  onTicket: jest.fn<UseCallResult['onTicket']>(),
 });

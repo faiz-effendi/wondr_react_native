@@ -27,6 +27,36 @@ afterEach(async () => {
 });
 
 describe('ReportHistoryScreen', () => {
+  test('opened with a report number shows that report, and back goes to the list', async () => {
+    // Arrange
+    const user = userEvent.setup();
+    server.mockImplementation(async input =>
+      String(input).includes(`/${ticketNumber(2)}`)
+        ? success(reportDetail(2, 'Saldo terpotong'))
+        : success(reportPage(1, [report(1, 'Kartu tertelan'), report(2, 'Saldo terpotong')])));
+
+    // Act
+    await renderScreen(
+      <ReportHistoryScreen
+        getAccessToken={getAccessToken}
+        initialTicketNumber={ticketNumber(2)}
+        onBack={onBack}
+        onSessionExpired={onSessionExpired}
+      />,
+    );
+
+    // Assert
+    expect(await screen.findByText('Progres penanganan')).toBeTruthy();
+
+    // Act
+    await user.press(screen.getByRole('button', { name: 'Kembali ke riwayat laporan' }));
+
+    // Assert
+    expect(screen.queryByText('Progres penanganan')).toBeNull();
+    expect(screen.getByText('Kartu tertelan')).toBeTruthy();
+    expect(onBack).not.toHaveBeenCalled();
+  });
+
   describe('the list', () => {
     test('shows the reports of the customer, asked for with the access token', async () => {
       // Arrange

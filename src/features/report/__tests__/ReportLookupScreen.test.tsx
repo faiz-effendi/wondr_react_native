@@ -38,6 +38,24 @@ afterEach(async () => {
 
 describe('ReportLookupScreen', () => {
   describe('the form', () => {
+    test('opened with a report number only needs the phone number', async () => {
+      // Arrange
+      const user = userEvent.setup();
+
+      // Act
+      await renderScreen(<ReportLookupScreen initialTicketNumber={ticketNumber(1)} onBack={onBack} />);
+
+      // Assert
+      expect(numberField()).toHaveDisplayValue(ticketNumber(1));
+      expect(phoneField().props.autoFocus).toBe(true);
+
+      // Act
+      await user.type(phoneField(), PHONE);
+
+      // Assert
+      expect(button('Cek laporan')).toBeEnabled();
+    });
+
     test('cannot be sent until both fields are filled', async () => {
       // Arrange
       const user = userEvent.setup();

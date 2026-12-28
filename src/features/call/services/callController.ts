@@ -14,6 +14,7 @@ import { MediaEngine } from './mediaEngine';
 import { requestMicPermission } from './micPermission';
 import { SignalingClient } from './signalingClient';
 import type {
+  CallOrigin,
   CallState,
   CardBlockedEvent,
   ConsentDecision,
@@ -21,6 +22,7 @@ import type {
   PeerConnectionEvent,
   QueuePositionEvent,
   TicketCreatedEvent,
+  TicketListener,
 } from '../types';
 
 const QUEUE_POLL_MS = 10000;
@@ -67,7 +69,7 @@ function readActiveCallUuid(err: ApiError): string | null {
 export class CallController {
   private state: CallState = initialState;
   private listeners = new Set<() => void>();
-  private guestTicketListeners = new Set<(ticket: TicketCreatedEvent) => void>();
+  private ticketListeners = new Set<TicketListener>();
 
   private generation = 0;
   private starting = false;
@@ -107,11 +109,11 @@ export class CallController {
     this.listeners.forEach(listener => listener());
   }
 
-  /** Report numbers of guest calls. Also called for a report that arrives after reset(), when the state is idle again. */
-  onGuestTicket = (listener: (ticket: TicketCreatedEvent) => void): (() => void) => {
-    this.guestTicketListeners.add(listener);
+  /** Every report the agent creates. Also called for one that arrives after reset(), when the state is idle again. */
+  onTicket = (listener: TicketListener): (() => void) => {
+    this.ticketListeners.add(listener);
     return () => {
-      this.guestTicketListeners.delete(listener);
+      this.ticketListeners.delete(listener);
     };
   };
 
@@ -262,9 +264,12 @@ export class CallController {
     await this.submitConsent(consentPrompt, decision);
   };
 
-  reset = (): void => {
-    // After a guest call the agent can still create the report, and the guest has no other way to get its number.
-    if (this.wrapUpTimer && !this.customerToken) this.keepOnlyTicketListener();
+  /**
+   * After a call the agent can still create the report. The socket that brings it stays open after a guest call. After a
+   * customer call it only does with `keepCustomerTickets`: a session that ends must not leave the socket to the next customer.
+   */
+  reset = ({ keepCustomerTickets = false } = {}): void => {
+    if (this.wrapUpTimer && (keepCustomerTickets || !this.customerToken)) this.keepOnlyTicketListener();
     else this.releaseEverything();
     this.cancelRequested = false;
     this.state = initialState;
@@ -347,7 +352,8 @@ export class CallController {
 
   private handleTicketCreated = (ticket: TicketCreatedEvent): void => {
     if (this.state.phase !== 'idle') this.setState({ ticket });
-    if (!this.customerToken) this.guestTicketListeners.forEach(listener => listener(ticket));
+    const origin: CallOrigin = this.customerToken ? 'customer' : 'guest';
+    this.ticketListeners.forEach(listener => listener(ticket, origin));
   };
 
   /**
@@ -612,7 +618,7 @@ export class CallController {
   }
 
   /**
-   * For a guest who leaves during the wrap-up window: everything of the call is released except the socket, its token
+   * For a caller who leaves during the wrap-up window: everything of the call is released except the socket, its token
    * (for a reconnect) and wrapUpTimer, which closes them. The next call closes them earlier.
    */
   private keepOnlyTicketListener(): void {

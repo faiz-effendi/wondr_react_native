@@ -9,6 +9,7 @@ import { colors } from '@/shared/theme/colors';
 import { fontAssets } from '@/shared/theme/fonts';
 import { NavigationSessionProvider } from './NavigationSession';
 import { navigationRef } from './navigationRef';
+import TicketNotifier from './TicketNotifier';
 import type { RootStackParamList } from './routes';
 import { LoginRoute, SignInRoute } from './routes/authRoutes';
 import { NearestBranchRoute } from './routes/branchRoutes';
@@ -33,6 +34,7 @@ const screenOptions: NativeStackNavigationOptions = {
 export default function AppNavigator() {
   const [fontsLoaded, fontError] = useFonts(fontAssets);
   const [splashDone, setSplashDone] = useState(false);
+  const [navigationReady, setNavigationReady] = useState(false);
 
   useEffect(() => {
     if (!fontsLoaded && !fontError) return;
@@ -45,7 +47,7 @@ export default function AppNavigator() {
     <NavigationSessionProvider>
       <StatusBar style={splashDone ? 'dark' : 'light'} />
       {splashDone ? (
-        <NavigationContainer ref={navigationRef}>
+        <NavigationContainer ref={navigationRef} onReady={() => setNavigationReady(true)}>
           <Stack.Navigator initialRouteName="login" screenOptions={screenOptions}>
             <Stack.Screen name="login" component={LoginRoute} />
             <Stack.Screen name="signIn" component={SignInRoute} />
@@ -66,6 +68,8 @@ export default function AppNavigator() {
       ) : (
         <SplashScreen />
       )}
+      {/* A tap on a notification can start the app: it waits here until there is a screen to open. */}
+      {navigationReady && <TicketNotifier />}
     </NavigationSessionProvider>
   );
 }
