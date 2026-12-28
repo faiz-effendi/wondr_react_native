@@ -30,3 +30,10 @@ export function returnToSupport(): void {
 export function replaceFrom<Name extends RouteName>(from: RouteName, name: Name, params: RootStackParamList[Name]): void {
   if (currentRoute() === from) navigationRef.dispatch(StackActions.replace(name, params));
 }
+
+/** Opens a report from any screen. A finished call leaves the history, and a report screen already in it is used again. */
+export function openReport(name: 'reportLookup' | 'reportHistory', ticketNumber: string): void {
+  const from = currentRoute();
+  if (from === 'call' || from === 'callWaiting') replaceFrom(from, name, { ticketNumber });
+  else navigationRef.navigate(name, { ticketNumber }, { pop: true });
+}

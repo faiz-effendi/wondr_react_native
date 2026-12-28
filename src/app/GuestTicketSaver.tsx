@@ -8,13 +8,15 @@ import { saveTicketOptions } from '@/features/report';
  * screen, because a number can still arrive after that screen has closed.
  */
 export default function GuestTicketSaver() {
-  const { onGuestTicket } = useCall();
+  const { onTicket } = useCall();
   const { mutate } = useMutation(saveTicketOptions());
 
   // The event has no status; the server creates every report as CREATED.
   useEffect(
-    () => onGuestTicket(({ ticketNumber }) => mutate({ ticketNumber, status: 'CREATED' })),
-    [mutate, onGuestTicket],
+    () => onTicket(({ ticketNumber }, origin) => {
+      if (origin === 'guest') mutate({ ticketNumber, status: 'CREATED' });
+    }),
+    [mutate, onTicket],
   );
 
   return null;

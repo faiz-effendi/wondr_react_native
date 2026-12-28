@@ -7,6 +7,9 @@ export interface ProducerReadyEvent { role: 'CALLER' | 'AGENT' }
 export interface PeerConnectionEvent { role: 'CALLER' | 'AGENT'; signaling: 'CONNECTED' | 'DISCONNECTED'; media: 'UNKNOWN' | 'CONNECTED' | 'DISCONNECTED' }
 export interface CardBlockedEvent { maskedNumber: string; blockRef: string; blockedAt: string }
 export interface TicketCreatedEvent { ticketNumber: string; subject: string }
+/** Who places the call. Fixed when the call flow opens: a session that ends mid-call does not turn it into a guest call. */
+export type CallOrigin = 'customer' | 'guest';
+export type TicketListener = (ticket: TicketCreatedEvent, origin: CallOrigin) => void;
 export type ConsentDecision = 'GIVEN' | 'DECLINED';
 export type AckResult<T> = { ok: true; data: T } | { ok: false; error: { code: string; message: string } };
 

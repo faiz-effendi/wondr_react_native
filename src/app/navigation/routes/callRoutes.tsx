@@ -6,11 +6,11 @@ import { useQueryClient } from '@tanstack/react-query';
 import { customerAuth, useAuthStore } from '@/features/auth';
 import { CallReasonScreen, CallScreen, CallWaitingScreen, useCall } from '@/features/call';
 import { reportKeys } from '@/features/report';
-import type { CallReason } from '@/features/call';
+import type { CallOrigin, CallReason } from '@/features/call';
 import useAndroidBack from '@/shared/hooks/useAndroidBack';
 import { useNavigationSession } from '../NavigationSession';
 import { currentRoute, replaceFrom, returnToSupport } from '../navigationRef';
-import type { CallOrigin, RootStackParamList, RouteName } from '../routes';
+import type { RootStackParamList, RouteName } from '../routes';
 
 const callRoutes: (RouteName | undefined)[] = ['callReason', 'callWaiting', 'call'];
 
@@ -27,7 +27,7 @@ function useCallFlow(origin: CallOrigin) {
     if (origin === 'customer' && !useAuthStore.getState().getAuth().signedIn) {
       resetToWelcome();
     } else {
-      reset();
+      reset({ keepCustomerTickets: true });
       returnToSupport();
     }
   }, [origin, reset, resetToWelcome]);

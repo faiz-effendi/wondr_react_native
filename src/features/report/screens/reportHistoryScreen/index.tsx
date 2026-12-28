@@ -34,6 +34,8 @@ const NOTICE_MS = 5_000;
 
 interface ReportHistoryScreenProps {
   getAccessToken: GetReportAccessToken;
+  /** Opens this report at once. Back then goes to the list. */
+  initialTicketNumber?: string;
   onBack: () => void;
   onSessionExpired: () => void;
 }
@@ -45,13 +47,16 @@ function ReportSeparator() {
 
 export default function ReportHistoryScreen({
   getAccessToken,
+  initialTicketNumber,
   onBack,
   onSessionExpired,
 }: ReportHistoryScreenProps) {
   const { unit, styles } = useScreenStyles(createStyles);
   const insets = useSafeAreaInsets();
   const queryClient = useQueryClient();
-  const [openTicket, setOpenTicket] = useState<string | null>(null);
+  const [openTicket, setOpenTicket] = useState<string | null>(
+    initialTicketNumber ?? null,
+  );
   const list = useInfiniteQuery(reportListOptions(getAccessToken));
   const detail = useQuery(reportDetailOptions(openTicket, getAccessToken));
 

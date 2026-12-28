@@ -18,14 +18,16 @@ import { createStyles } from './styles';
 type LookupError = { title: string; message: string; kind: 'invalid' | 'missing' | 'unavailable' | 'rateLimit' };
 
 interface ReportLookupScreenProps {
+  /** Filled in when the form opens. Only the phone number is then missing. */
+  initialTicketNumber?: string;
   onBack: () => void;
 }
 
-export default function ReportLookupScreen({ onBack }: ReportLookupScreenProps) {
+export default function ReportLookupScreen({ initialTicketNumber, onBack }: ReportLookupScreenProps) {
   const { styles } = useScreenStyles(createStyles);
   const reportInput = useRef<ComponentRef<typeof TextInput>>(null);
   const phoneInput = useRef<ComponentRef<typeof TextInput>>(null);
-  const [reportNumber, setReportNumber] = useState('');
+  const [reportNumber, setReportNumber] = useState(initialTicketNumber ?? '');
   const [phoneNumber, setPhoneNumber] = useState('');
   const [report, setReport] = useState<ReportDetail | null>(null);
   const history = useTicketHistory();
@@ -173,6 +175,8 @@ export default function ReportLookupScreen({ onBack }: ReportLookupScreenProps) 
           <TextField
             label="Nomor HP"
             inputRef={phoneInput}
+            // Only when the form opens with a number: after a search it is empty.
+            autoFocus={ticketNumber !== ''}
             style={styles.field}
             error={showFieldError}
             // helperText="Pakai nomor HP yang dicatat CS saat laporan dibuat."
