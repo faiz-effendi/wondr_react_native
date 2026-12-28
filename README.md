@@ -36,7 +36,7 @@ Setelah APK debug terpasang, cukup jalankan Metro:
 npm run start:dev
 ```
 
-Setelah `git pull` atau pindah branch, jalankan `npm install` dulu kalau `package.json` berubah. Kalau yang berubah dependensi native, build ulang seperti di [Pertama kali](#pertama-kali).
+Setelah `git pull` atau pindah branch, jalankan `npm install` dulu kalau `package.json` berubah. Kalau yang berubah dependensi native, build ulang seperti di [Pertama kali](#pertama-kali). Contohnya `expo-notifications`: APK yang dibuat sebelum library itu ada akan error saat memuat kode terbaru.
 
 Sambungkan HP lewat USB dan tekan **a** di terminal Metro. Saat dibuka lewat ikon, development build mencoba `http://localhost:8081` dan kembali ke Expo Dev Launcher jika Metro belum bisa dijangkau.
 
@@ -103,6 +103,7 @@ Yang sudah ada di `main`:
 | Beranda | Rekening dengan saldo yang bisa disembunyikan, Portofolio, Detail rekening, dan Detail promo | Contoh |
 | Telepon CS | Untuk nasabah dan tamu: tombol geser untuk menelepon, antrean, panggilan suara, sambung ulang, persetujuan rekaman, dan lokasi penelepon | wondr Care |
 | Laporan | **Riwayat laporan** untuk nasabah dan **Cek laporan** untuk tamu | wondr Care |
+| Notifikasi laporan | Banner saat CS membuat laporan. Diketuk, laporannya terbuka. Notifikasi lokal, bukan push | wondr Care |
 | Nomor laporan tersimpan | Nomor dari telepon CS dan yang pernah dicek tamu muncul saat kolom nomor ditekan | Firestore |
 | ATM & cabang terdekat | Peta, pencarian, jarak dari posisi pengguna, dan petunjuk arah | 8 cabang di dalam aplikasi |
 | Pengaturan Kartu | Blokir kartu dan ganti PIN | Simulasi, tidak tersimpan |
@@ -151,11 +152,21 @@ Konfigurasi origin, dependensi, dan modul native ada di [env.ts](src/lib/config/
 | Pengguna login | **Beranda → Help → Bantuan → Telepon bebas pulsa**. Aplikasi mengirim `POST /api/calls` dengan Customer JWT dan `{ callReason }`. | **Bantuan**, atau **Login** jika sesi nasabah sudah berakhir. |
 | Tamu | **Login → Bantuan → Telepon bebas pulsa**. Aplikasi mengirim `POST /api/guest/session` dengan `{ deviceId }`, lalu memakai Guest JWT untuk `POST /api/calls`. | **Bantuan**. |
 
-1. Pilih **Transaksi gagal**, **Pertanyaan umum**, **Kendala login**, **Blokir kartu**, atau **Laporan penipuan**. Pilihan ini dikirim sebagai `callReason`. Backend mendahulukan **Transaksi gagal** (`FAILED_TRANSACTION`), **Blokir kartu**, dan **Laporan penipuan** di antrean. Begitu layar ini dibuka, aplikasi meminta izin mikrofon lalu izin lokasi. Geser lingkaran **Geser untuk telepon** sampai ujung untuk membuka kartu rekaman panggilan dan akses lokasi. Latar tombolnya abu lalu makin hijau, dan lingkaran yang dilepas sebelum 90% kembali ke awal. Mengetuk tombolnya dua kali sama dengan menggeser. **Lanjutkan** menyetujui rekaman dan memulai panggilan. **Batal** atau tombol kembali Android menutup kartu tanpa menelepon, dan lingkarannya kembali ke awal. Tanpa izin mikrofon, menggeser tombol memintanya lagi. Kalau tetap ditolak, muncul kartu dengan tombol **Izinkan**, atau **Buka Pengaturan** bila Android tidak lagi menampilkan dialognya. Panggilan baru dimulai setelah mikrofon diizinkan. Izin lokasi boleh ditolak: panggilan tetap berjalan tanpa mengirim lokasi. **Coba Lagi** memulai ulang tanpa menampilkan kartu.
+1. Pilih **Transaksi gagal**, **Pertanyaan umum**, **Kendala login**, **Blokir kartu**, atau **Laporan penipuan**. Pilihan ini dikirim sebagai `callReason`. Backend mendahulukan **Transaksi gagal** (`FAILED_TRANSACTION`), **Blokir kartu**, dan **Laporan penipuan** di antrean. Begitu layar ini dibuka, aplikasi meminta izin mikrofon, lokasi, lalu notifikasi (dialog notifikasi hanya ada di Android 13 ke atas). Geser lingkaran **Geser untuk telepon** sampai ujung untuk membuka kartu rekaman panggilan dan akses lokasi. Latar tombolnya abu lalu makin hijau, dan lingkaran yang dilepas sebelum 90% kembali ke awal. Mengetuk tombolnya dua kali sama dengan menggeser. **Lanjutkan** menyetujui rekaman dan memulai panggilan. **Batal** atau tombol kembali Android menutup kartu tanpa menelepon, dan lingkarannya kembali ke awal. Tanpa izin mikrofon, menggeser tombol memintanya lagi. Kalau tetap ditolak, muncul kartu dengan tombol **Izinkan**, atau **Buka Pengaturan** bila Android tidak lagi menampilkan dialognya. Panggilan baru dimulai setelah mikrofon diizinkan. Izin lokasi boleh ditolak: panggilan tetap berjalan tanpa mengirim lokasi. **Coba Lagi** memulai ulang tanpa menampilkan kartu.
 2. Backend mengembalikan status panggilan, Call Token, path signaling, ICE servers, dan pengaturan reconnect. Aplikasi membuka Socket.IO dengan Call Token dan memakai `GET /api/calls/{uuid}/queue-position` saat signaling antrean putus. **Batalkan Panggilan** memakai `POST /api/calls/{uuid}/cancel`. Dengan izin lokasi, satu posisi dikirim di latar belakang lewat `POST /api/calls/{uuid}/location`. Izin yang ditolak, GPS yang mati, atau request yang gagal tidak menahan panggilan dan tidak menampilkan pesan.
 3. Saat agen menjawab, status `ONGOING` membuka layar panggilan. Satu transport WebRTC mengirim audio mikrofon ke SFU dan satu menerima audio agen. Layar menyediakan timer, Speaker, dan Bisukan. Saat backend mengirim `consent_prompt`, aplikasi langsung mengirim persetujuan dari kartu sebelum antre, apa pun versi teks yang dikirim server. Dialog persetujuan hanya muncul di dalam panggilan jika tidak ada persetujuan sebelum antre (panggilan dipulihkan setelah aplikasi dibuka ulang) atau pengiriman gagal. **Catatan:** backend mencatat persetujuan dengan versi teks aktifnya (saat ini `v1.0`), bukan teks R03 di `src/features/call/consentText.ts`. Agar catatan persetujuan sama dengan teks yang dilihat nasabah, daftarkan teks R03 sebagai versi aktif di tabel `consent_text` backend.
 4. Jika koneksi putus, aplikasi mencoba menyambung ulang signaling dan memulihkan media melalui ICE restart atau relay TURN bila perlu. `POST /api/calls/{uuid}/session` memperbarui Call Token dan kredensial ICE. Untuk nasabah yang mendapat `409` dengan `activeCallUuid`, aplikasi memakai Customer JWT untuk menyambung kembali ke panggilan tersebut.
-5. **Akhiri Panggilan** memakai `POST /api/calls/{uuid}/hang-up`. Layar selesai menampilkan durasi, keperluan, dan status kartu jika dilaporkan agen. Bila agen membuat laporan, event `ticket_created` menampilkan kartu hijau **Nomor laporan** di atas durasi, dengan pengingat untuk menyimpan nomor dan tombol **Salin nomor laporan**. Untuk tamu, nomornya juga langsung tersimpan untuk **Cek laporan**. Kalau tamu keluar dari layar selesai, koneksi tetap terbuka sampai 60 detik setelah panggilan berakhir, hanya untuk menerima nomor laporan. Mikrofon dan audio sudah mati saat itu. Nomor tidak tersimpan otomatis kalau aplikasi ditutup sebelum laporan dibuat, laporan dibuat setelah 60 detik, atau panggilan berakhir karena terputus. Tamu masih bisa mengeceknya dengan nomor dari CS.
+5. **Akhiri Panggilan** memakai `POST /api/calls/{uuid}/hang-up`. Layar selesai menampilkan durasi, keperluan, dan status kartu jika dilaporkan agen. Bila agen membuat laporan, event `ticket_created` menampilkan kartu hijau **Nomor laporan** di atas durasi, dengan pengingat untuk menyimpan nomor dan tombol **Salin nomor laporan**. Untuk tamu, nomornya juga langsung tersimpan untuk **Cek laporan**. Kalau pengguna keluar dari layar selesai, koneksi tetap terbuka sampai 60 detik setelah panggilan berakhir, hanya untuk menerima nomor laporan. Untuk nasabah, koneksi itu langsung ditutup saat sesinya berakhir. Mikrofon dan audio sudah mati saat itu. Nomor tidak tersimpan otomatis kalau aplikasi ditutup sebelum laporan dibuat, laporan dibuat setelah 60 detik, atau panggilan berakhir karena terputus. Tamu masih bisa mengeceknya dengan nomor dari CS.
+6. Saat laporan dibuat dan layar panggilan sedang tidak dilihat, HP menampilkan notifikasi berisi nomor laporan, tanpa subjeknya. Ini juga berlaku saat aplikasi dikecilkan. Yang terbuka saat notifikasi diketuk:
+
+   | Keadaan | Yang terbuka |
+   |---|---|
+   | Panggilan masih berjalan | Layar panggilan |
+   | Laporan tamu | **Cek laporan** dengan nomor sudah terisi |
+   | Laporan nasabah | Detail di **Riwayat laporan** |
+   | Laporan nasabah, sesinya sudah berakhir | Form **Masuk** |
+
+   Semua notifikasi dihapus saat pengguna masuk atau sesinya berakhir, supaya laporan satu orang tidak terlihat oleh orang berikutnya.
 
 Pengujian panggilan membutuhkan izin mikrofon dan agen yang siap menerima di konsol wondr Care. Referensi desain ada di proyek FigCraft, halaman **Layar**, frame **03 Beranda** dan **R01–R11**. [Kontrak API hosted](https://wondr-api.azzban.my.id/docs/openapi.yaml)
 
@@ -191,7 +202,7 @@ src/
 │   ├── App.tsx              # GestureHandlerRootView, SafeAreaProvider, QueryClientProvider, dan CallProvider
 │   ├── GuestTicketSaver.tsx # Menyimpan nomor laporan dari panggilan tamu untuk Cek laporan
 │   ├── queryClient.ts       # Cache TanStack Query, dikosongkan saat status login berubah
-│   └── navigation/          # AppNavigator (daftar route), routes.ts (nama dan params), navigationRef, NavigationSession, SessionOnly
+│   └── navigation/          # AppNavigator (daftar route), routes.ts (nama dan params), navigationRef, NavigationSession, SessionOnly, TicketNotifier (notifikasi laporan)
 │       └── routes/          # Pembungkus tiap layar: mengisi props dari store dan params, dan menentukan tujuan kembali
 ├── features/                # Satu folder per fitur, masing-masing punya index.ts
 │   ├── call/                # Telepon CS: layar, API, signaling, media
@@ -237,7 +248,7 @@ src/
 │   ├── firebase/            # getDb: satu-satunya tempat Firebase dimulai
 │   ├── http/                # Klien HTTP dan format respons API
 │   ├── storage/             # secureStorage: satu-satunya akses ke SecureStore (get, set, remove, penghubung persist)
-│   └── device/              # ID perangkat
+│   └── device/              # ID perangkat, dan notifications: satu-satunya akses ke expo-notifications
 ├── testing/                 # Pembantu test: renderScreen dan data palsu. Bukan bagian aplikasi
 └── assets/
     ├── fonts/               # Font antarmuka
@@ -330,7 +341,7 @@ Test memakai Jest (preset `jest-expo`) dan React Native Testing Library. Server,
 
 | Bagian | Yang dijaga |
 |---|---|
-| `app` | Alur lengkap dari login sampai Log out, sesi yang ditolak server, dan data nasabah A yang tidak boleh terlihat oleh B |
+| `app` | Alur lengkap dari login sampai Log out, sesi yang ditolak server, data nasabah A yang tidak boleh terlihat oleh B, dan notifikasi laporan |
 | `auth` | Form masuk, biometrik, refresh token, serta data yang boleh disimpan di HP |
 | `call` | Keperluan dan persetujuan, izin mikrofon, antrean, sambung ulang, dan ringkasan panggilan |
 | `report` | Daftar dan cek laporan, API gagal lalu **Coba lagi**, dan nomor tersimpan |
@@ -390,8 +401,9 @@ Login dengan nomor HP dan kata sandi dapat dipakai lagi ketika refresh token dit
 - Android adalah target verifikasi saat ini. Login biometrik sudah dites di HP Android 11. Verifikasi iOS dan uji audio dua arah alur nasabah di HP fisik masih terbuka.
 - Sesi login tidak bertahan setelah aplikasi ditutup. Pengguna masuk lagi dengan sidik jari atau kata sandi.
 - Status blokir kartu hanya ada di memori, jadi kartu aktif lagi setelah sesi berakhir atau aplikasi ditutup.
-- Test otomatis tidak mencakup audio panggilan (WebRTC), dialog sidik jari dan izin Android, serta peta yang sebenarnya. Bagian itu dicek di HP. Pembungkus route untuk telepon dan kartu juga belum punya test.
+- Test otomatis tidak mencakup audio panggilan (WebRTC), dialog sidik jari dan izin Android, serta peta yang sebenarnya. Bagian itu dicek di HP. Pembungkus route untuk kartu belum punya test, dan yang untuk telepon baru dites di bagian keluar dari panggilan.
 - APK debug dari laptop dan APK dari EAS tidak bisa terpasang bersamaan, karena package ID-nya sama.
+- Notifikasi laporan hanya muncul selama aplikasi masih berjalan, sampai 60 detik setelah panggilan. Kalau aplikasi ditutup atau dibekukan Android untuk menghemat baterai, notifikasinya tidak muncul. Untuk itu dibutuhkan push dari backend.
 - Panggilan bisa terputus kalau aplikasi masuk ke background, karena belum ada foreground service.
 - Fitur telepon tidak berjalan di web.
 
