@@ -88,6 +88,7 @@ async function openApp() {
 async function signIn(user: User, phone: string) {
   await user.press(button('Login'));
   await user.type(screen.getByLabelText('Nomor HP'), phone);
+  await user.clear(screen.getByLabelText('Kata sandi')); // the demo build fills it in
   await user.type(screen.getByLabelText('Kata sandi'), 'fake-password');
   await user.press(button('Masuk'));
   await screen.findByRole('button', { name: 'Log out' });

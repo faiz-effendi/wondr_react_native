@@ -1,12 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
 import type { ComponentRef } from 'react';
-import { Keyboard, TextInput, View } from 'react-native';
+import { Keyboard, Pressable, TextInput, View } from 'react-native';
 import { Button, HintCard, InlineAlert, PillButton, ScreenFooter, ScreenTemplate, TextField, WondrIcon } from '@/shared/components';
 import useScreenStyles from '@/shared/hooks/useScreenStyles';
 import useAndroidBack from '@/shared/hooks/useAndroidBack';
 import useAsyncAction from '@/shared/hooks/useAsyncAction';
 import { getApiErrorMessage } from '@/lib/http/apiErrors';
 import type { CustomerCredentials } from '../../api/customerAuthApi';
+import DemoAccountDropdown from '../../components/DemoAccountDropdown';
+import { DEMO_PASSWORD } from '../../demoAccounts';
 import { BiometricVerificationError } from '../../services/biometricVault';
 import { createStyles } from './styles';
 
@@ -45,24 +47,35 @@ export default function SignInScreen({
 }: SignInScreenProps) {
   const { unit, styles } = useScreenStyles(createStyles);
   const [phone, setPhone] = useState('');
-  const [password, setPassword] = useState('');
+  const [password, setPassword] = useState(DEMO_PASSWORD);
+  const [accountsOpen, setAccountsOpen] = useState(false);
+  const [accountsTop, setAccountsTop] = useState(0);
   const [showEnrollment, setShowEnrollment] = useState(false);
   const { run, pending, busy, error } = useAsyncAction();
   const passwordInput = useRef<ComponentRef<typeof TextInput>>(null);
 
-  // Android back: leave the form, or skip the biometrics step. Ignored while a request is running.
+  // Android back: close the demo accounts, leave the form, or skip the biometrics step. Ignored while a request is running.
   useAndroidBack(() => {
     if (busy.current) return;
     if (showEnrollment) onDone();
+    else if (accountsOpen) setAccountsOpen(false);
     else onBack();
   });
 
   // Same order as before: guard, reset the error, hide the keyboard, then the request.
   function submit(action: () => Promise<void>, onError: (err: unknown) => string | null) {
+    setAccountsOpen(false);
     return run(async () => {
       Keyboard.dismiss();
       await action();
     }, onError);
+  }
+
+  function pickAccount(number: string) {
+    setPhone(number);
+    setPassword(DEMO_PASSWORD);
+    setAccountsOpen(false);
+    Keyboard.dismiss();
   }
 
   function handleCredentials() {
@@ -123,14 +136,19 @@ export default function SignInScreen({
         <HintCard icon="fingerprint" text="Masuk lebih cepat dengan biometrik di perangkat ini." />
       ) : (
         <>
-          <View style={styles.fields}>
+          {accountsOpen ? <Pressable accessible={false} onPress={() => setAccountsOpen(false)} style={styles.outside} /> : null}
+          <View style={styles.phoneField} onLayout={({ nativeEvent: { layout } }) => setAccountsTop(layout.y + layout.height)}>
             <TextField label="Nomor HP" accessibilityLabel="Nomor HP" autoComplete="tel" editable={!pending} keyboardType="phone-pad"
-              maxLength={20} onChangeText={setPhone} onSubmitEditing={() => passwordInput.current?.focus()}
+              maxLength={20} onChangeText={value => { setPhone(value); setAccountsOpen(false); }}
+              onPress={() => setAccountsOpen(open => !open)}
+              onSubmitEditing={() => { setAccountsOpen(false); passwordInput.current?.focus(); }}
               placeholder="Contoh: 08XXXXXXXXXX" returnKeyType="next" value={phone} />
-            <TextField label="Kata sandi" accessibilityLabel="Kata sandi" inputRef={passwordInput} autoCapitalize="none"
-              autoComplete="current-password" autoCorrect={false} editable={!pending} maxLength={72} onChangeText={setPassword}
-              onSubmitEditing={handleCredentials} placeholder="Masukkan kata sandi" returnKeyType="go" secureTextEntry value={password} />
           </View>
+          {accountsOpen ? <DemoAccountDropdown onSelect={pickAccount} style={[styles.accounts, { top: accountsTop }]} /> : null}
+          <TextField label="Kata sandi" accessibilityLabel="Kata sandi" inputRef={passwordInput} autoCapitalize="none"
+            autoComplete="current-password" autoCorrect={false} editable={!pending} maxLength={72} onChangeText={setPassword}
+            onSubmitEditing={handleCredentials} placeholder="Masukkan kata sandi" returnKeyType="go" secureTextEntry
+            style={styles.passwordField} value={password} />
           {errorMessage}
           <PillButton label={pending ? 'Memverifikasi…' : 'Masuk'} disabled={pending || !phone.trim() || !password}
             onPress={handleCredentials} style={styles.primary} />

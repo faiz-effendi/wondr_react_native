@@ -30,6 +30,7 @@ const button = (name: string) => screen.getByRole('button', { name });
 
 async function fillForm(user: ReturnType<typeof userEvent.setup>) {
   await user.type(screen.getByLabelText('Nomor HP'), '081200000000');
+  await user.clear(screen.getByLabelText('Kata sandi')); // the demo build fills it in
   await user.type(screen.getByLabelText('Kata sandi'), 'fake-password');
 }
 
@@ -111,6 +112,66 @@ describe('SignInScreen', () => {
       // Assert
       expect(screen.getByText('Nomor HP atau kata sandi salah.')).toBeTruthy();
       expect(props.onDone).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('demo accounts', () => {
+    test('fills in the password, and shows no numbers before the phone field is tapped', async () => {
+      // Arrange
+      const props = createProps();
+
+      // Act
+      await renderScreen(props);
+
+      // Assert
+      expect(screen.getByLabelText('Kata sandi')).toHaveDisplayValue('password123');
+      expect(screen.queryByText('Akun demo')).toBeNull();
+    });
+
+    test('offers the three numbers when the phone field is tapped', async () => {
+      // Arrange
+      const user = userEvent.setup();
+      await renderScreen(createProps());
+
+      // Act
+      await user.press(screen.getByLabelText('Nomor HP'));
+
+      // Assert
+      expect(button('Pakai nomor 080000000001')).toBeTruthy();
+      expect(button('Pakai nomor 080000000003')).toBeTruthy();
+      expect(button('Pakai nomor 080000000005')).toBeTruthy();
+    });
+
+    test('signs in with the chosen number, without typing', async () => {
+      // Arrange
+      const user = userEvent.setup();
+      const props = createProps();
+      await renderScreen(props);
+      await user.press(screen.getByLabelText('Nomor HP'));
+
+      // Act
+      await user.press(button('Pakai nomor 080000000003'));
+      const listClosed = screen.queryByText('Akun demo') === null;
+      await user.press(button('Masuk'));
+
+      // Assert
+      expect(listClosed).toBe(true);
+      expect(props.onSignIn).toHaveBeenCalledWith({ phone: '080000000003', password: 'password123' });
+    });
+
+    test('puts the demo password back when a number is chosen after typing another one', async () => {
+      // Arrange
+      const user = userEvent.setup();
+      await renderScreen(createProps());
+      await fillForm(user);
+      await user.press(screen.getByLabelText('Nomor HP'));
+
+      // Act
+      await user.press(button('Pakai nomor 080000000001'));
+
+      // Assert
+      expect(screen.getByLabelText('Nomor HP')).toHaveDisplayValue('080000000001');
+      expect(screen.getByLabelText('Kata sandi')).toHaveDisplayValue('password123');
     });
   });
 
